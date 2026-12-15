@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -17,6 +19,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,6 +37,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -42,7 +46,10 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 public class MainActivity extends Activity {
-    private static final String DB_URL = "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/main/data/vehicles.sqlite";
+    private static final String DB_COMMIT = "ad1d97654d7ac50b393bfeafad3b8b21f5f15657";
+    private static final String DB_GIT_BLOB_SHA1 = "e31efa50fa87f27c52a4f1b359cf9c4350f17a09";
+    private static final long DB_EXPECTED_BYTES = 60080128L;
+    private static final String DB_URL = "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/" + DB_COMMIT + "/data/vehicles.sqlite";
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView web;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -61,7 +68,10 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return url == null || !url.startsWith("file:///android_asset/");
+                return routeNavigation(url);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return routeNavigation(request == null || request.getUrl() == null ? null : request.getUrl().toString());
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -72,6 +82,20 @@ public class MainActivity extends Activity {
         executor.execute(this::ensureDatabase);
         executor.execute(this::ensureDtcDatabase);
         executor.execute(this::ensureEpaDatabase);
+    }
+
+    private boolean routeNavigation(String url) {
+        if (url == null) return true;
+        if (url.startsWith("file:///android_asset/")) return false;
+        if (url.startsWith("https://")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception e) {
+                Toast.makeText(this, "بازکردن لینک ممکن نشد: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        }
+        // Block file:, intent:, javascript:, http: and unknown schemes from WebView content.
+        return true;
     }
 
     private void requestBluetoothPermissionIfNeeded() {
@@ -137,32 +161,91 @@ public class MainActivity extends Activity {
 
     private void ensureDatabase() {
         File target = dbFile();
-        if (target.exists() && validateDatabase(target)) {
-            databaseReady = true; state = "پایگاه داده محلی آماده است."; return;
+        if (matchesPinnedVehicleDatabase(target) && validateDatabase(target)) {
+            databaseReady = true;
+            state = "پایگاه داده نسخه‌بندی‌شده و اعتبارسنجی‌شده آماده است.";
+            return;
         }
-        state = "در حال دریافت دیتابیس خودروها…";
+
+        state = "در حال دریافت دیتابیس نسخه‌بندی‌شده خودروها (حدود ۶۰ مگابایت)…";
         File temp = new File(getFilesDir(), "vehicles.sqlite.download");
         HttpURLConnection connection = null;
         try {
+            if (temp.exists() && !temp.delete()) throw new Exception("فایل دانلود ناقص قبلی پاک نشد.");
             connection = (HttpURLConnection) new URL(DB_URL).openConnection();
-            connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
-            connection.setInstanceFollowRedirects(true); connection.connect();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(90000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.3.0");
+            connection.setRequestProperty("Accept", "application/octet-stream");
+            connection.connect();
             if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
+
+            long total = 0;
             try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
-                byte[] buffer = new byte[65536]; int n;
-                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    total += n;
+                    if (total > DB_EXPECTED_BYTES) throw new Exception("حجم دیتابیس از اندازه نسخه تأییدشده بیشتر است.");
+                    out.write(buffer, 0, n);
+                }
                 out.getFD().sync();
             }
-            if (!validateDatabase(temp)) throw new Exception("ساختار دیتابیس معتبر نیست.");
-            if (target.exists()) target.delete();
-            if (!temp.renameTo(target)) throw new Exception("نصب دیتابیس ناموفق بود.");
-            databaseReady = true; state = "دیتابیس خودرو با موفقیت نصب شد.";
+            if (total != DB_EXPECTED_BYTES) throw new Exception("حجم دیتابیس با نسخه پین‌شده مطابقت ندارد: " + total);
+            if (!matchesPinnedVehicleDatabase(temp)) throw new Exception("اثر انگشت Git دیتابیس معتبر نیست.");
+            if (!validateDatabase(temp)) throw new Exception("ساختار یا تعداد رکوردهای دیتابیس معتبر نیست.");
+
+            replaceDatabaseFile(temp, target);
+            if (!matchesPinnedVehicleDatabase(target) || !validateDatabase(target)) {
+                throw new Exception("اعتبارسنجی دیتابیس پس از نصب ناموفق بود.");
+            }
+            databaseReady = true;
+            state = "دیتابیس نسخه‌بندی‌شده و اعتبارسنجی‌شده آماده است.";
         } catch (Exception e) {
-            temp.delete(); state = "دریافت دیتابیس ناموفق بود: " + e.getMessage();
+            if (temp.exists()) temp.delete();
+            state = "دریافت دیتابیس معتبر ناموفق بود: " + e.getMessage();
         } finally {
             if (connection != null) connection.disconnect();
             refreshWeb();
         }
+    }
+
+    private boolean matchesPinnedVehicleDatabase(File file) {
+        if (file == null || !file.isFile() || file.length() != DB_EXPECTED_BYTES) return false;
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            digest.update(("blob " + file.length() + "\0").getBytes("US-ASCII"));
+            try (InputStream in = new FileInputStream(file)) {
+                byte[] buffer = new byte[65536];
+                int n;
+                while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
+            }
+            byte[] hash = digest.digest();
+            char[] hex = "0123456789abcdef".toCharArray();
+            char[] out = new char[hash.length * 2];
+            for (int i = 0; i < hash.length; i++) {
+                int value = hash[i] & 0xff;
+                out[i * 2] = hex[value >>> 4];
+                out[i * 2 + 1] = hex[value & 0x0f];
+            }
+            return DB_GIT_BLOB_SHA1.equals(new String(out));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void replaceDatabaseFile(File candidate, File target) throws Exception {
+        File previous = new File(getFilesDir(), "vehicles.sqlite.previous");
+        if (previous.exists() && !previous.delete()) throw new Exception("نسخه پشتیبان موقت دیتابیس پاک نشد.");
+        boolean hadTarget = target.exists();
+        if (hadTarget && !target.renameTo(previous)) throw new Exception("نسخه قبلی دیتابیس قابل نگهداری موقت نبود.");
+        if (!candidate.renameTo(target)) {
+            if (hadTarget && previous.exists()) previous.renameTo(target);
+            throw new Exception("نصب دیتابیس جدید ناموفق بود؛ نسخه قبلی حفظ شد.");
+        }
+        if (previous.exists()) previous.delete();
     }
 
     private JSONObject getVehicleTaxonomy() throws Exception {
@@ -276,17 +359,34 @@ public class MainActivity extends Activity {
         SQLiteDatabase db = null;
         try {
             db = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
-            Cursor c = db.rawQuery("PRAGMA integrity_check", null);
-            boolean ok = c.moveToFirst() && "ok".equalsIgnoreCase(c.getString(0)); c.close();
+            Cursor integrity = db.rawQuery("PRAGMA integrity_check", null);
+            boolean ok = integrity.moveToFirst() && "ok".equalsIgnoreCase(integrity.getString(0));
+            integrity.close();
             if (!ok) return false;
+
             String[] tables = {"makes","models","generations","engines","engine_specs"};
             for (String table : tables) {
                 Cursor t = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[]{table});
-                boolean found = t.moveToFirst(); t.close(); if (!found) return false;
+                boolean found = t.moveToFirst();
+                t.close();
+                if (!found) return false;
+            }
+
+            // Conservative minimums based on the pinned upstream dataset release.
+            String[] countTables = {"makes","models","generations","engines"};
+            int[] minimums = {200, 3000, 7000, 30000};
+            for (int i = 0; i < countTables.length; i++) {
+                Cursor count = db.rawQuery("SELECT COUNT(*) FROM " + countTables[i], null);
+                boolean enough = count.moveToFirst() && count.getLong(0) >= minimums[i];
+                count.close();
+                if (!enough) return false;
             }
             return true;
-        } catch (Exception e) { return false; }
-        finally { if (db != null) db.close(); }
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (db != null) db.close();
+        }
     }
 
     private void refreshWeb() {
