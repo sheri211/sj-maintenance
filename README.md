@@ -64,3 +64,15 @@ Android CI builds a reproducible offline data bundle from pinned upstream revisi
 The build script is `scripts/build_open_data_bundle.py`. It validates source structure, minimum record counts, duplicate keys and SQLite integrity, then writes a SHA-256 data manifest under Android assets. The Android app searches the offline vehicle taxonomy and generic DTC database. Data completeness is not implied: OEM-specific DTCs, repair manuals, exact wiring diagrams, parts fitment and vehicle-specific exploded views require separately verified or licensed sources.
 
 See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.json) for source scope, license and ingestion policy.
+
+
+## Visual identity
+
+- Launcher mark: minimal SJ monogram in a rounded dark tile.
+- Base: deep graphite/navy `#0B0F14`.
+- Surfaces: slate `#131C26`.
+- Primary accent: restrained lime `#C6F36B`.
+- Secondary accent: cool blue `#8EB8FF`.
+- Text: soft white `#EDF2F4`.
+
+The interface is designed dark-first, responsive and Persian-first; the web icon and Android launcher vector use the same visual identity.
