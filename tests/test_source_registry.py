@@ -33,6 +33,17 @@ class SourceRegistryTests(unittest.TestCase):
         doc["sources"][0]["license"] = ""
         self.assertTrue(any(".license is required" in e for e in validate(doc)))
 
+    def test_oem_portals_are_registered_without_claiming_redistribution_rights(self):
+        by_id = {item["id"]: item for item in self.document["sources"]}
+        expected = {"bmw_aos", "mercedes_xentry", "audi_erwin", "porsche_pcss"}
+        self.assertTrue(expected <= set(by_id))
+        for source_id in expected:
+            source = by_id[source_id]
+            self.assertIn("permission_required", source["status"])
+            self.assertNotIn("approved", source["status"])
+            self.assertTrue(source["limitations"])
+            self.assertTrue(source["update_policy"])
+
 
 if __name__ == "__main__":
     unittest.main()
