@@ -1,21 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs>
-    <linearGradient id="obsidian" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#202529"/>
-      <stop offset="1" stop-color="#0B0E10"/>
-    </linearGradient>
-    <linearGradient id="platinum" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#F1F0EA"/>
-      <stop offset=".52" stop-color="#C9C8C0"/>
-      <stop offset="1" stop-color="#8F9697"/>
-    </linearGradient>
-  </defs>
-  <rect x="3" y="3" width="122" height="122" rx="29" fill="url(#obsidian)"/>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#626A6C" stroke-opacity=".42" stroke-width="1.2"/>
-  <path d="M83 29C76 23 67 20 56 20C38 20 27 30 27 44C27 58 38 63 58 68C78 73 91 78 91 92C91 106 79 114 61 114C47 114 35 109 26 100"
-        fill="none" stroke="url(#platinum)" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M78 26H103V79C103 98 93 109 75 111C67 112 60 109 55 104"
-        fill="none" stroke="url(#platinum)" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M96 26H103" stroke="#C8A879" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="55" cy="104" r="3.1" fill="#C8A879"/>
+  <rect width="128" height="128" rx="28" fill="#EEECE5"/>
+  <rect x="7" y="7" width="114" height="114" rx="23" fill="none" stroke="#171A19" stroke-width="1.15"/>
+  <path d="M81 35C75 28 66 24 55 24C39 24 29 33 29 46C29 59 40 64 58 69C76 74 87 80 87 93C87 106 76 114 59 114C46 114 35 109 27 101"
+        fill="none" stroke="#171A19" stroke-width="5.2" stroke-linecap="square" stroke-linejoin="round"/>
+  <path d="M75 26H99V79C99 98 89 108 72 110C65 111 59 109 54 105"
+        fill="none" stroke="#171A19" stroke-width="5.2" stroke-linecap="square" stroke-linejoin="round"/>
+  <path d="M94 26H99" stroke="#9A8059" stroke-width="2.1"/>
 </svg>
