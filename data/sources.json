@@ -267,6 +267,96 @@
       ],
       "attribution": "Wal33D/dtc-database",
       "update_policy": "Cross-check every imported OEM-specific definition against primary manufacturer or regulatory documentation"
+    },
+    {
+      "id": "bmw_aos",
+      "name": "BMW Group Aftersales Online System (AOS)",
+      "url": "https://aos.bmwgroup.com/",
+      "license": "OEM-controlled technical information; subscription and contractual access; redistribution rights not granted by portal access",
+      "license_url": "https://aos.bmwgroup.com/conditions-of-use",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "BMW_ISTA_diagnostics",
+        "repair_instructions",
+        "technical_data",
+        "wiring_diagrams",
+        "AIR_parts_and_labour",
+        "service_bulletins"
+      ],
+      "limitations": [
+        "Access is account- and market-dependent; BMW directs users outside the US/Canada to the regional AOS portal",
+        "Paid or authorized access does not permit copying or bundling documents into SJ Maintenance without a separate redistribution grant"
+      ],
+      "attribution": "BMW Group AOS; document-specific attribution and terms apply",
+      "update_policy": "Use only an authorized account; retain document identifiers and revisions; ingest into distributable app only after written redistribution permission"
+    },
+    {
+      "id": "mercedes_xentry",
+      "name": "Mercedes-Benz B2B Connect / XENTRY workshop information",
+      "url": "https://b2bconnect.mercedes-benz.com/",
+      "license": "OEM-controlled workshop information; business authorization and product-specific access; redistribution rights not established",
+      "license_url": "https://www.mercedes-benz.com/",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "XENTRY_WIS_repair_information",
+        "wiring_diagrams",
+        "repair_instructions",
+        "XENTRY_TIPS",
+        "parts_information",
+        "operation_times"
+      ],
+      "limitations": [
+        "Access and available products depend on market, workshop eligibility and purchased authorizations",
+        "A workshop subscription is not a license to redistribute source documents or diagrams in a third-party app"
+      ],
+      "attribution": "Mercedes-Benz; exact source document attribution applies",
+      "update_policy": "Acquire access through official regional B2B Connect; obtain written data redistribution rights before ingestion"
+    },
+    {
+      "id": "audi_erwin",
+      "name": "Audi erWin official repair and workshop information",
+      "url": "https://erwin.audi.com/erwin/showHome.do",
+      "license": "OEM service information under time-based access terms; redistribution prohibited unless separately authorized",
+      "license_url": "https://audi.erwin-store.com/erwin/showTermsOfBusiness.do",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "VIN_vehicle_identification",
+        "workshop_manuals",
+        "current_flow_diagrams",
+        "maintenance_tables",
+        "repair_instructions",
+        "technical_product_information"
+      ],
+      "limitations": [
+        "Vehicle-specific information is selected using VIN and access entitlement",
+        "The legacy Audi erWin shop announces closure on 16 December 2026 and no new licenses from 15 December 2026; confirm the replacement platform before procurement",
+        "Online viewing or printing rights do not grant rights to publish copies in SJ Maintenance"
+      ],
+      "attribution": "AUDI AG / erWin; document-specific attribution and terms apply",
+      "update_policy": "Check official transition notices before purchasing; retain VIN applicability, document revision and license; do not redistribute without written permission"
+    },
+    {
+      "id": "porsche_pcss",
+      "name": "Porsche Central Service System (PCSS / TSI)",
+      "url": "https://pcss-tsi.porsche.com/landing/static/US/start",
+      "license": "OEM technical information; independent workshop registration and time-based subscriptions; additional accreditation may apply to security-relevant diagnostic data",
+      "license_url": "https://pcss-tsi.porsche.com/landing/static/assets/files/RO/general.html",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "workshop_literature",
+        "technical_service_information",
+        "repair_and_maintenance",
+        "parts_information",
+        "diagnostic_information",
+        "wiring_and_service_documents"
+      ],
+      "limitations": [
+        "Access is intended for eligible authorized businesses/independent workshops and is mostly fee-based",
+        "Security-relevant data and diagnostics may require additional accreditation and equipment",
+        "Subscription access does not grant redistribution rights for documents or diagrams"
+      ],
+      "attribution": "Dr. Ing. h.c. F. Porsche AG; document-specific attribution and terms apply",
+      "update_policy": "Register through the official PPN/PCSS process; purchase applicable access; secure a separate redistribution agreement before bundling data"
     }
   ]
 }
