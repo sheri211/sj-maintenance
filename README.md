@@ -56,7 +56,6 @@ Never commit the keystore or passwords. After setting the secrets, run the **Bui
 
 A successful Gradle build verifies compilation and packaging, not physical-device compatibility. Test on each supported Android version, with the exact ELM327 adapter model, and with two separate Supabase test accounts before production deployment.
 
-
 ## Offline public data bundle
 
 Android CI builds a reproducible offline data bundle from pinned upstream revisions:
@@ -69,6 +68,9 @@ The build script is `scripts/build_open_data_bundle.py`. It validates source str
 
 See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.json) for source scope, license and ingestion policy.
 
+## Source registry quality gate
+
+Before downloading or packaging data, Android CI runs `scripts/validate_source_registry.py`. It rejects duplicate source IDs, missing license/attribution/scope/limitations metadata, and non-HTTPS source links. Regression tests live in `tests/test_source_registry.py`. This gate validates registry structure and provenance metadata; it does not certify the factual accuracy of a source or grant redistribution rights.
 
 ## Visual identity
 
