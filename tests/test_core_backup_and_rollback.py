@@ -14,10 +14,13 @@ class CoreBackupTests(unittest.TestCase):
         self.assertIn('SJBridge.saveJsonBackupFile(filename,text,"SJCoreBackupResult")', js)
         self.assertIn("downloadJsonFile(filename,text)", js)
 
-    def test_import_has_file_limit_schema_and_per_record_validation(self):
+    def test_import_and_export_share_the_same_file_size_limit(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         self.assertIn('const CORE_BACKUP_SCHEMA="sj-maintenance-backup"', js)
         self.assertIn("const CORE_BACKUP_MAX_BYTES=10*1024*1024", js)
+        self.assertIn('new Blob([text],{type:"application/json"}).size>CORE_BACKUP_MAX_BYTES', js)
+        self.assertIn("حجم نسخه پشتیبان اصلی از سقف ۱۰ مگابایت بیشتر است", js)
+        self.assertIn("if(file.size>CORE_BACKUP_MAX_BYTES)", js)
         self.assertIn("function validateCoreBackupData(value)", js)
         self.assertIn("ids.has(row.id)", js)
         self.assertIn('typeof row.make!=="string"||typeof row.model!=="string"', js)
