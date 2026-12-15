@@ -43,4 +43,3 @@ jobs:
             Automated monthly refresh of immutable upstream data revisions.
 
             The workflow downloads and validates the candidate vehicle taxonomy and generic OBD-II dataset, checks source manifests and SQLite integrity, then opens this PR for review. It does not merge or publish data automatically.
-          labels: data, automated
