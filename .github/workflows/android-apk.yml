@@ -31,6 +31,7 @@ jobs:
       - name: Prepare pinned open vehicle and diagnostic datasets
         run: |
           python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/validate_source_registry.py
           python scripts/build_open_data_bundle.py
           python scripts/build_epa_bundle.py --allow-unavailable
           python -m unittest discover -s tests -v
