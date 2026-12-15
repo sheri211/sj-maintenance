@@ -22,6 +22,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
     }
     private String readEncryptedData() throws Exception {
         File f = secureDataFile(); if (!f.exists()) return "";
-        byte[] all = java.nio.file.Files.readAllBytes(f.toPath()); if (all.length < 13) throw new Exception("Encrypted data file is invalid");
+        byte[] all = new byte[(int)f.length()]; try (FileInputStream in = new FileInputStream(f)) { int offset=0, n; while(offset<all.length && (n=in.read(all,offset,all.length-offset))>0) offset+=n; if(offset!=all.length) throw new Exception("Incomplete encrypted file"); } if (all.length < 13) throw new Exception("Encrypted data file is invalid");
         byte[] iv = java.util.Arrays.copyOfRange(all,0,12), encrypted = java.util.Arrays.copyOfRange(all,12,all.length);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,iv));
         return new String(cipher.doFinal(encrypted),"UTF-8");
@@ -218,7 +219,6 @@ public class MainActivity extends Activity {
                 if (!adapter.isEnabled()) throw new Exception("بلوتوث گوشی خاموش است.");
                 BluetoothDevice device = adapter.getRemoteDevice(address);
                 BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
-                adapter.cancelDiscovery();
                 socket.connect();
                 BluetoothSocket old = obdSocket; if (old != null) try { old.close(); } catch (Exception ignored) {}
                 obdSocket = socket;
