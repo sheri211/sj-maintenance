@@ -366,6 +366,13 @@ public class MainActivity extends Activity {
             catch (Exception ignored) {}
             return o.toString();
         }
+        @JavascriptInterface public String dataManifest() {
+            try (InputStream in=getAssets().open("data/manifest.json"); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+                byte[] buffer=new byte[8192]; int n; while((n=in.read(buffer))!=-1) out.write(buffer,0,n);
+                return new String(out.toByteArray(),"UTF-8");
+            } catch(Exception e) { return "{}"; }
+        }
+
         @JavascriptInterface public String search(String query) {
             JSONArray items = new JSONArray();
             if (query == null || query.trim().length() < 2) return items.toString();
