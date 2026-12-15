@@ -27,7 +27,7 @@ class SourceManifestTests(unittest.TestCase):
         self.assertEqual(by_id["vehiclesdb"]["license"], "CC-BY-4.0")
         self.assertEqual(by_id["obdex"]["license"], "CC0-1.0")
         self.assertEqual(by_id["vehicle_makes_models_odbl"]["license"], "ODbL-1.0")
-        self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])
+        self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])\n        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_us_market_fuel_economy_reference_ingestion")\n        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))
 
 
 if __name__ == "__main__":
