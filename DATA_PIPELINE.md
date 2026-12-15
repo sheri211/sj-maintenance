@@ -16,7 +16,7 @@ Build a multi-source, offline-capable automotive reference for cars and light/he
 ## Source acquisition register
 See `data/sources.json`. Every imported record must retain source ID, source URL, original identifier, retrieval date, license, attribution, market, applicable model years and validation status.
 
-## Sources eligible for first ingestion
+## First offline ingestion implemented in the Android build\n\nThe script `scripts/build_open_data_bundle.py` downloads immutable, pinned source revisions, converts OBDex DTC/PID YAML into a local SQLite database, downloads the compact VehiclesDB taxonomy, checks minimum record counts and SQLite integrity, and writes a SHA-256 manifest into `app/src/main/assets/data/`. The Android bridge searches both the existing generation/engine catalogue and the VehiclesDB make/model taxonomy, and queries the offline OBDex DTC database. Android CI regenerates these assets before packaging; they are not manually copied into the Git repository.\n\nPinned revisions currently used: VehiclesDB `3014ec614bb8b3dc4f2937558c9cbff5044bdd5a`; OBDex `9ba1ffa095f3140d9e21b985b322ddea3134bb60`.\n\n## Sources eligible for first ingestion
 - **VehiclesDB** — open make/model taxonomy under CC BY 4.0. Use its versioned `dist/catalog.sqlite` or `dist/vehicles.min.json`; preserve required attribution and upstream notices. It is a model catalogue, not a complete engine/repair database.
 - **OBDex** — generic OBD-II DTC and PID data under CC0-1.0 for data. Keep the upstream data and code licenses distinct. Store its per-record source links and reviewed date.
 - **NHTSA vPIC / recalls / complaints / investigations** — public US-market VIN, safety and complaint data. Do not present US results as global coverage.
