@@ -83,3 +83,20 @@ No engine output, oil capacity, fluid approval, service interval, tightening tor
 
 The CI validator `scripts/validate_oem_coverage.py` enforces required domains, field contracts and anti-overclaim release gates. This is a data-quality foundation, not a claim that the requested OEM datasets have already been acquired.
 
+## Official OEM portals and acquisition status (checked 2026-12-15)
+
+These are the primary acquisition routes for the four priority manufacturers. They are registered in `data/sources.json` as **permission-required**, not as distributable datasets.
+
+- **BMW Group AOS** — [aos.bmwgroup.com](https://aos.bmwgroup.com/). BMW describes AOS as the independent-workshop portal. Its applications include ISTA diagnosis, fault-code test plans, repair instructions, technical data and wiring diagrams, while AIR provides parts and labour information. Access is account/market dependent; BMW's North American information page directs users outside the US/Canada to the regional AOS portal.
+- **Mercedes-Benz B2B Connect / XENTRY** — [b2bconnect.mercedes-benz.com](https://b2bconnect.mercedes-benz.com/). Mercedes-Benz workshop products include XENTRY WIS, operation-time information, tips and parts information. Eligibility, products and authorization depend on the market and workshop.
+- **Audi erWin** — [erwin.audi.com](https://erwin.audi.com/erwin/showHome.do). The official portal describes VIN-specific vehicle information, workshop manuals, current-flow diagrams and maintenance tables. The legacy Audi erWin shop announces closure on **16 December 2026** and no new licenses from **15 December 2026**; confirm the replacement platform before purchasing or designing an integration.
+- **Porsche PCSS / TSI** — [PCSS TSI](https://pcss-tsi.porsche.com/landing/static/US/start). Porsche describes access for eligible independent workshops through PPN; most functions are fee-based and time-limited. Security-relevant diagnostic information may require additional accreditation and equipment.
+
+Official portal access is not equivalent to a redistribution license. The current app therefore does not scrape, mirror, or bundle paid OEM manuals, wiring diagrams, parts drawings, or diagnostic definitions. To ship these records inside SJ Maintenance, a separate written redistribution agreement or a source license explicitly permitting redistribution is required. The app's technical library now stores generation/platform, engine code, transmission code, market, document revision, source and rights alongside each imported document, so user-provided or separately licensed material can be matched more precisely.
+
+Reference pages:
+- BMW AOS scope and regional access: https://aos.bmwgroup.com/ and https://bmwtechinfo.bmwgroup.com/tisUI/assets/site_information.pdf
+- Mercedes-Benz XENTRY workshop information: https://www.mercedes-benz.com.hk/en/passengercars/services/xentry.html
+- Audi erWin terms and transition notice: https://audi.erwin-store.com/erwin/showTermsOfBusiness.do
+- Porsche PCSS access and subscription prerequisites: https://pcss-tsi.porsche.com/landing/static/US/start
+
