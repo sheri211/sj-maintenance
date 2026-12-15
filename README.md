@@ -6,6 +6,8 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 
 - Garage, service history, reminders and dashboard.
 - Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.
+- Vehicle catalog detail view for the ODbL SQLite snapshot: model years, generations and typed engine/powertrain fields are exposed per selected make/model, with raw EAV engine specifications available on demand. These are upstream database records, not OEM-verified or VIN-specific fitment.
+- A manual retry control is available when the first-run 60 MB vehicle database download fails; the status badge distinguishes taxonomy availability from the generation/engine database state.
 - Runtime vehicle-technical SQLite snapshot pinned to an immutable upstream commit; exact Git blob SHA-1, file size, SQLite integrity and minimum hierarchy counts are checked before install. This ODbL dataset remains separate from the CC-BY and CC0 bundles.
 - Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
