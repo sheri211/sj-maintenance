@@ -39,6 +39,7 @@ import java.util.regex.Pattern;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import javax.crypto.Cipher;
+import javax.crypto.AEADBadTagException;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
@@ -140,12 +141,46 @@ public class MainActivity extends Activity {
     }
 
 
+    private boolean isEncryptedFileValid(File file) throws Exception {
+        if (file == null || !file.isFile() || file.length() < 13 || file.length() > Integer.MAX_VALUE) return false;
+        byte[] all = new byte[(int) file.length()];
+        try (FileInputStream in = new FileInputStream(file)) {
+            int offset = 0, count;
+            while (offset < all.length && (count = in.read(all, offset, all.length - offset)) > 0) offset += count;
+            if (offset != all.length) return false;
+        }
+        byte[] iv = java.util.Arrays.copyOfRange(all, 0, 12);
+        byte[] encrypted = java.util.Arrays.copyOfRange(all, 12, all.length);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getStorageKey(), new GCMParameterSpec(128, iv));
+        try {
+            cipher.doFinal(encrypted);
+            return true;
+        } catch (AEADBadTagException invalidTag) {
+            return false;
+        }
+    }
+
     private void recoverPrivateFile(File target, String backupName) throws Exception {
         File previous = new File(getFilesDir(), backupName);
         if (!target.exists() && previous.exists() && !previous.renameTo(target)) {
             throw new Exception("Cannot recover previous encrypted file: " + backupName);
         }
-        if (target.exists() && previous.exists()) previous.delete();
+        if (target.exists() && previous.exists()) {
+            final boolean currentValid;
+            try {
+                currentValid = isEncryptedFileValid(target);
+            } catch (Exception verificationError) {
+                // Keep both copies when the keystore cannot verify the current file.
+                throw new Exception("Cannot verify encrypted data; both current and previous copies were retained.", verificationError);
+            }
+            if (currentValid) {
+                if (!previous.delete()) throw new Exception("Cannot remove stale previous encrypted file: " + backupName);
+            } else {
+                if (!target.delete()) throw new Exception("Cannot replace invalid encrypted file: " + backupName);
+                if (!previous.renameTo(target)) throw new Exception("Cannot restore previous encrypted file: " + backupName);
+            }
+        }
     }
 
     private void replacePrivateFile(File temp, File target, String backupName) throws Exception {
