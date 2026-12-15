@@ -15,7 +15,8 @@ class AndroidExecutorIsolationTests(unittest.TestCase):
         self.assertIn("dataExecutor.execute(this::ensureEpaDatabase)", java)
         self.assertIn("dataExecutor.execute(() ->", java)
         self.assertIn("executor.execute(() ->", java)
-        self.assertIn("executor.shutdownNow(); dataExecutor.shutdownNow()", java)
+        self.assertIn("executor.shutdownNow();", java)
+        self.assertIn("dataExecutor.shutdownNow();", java)
 
     def test_obd_and_vin_work_remain_on_the_serial_command_executor(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
