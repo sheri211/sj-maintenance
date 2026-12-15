@@ -241,7 +241,7 @@ $("downloadBackupBtn").onclick=()=>{
   const text=createCoreBackupText();
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const filename="sj-maintenance-backup-"+stamp+".json";
-  if(window.SJBridge&&SJBridge.saveCoreBackupFile){
+  if(window.SJBridge&&SJBridge.saveJsonBackupFile){
    window.SJCoreBackupResult=raw=>{
     $("downloadBackupBtn").disabled=false;
     try{
@@ -252,7 +252,7 @@ $("downloadBackupBtn").onclick=()=>{
     }catch(err){$("backupStatus").textContent="پاسخ ذخیره فایل قابل‌خواندن نیست: "+err.message}
    };
    $("downloadBackupBtn").disabled=true;
-   if(!SJBridge.saveCoreBackupFile(filename,text,"SJCoreBackupResult")){
+   if(!SJBridge.saveJsonBackupFile(filename,text,"SJCoreBackupResult")){
     $("downloadBackupBtn").disabled=false;
     throw Error("Android نتوانست پنجره انتخاب محل ذخیره را باز کند.");
    }
@@ -388,8 +388,28 @@ $("exportTechBtn").onclick=async()=>{
   const backup={schema:TECH_BACKUP_SCHEMA,version:1,createdAt:new Date().toISOString(),documentCount:documents.length,totalFileBytes:totalBytes,documents};
   const json=JSON.stringify(backup);
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
-  downloadJsonFile("sj-technical-library-"+stamp+".json",json);
-  status.textContent=documents.length+" مدرک و "+totalBytes.toLocaleString("fa-IR")+" بایت فایل در نسخه پشتیبان صادر شد. فایل دانلودشده را در محل امن نگه دار.";
+  const filename="sj-technical-library-"+stamp+".json";
+  const exportSuccess=documents.length+" مدرک و "+totalBytes.toLocaleString("fa-IR")+" بایت فایل در نسخه پشتیبان صادر شد. فایل دانلودشده را در محل امن نگه دار.";
+  if(window.SJBridge&&SJBridge.saveJsonBackupFile){
+   window.SJTechBackupResult=raw=>{
+    $("exportTechBtn").disabled=false;
+    try{
+     const result=JSON.parse(raw);
+     status.textContent=result.ok
+      ?"فایل کتابخانه فنی در محل انتخاب‌شده ذخیره شد؛ "+exportSuccess
+      :(result.cancelled?"ذخیره فایل کتابخانه فنی لغو شد.":("ذخیره فایل کتابخانه فنی ناموفق بود: "+(result.message||"خطای نامشخص")));
+    }catch(err){status.textContent="پاسخ ذخیره فایل کتابخانه فنی قابل‌خواندن نیست: "+err.message}
+   };
+   $("exportTechBtn").disabled=true;
+   if(!SJBridge.saveJsonBackupFile(filename,json,"SJTechBackupResult")){
+    $("exportTechBtn").disabled=false;
+    throw Error("Android نتوانست پنجره انتخاب محل ذخیره را باز کند.");
+   }
+   status.textContent="محل ذخیره فایل کتابخانه فنی را در پنجره Android انتخاب کن…";
+  }else{
+   downloadJsonFile(filename,json);
+   status.textContent=exportSuccess;
+  }
  }catch(err){status.textContent="ساخت نسخه پشتیبان ناموفق بود: "+err.message}
 };
 $("importTechFile").onchange=async e=>{
