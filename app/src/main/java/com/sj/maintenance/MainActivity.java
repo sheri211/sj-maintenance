@@ -107,6 +107,27 @@ public class MainActivity extends Activity {
         if (!tmp.renameTo(target)) throw new Exception("Cannot commit encrypted data");
     }
 
+
+    private File secureSessionFile() { return new File(getFilesDir(), "sj-cloud-session.enc"); }
+    private String readEncryptedSession() throws Exception {
+        File f=secureSessionFile(); if(!f.exists()) return "";
+        byte[] all=new byte[(int)f.length()];
+        try(FileInputStream in=new FileInputStream(f)){int off=0,n;while(off<all.length&&(n=in.read(all,off,all.length-off))>0)off+=n;if(off!=all.length)throw new Exception("Incomplete session file");}
+        if(all.length<13)throw new Exception("Invalid session file");
+        byte[] iv=java.util.Arrays.copyOfRange(all,0,12), encrypted=java.util.Arrays.copyOfRange(all,12,all.length);
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,iv));
+        return new String(cipher.doFinal(encrypted),"UTF-8");
+    }
+    private void writeEncryptedSession(String plain) throws Exception {
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,getStorageKey());
+        byte[] encrypted=cipher.doFinal(plain.getBytes("UTF-8")),iv=cipher.getIV(),all=new byte[iv.length+encrypted.length];
+        System.arraycopy(iv,0,all,0,iv.length);System.arraycopy(encrypted,0,all,iv.length,encrypted.length);
+        File tmp=new File(getFilesDir(),"sj-cloud-session.enc.tmp");
+        try(FileOutputStream out=new FileOutputStream(tmp)){out.write(all);out.getFD().sync();}
+        File target=secureSessionFile();if(target.exists()&&!target.delete())throw new Exception("Cannot replace session");
+        if(!tmp.renameTo(target))throw new Exception("Cannot commit session");
+    }
+
     private File dbFile() { return new File(getFilesDir(), "vehicles.sqlite"); }
 
     private void ensureDatabase() {
@@ -249,6 +270,8 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public String secureSessionLoad() { JSONObject o=new JSONObject();try{o.put("ok",true);o.put("data",readEncryptedSession());}catch(Exception e){resultPut(o,"ok",false);resultPut(o,"error",e.getMessage());}return o.toString(); }
+        @JavascriptInterface public boolean secureSessionSave(String content) { try{if(content==null||content.isEmpty()){File f=secureSessionFile();if(f.exists())f.delete();return true;}writeEncryptedSession(content);return true;}catch(Exception e){state="ذخیره نشست امن ناموفق: "+e.getMessage();return false;} }
         @JavascriptInterface public String secureLoad() {
             JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }
             catch(Exception e) { resultPut(o,"ok",false); resultPut(o,"error",e.getMessage()); } return o.toString();
