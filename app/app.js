@@ -108,12 +108,17 @@ async function openVehicleDetails(make,model){
 }
 async function loadVehicleEngineSpecs(engineId,button){
  const target=$("engineSpecs"+engineId);if(!target)return;
- if(target.dataset.loaded==="true"){target.classList.toggle("hidden");return}
+ if(target.dataset.loaded==="true"){
+  target.classList.toggle("hidden");
+  button.textContent=target.classList.contains("hidden")?"نمایش مشخصات تکمیلی":"پنهان‌کردن مشخصات تکمیلی";
+  return;
+ }
  button.disabled=true;button.textContent="در حال دریافت…";
  try{
   const rows=JSON.parse(SJBridge.vehicleEngineSpecs(String(engineId)));
   target.innerHTML=rows.length?'<div class="panel"><h3>مشخصات خام منبع برای موتور '+esc(engineId)+'</h3>'+rows.map(r=>'<p><b>'+esc(r.key)+':</b> '+esc(r.value??"—")+'</p>').join("")+'</div>':empty("مشخصه تکمیلی برای این موتور در جدول منبع ثبت نشده است.");
   target.dataset.loaded="true";
+  button.disabled=false;
   button.textContent="پنهان‌کردن مشخصات تکمیلی";
  }catch(err){target.textContent="خواندن مشخصات تکمیلی ناموفق بود: "+err.message;button.disabled=false;button.textContent="تلاش دوباره"}
 }
