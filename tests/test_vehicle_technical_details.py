@@ -29,6 +29,7 @@ class VehicleTechnicalDetailsTests(unittest.TestCase):
 
     def test_generic_taxonomy_is_not_presented_as_engine_level_fitment(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        html = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
         self.assertIn('x.source==="vehicle-makes-models · ODbL-1.0"', js)
         java = (ROOT / "app" / "src" / "main" / "java" / "com" / "sj" / "maintenance" / "MainActivity.java").read_text(encoding="utf-8")
         self.assertIn('row.put("source","VehiclesDB")', java)
