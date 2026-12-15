@@ -165,22 +165,35 @@ public class MainActivity extends Activity {
 
     private void recoverPrivateFile(File target, String backupName) throws Exception {
         File previous = new File(getFilesDir(), backupName);
-        if (!target.exists() && previous.exists() && !previous.renameTo(target)) {
-            throw new Exception("Cannot recover previous encrypted file: " + backupName);
+        if (!target.exists() && previous.exists()) {
+            final boolean previousValid;
+            try {
+                previousValid = isEncryptedFileValid(previous);
+            } catch (Exception verificationError) {
+                throw new Exception("Cannot verify recovery copy; it was retained: " + backupName, verificationError);
+            }
+            if (!previousValid) throw new Exception("Recovery copy failed authentication and was retained: " + backupName);
+            if (!previous.renameTo(target)) throw new Exception("Cannot recover previous encrypted file: " + backupName);
         }
         if (target.exists() && previous.exists()) {
             final boolean currentValid;
+            final boolean previousValid;
             try {
                 currentValid = isEncryptedFileValid(target);
+                previousValid = isEncryptedFileValid(previous);
             } catch (Exception verificationError) {
-                // Keep both copies when the keystore cannot verify the current file.
+                // Keep both copies when the keystore cannot verify either file.
                 throw new Exception("Cannot verify encrypted data; both current and previous copies were retained.", verificationError);
             }
             if (currentValid) {
+                // A valid current file is authoritative; a stale recovery copy can be removed.
                 if (!previous.delete()) throw new Exception("Cannot remove stale previous encrypted file: " + backupName);
-            } else {
+            } else if (previousValid) {
                 if (!target.delete()) throw new Exception("Cannot replace invalid encrypted file: " + backupName);
                 if (!previous.renameTo(target)) throw new Exception("Cannot restore previous encrypted file: " + backupName);
+            } else {
+                // Never discard either copy when neither can be authenticated.
+                throw new Exception("Both encrypted copies failed authentication; both were retained for recovery: " + backupName);
             }
         }
     }
@@ -194,6 +207,19 @@ public class MainActivity extends Activity {
             if (hadTarget && previous.exists()) previous.renameTo(target);
             throw new Exception("Cannot commit encrypted file; previous file was retained.");
         }
+        try {
+            if (!isEncryptedFileValid(target)) throw new Exception("New encrypted file failed authentication.");
+        } catch (Exception validationError) {
+            if (target.exists() && !target.delete()) {
+                throw new Exception("New encrypted file is invalid and could not be removed; previous copy retained.", validationError);
+            }
+            if (hadTarget && previous.exists() && !previous.renameTo(target)) {
+                throw new Exception("New encrypted file is invalid; previous copy remains under recovery name.", validationError);
+            }
+            throw new Exception("New encrypted file failed verification; previous data was restored where possible.", validationError);
+        }
+        // If deletion fails, leave the authenticated previous copy. Startup recovery will
+        // authenticate the current file again and retry stale-copy cleanup.
         if (previous.exists()) previous.delete();
     }
 
