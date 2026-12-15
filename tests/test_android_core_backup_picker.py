@@ -25,13 +25,13 @@ class AndroidCoreBackupPickerTests(unittest.TestCase):
         self.assertIn('response.put("ok", true)', java)
         self.assertIn("ذخیره فایل پشتیبان ناموفق بود", java)
         self.assertIn("window.SJCoreBackupResult=raw=>", js)
-        self.assertIn('SJBridge.saveCoreBackupFile(filename,text,"SJCoreBackupResult")', js)
+        self.assertIn('SJBridge.saveJsonBackupFile(filename,text,"SJCoreBackupResult")', js)
         self.assertIn("result.cancelled?", js)
 
     def test_web_backup_download_fallback_is_retained(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         self.assertIn('downloadJsonFile(filename,text)', js)
-        self.assertIn('if(window.SJBridge&&SJBridge.saveCoreBackupFile)', js)
+        self.assertIn('if(window.SJBridge&&SJBridge.saveJsonBackupFile)', js)
 
 
 if __name__ == "__main__":
