@@ -28,6 +28,29 @@ $("addReminderBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا ی�
 $("reminderForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.reminders.push({id:uid(),vehicleId:f.get("vehicleId"),title:f.get("title"),dueDate:f.get("dueDate"),dueKm:f.get("dueKm"),done:false});e.target.reset();e.target.classList.add("hidden");save()};
 document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو و ارتباط سوابق آن حذف شود؟")){data.vehicles=data.vehicles.filter(x=>x.id!==t.dataset.deleteVehicle);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
 function catalogStatus(t){$("catalogStatus").textContent=t}
+
+function epaNumber(value, digits=1){return value===null||value===undefined||value===""?"—":Number(value).toLocaleString(language==="fa"?"fa-IR":"en-US",{maximumFractionDigits:digits})}
+function renderEpaRows(rows){
+ if(!rows.length){$("epaResults").innerHTML=empty("برای این عبارت در داده‌های بازار آمریکا رکوردی پیدا نشد.");return}
+ $("epaResults").innerHTML=rows.map(r=>{
+  const engine=[r.displacement_l?epaNumber(r.displacement_l,1)+" L":"",r.cylinders?epaNumber(r.cylinders,0)+" سیلندر":""].filter(Boolean).join(" · ")||"مشخصات موتور ثبت نشده";
+  const economy="شهر "+epaNumber(r.city_mpg,0)+" · جاده "+epaNumber(r.highway_mpg,0)+" · ترکیبی "+epaNumber(r.combined_mpg,0)+" MPG";
+  const electric=r.range_miles?'<p>برد برقی ثبت‌شده: '+epaNumber(r.range_miles,0)+' مایل</p>':"";
+  return '<article class="item"><div class="item-head"><h3>'+esc(r.year+" · "+r.make+" "+r.model)+'</h3><span class="muted">EPA #'+esc(r.id)+'</span></div><p>'+esc(engine)+'</p><p>'+esc(r.transmission||"گیربکس نامشخص")+' · '+esc(r.drivetrain||"محرک نامشخص")+'</p><p>سوخت: '+esc(r.fuel_type||"—")+'</p><p><b>مصرف استاندارد:</b> '+esc(economy)+'</p>'+electric+'<p>کلاس: '+esc(r.vehicle_class||"—")+' · CO₂: '+esc(epaNumber(r.co2_g_mile,0))+' g/mi</p><p class="muted">منبع: FuelEconomy.gov · پیکربندی بازار آمریکا؛ این رکورد تأییدکننده سازگاری قطعه یا مشخصات تعمیراتی نیست.</p></article>';
+ }).join("");
+}
+$("epaForm").onsubmit=e=>{
+ e.preventDefault();const q=$("epaQuery").value.trim();
+ if(q.length<2){$("epaStatus").textContent="حداقل دو نویسه وارد کنید.";return}
+ if(!window.SJBridge||!SJBridge.searchEpa){$("epaStatus").textContent="بانک EPA فقط در نسخه Android قابل جست‌وجو است.";return}
+ try{
+  const state=JSON.parse(SJBridge.status());
+  if(!state.epa_database_installed){$("epaStatus").textContent="بانک EPA هنوز نصب نشده است. APK را با اینترنت باز نگه دارید تا نصب اولیه انجام شود.";return}
+  $("epaStatus").textContent="در حال جست‌وجو در بانک آفلاین EPA…";
+  const rows=JSON.parse(SJBridge.searchEpa(q));renderEpaRows(rows);
+  $("epaStatus").textContent=rows.length+" پیکربندی از بانک رسمی بازار آمریکا.";
+ }catch(err){$("epaStatus").textContent="خطا در جست‌وجوی EPA: "+err.message}
+};
 async function search(){const q=$("query").value.trim();if(q.length<2){catalogStatus("حداقل دو نویسه وارد کن.");return}catalogStatus("در حال جست‌وجو…");try{let items;if(window.SJBridge){items=JSON.parse(SJBridge.search(q))}else{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"Search failed");items=d.items} $("items").innerHTML=items.length?items.map(x=>{const years=x.year_start||x.year_end?"سال: "+(x.year_start||"—")+" تا "+(x.year_end||"—"):"بازه سال در این منبع ثبت نشده";const depth=Number(x.generations||0)||Number(x.engines||0)?"نسل: "+esc(x.generations||0)+" · گونه موتور: "+esc(x.engines||0):"اطلاعات نسل و موتور در منبع مکمل موجود نیست";return '<article class="item"><h3>'+esc(x.make)+' · '+esc(x.model)+'</h3><p>'+esc(years)+'</p><p>'+depth+'</p><p class="muted">منبع: '+esc(x.source||"vehicle-makes-models")+' · '+esc(x.vehicle_kind||"car")+' · '+esc(x.body_type||"بدنه نامشخص")+'</p></article>'}).join(""):empty("نتیجه‌ای پیدا نشد.");catalogStatus("جست‌وجو در کاتالوگ‌های محلی و آفلاین انجام شد.")}catch(e){catalogStatus(e.message)}}
 $("search").onclick=search;$("query").onkeydown=e=>{if(e.key==="Enter")search()};
 function dbHealth(){try{if(window.SJBridge){const d=JSON.parse(SJBridge.status());let label=d.database_installed?"کاتالوگ آماده":"کاتالوگ در انتظار";if(SJBridge.dataManifest){const m=JSON.parse(SJBridge.dataManifest());if(m.vehiclesdb&&m.obdex)label=(Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US"))+" مدل · "+(Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US"))+" کد خطا"}$("dbState").textContent="● "+label;return}fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● آفلاین")}catch(e){$("dbState").textContent="● خطا"}}
