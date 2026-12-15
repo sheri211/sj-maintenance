@@ -207,7 +207,7 @@ def build(allow_unavailable: bool = False) -> dict:
         "year_max": max(years),
         "file": "epa.sqlite",
         "scope": "US-market fuel economy and configuration records; not OEM repair specifications",
-        "attribution": "Source: FuelEconomy.gov, U.S. Department of Energy and U.S. Environmental Protection Agency",
+        "attribution": "Courtesy of FuelEconomy.gov, U.S. Dept. of Energy.",
         "limitations": [
             "US-market configurations only; absence does not mean a vehicle was not sold elsewhere",
             "Fuel economy values are standardized test estimates, not guaranteed real-world consumption",
