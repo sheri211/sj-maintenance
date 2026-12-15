@@ -2,6 +2,8 @@
 
 Android-first, local-first vehicle maintenance and diagnostics workspace.
 
+**Current development build:** 1.4.1 (`versionCode 6`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+
 ## Implemented in this branch
 
 - Garage, service history, reminders and dashboard.
@@ -15,7 +17,9 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
 - AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
 - Technical document library with user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
-- Separate technical-library JSON backup and restore, including imported PDF/image file contents, with a 40 MiB aggregate file-size guard; this library backup is distinct from the vehicle/service-history backup.
+- Separate technical-library JSON backup and restore, including imported PDF/image file contents, with a 40 MiB aggregate source-file limit; on Android the exported JSON uses the system Save As picker (up to 60 MiB encoded file), while browsers use the normal download path. This library backup is distinct from the vehicle/service-history and cloud record backups.
+- Core vehicle/service/reminder backup supports a native Android Save As picker and a browser download fallback. Imported JSON is checked for file size, schema, per-record fields and duplicate IDs before it can replace local records; the 10 MiB export/import cap is enforced on both sides.
+- Android WebView file selection is wired to the native picker, so JSON restore and PDF/image imports can select files from the device's document providers.
 - Supabase email sign-up/sign-in and manual per-user cloud backup/restore client.
 - Supabase SQL migration with Row Level Security policies.
 - Separate owner-key-signed release workflow and a debug workflow that uses the same owner key when configured.
@@ -53,7 +57,7 @@ Never commit the JKS file or its passwords. Keep a separate encrypted backup of 
 NHTSA vPIC is primarily a U.S. market manufacturer-reported decoding source. It does not guarantee complete decoding for every country, model, trim, engine or VIN. Recall lookup by make/model/year is not VIN-specific recall eligibility confirmation. Confirm recalls and build configuration with the vehicle manufacturer or relevant national authority.
 
 ### Vehicle taxonomy and repair data
-The bundled VehiclesDB taxonomy contains make/model indexing, not complete per-generation engine/transmission specifications. It must not be interpreted as a complete parts, workshop or service database. No proprietary OEM service manual, wiring diagram, parts catalog, torque table or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
+The bundled VehiclesDB taxonomy contains make/model indexing. A separate pinned ODbL SQLite catalog exposes upstream model years, generations and whatever engine/powertrain fields are populated for each record; those community records are not OEM-verified and do not establish VIN-specific fitment. Neither dataset is a complete parts, workshop or service database. No proprietary OEM service manual, wiring diagram, parts catalog, torque table or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
 
 ### Generic diagnostic data and OBD-II
 The offline OBDex bundle contains generic OBD-II DTC/PID reference data. It does not claim complete manufacturer-specific fault coverage. The implemented adapter path is Bluetooth Classic RFCOMM/SPP for already-paired ELM327-compatible devices. It reads a small set of generic OBD-II live PIDs. BLE GATT adapters, USB/J2534, CAN-FD, DoIP, UDS manufacturer-specific diagnostics, ABS/SRS/TCM coding, bidirectional tests and ECU programming are not implemented. ELM327 clones vary; successful Bluetooth connection does not guarantee valid ECU communication.
@@ -65,7 +69,7 @@ The EPA section is sourced from the official FuelEconomy.gov all-years CSV. It r
 The client supports Supabase email authentication and manual backup/restore. The owner must create a Supabase project and apply `backend/supabase/migrations/001_sj_user_backups.sql`. No cloud tenant is provisioned in this repository. Do not put a Supabase service-role key in the mobile app.
 
 ### Security
-Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. Encrypted files are written to a synced temporary file and replaced while retaining a recoverable previous copy; on startup, the app verifies the current encrypted file before discarding that recovery copy. Legacy WebView localStorage records are deleted only after a successful encrypted migration. If secure storage cannot be read, local writes and cloud restore are blocked to avoid overwriting data that could not be recovered. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. The technical library has its own export/restore path. Android backup is disabled. A device reset or app uninstall can remove local data, so keep exported backups.
+Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. Encrypted files are written to a synced temporary file and replaced while retaining a recoverable previous copy; recovery authenticates current and previous copies before deciding which to retain. Legacy WebView localStorage records are deleted only after a successful encrypted migration. If secure storage cannot be read, local writes and cloud restore are blocked; unsaved in-memory edits are rolled back when persistence fails. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. The technical library has its own export/restore path. Core and technical-library exports are plaintext JSON files after saving; protect the exported files and store them securely. Android backup is disabled. A device reset or app uninstall can remove local data, so keep exported backups.
 
 ## Build and verification
 
