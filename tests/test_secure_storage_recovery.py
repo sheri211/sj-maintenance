@@ -17,7 +17,14 @@ class SecureStorageRecoveryTests(unittest.TestCase):
         self.assertIn("if(secureMigrationPending){localStorage.removeItem(KEY);secureMigrationPending=false}", js)
         self.assertLess(js.index(migration_guard), js.index(removal))
         self.assertIn("secureStorageFatal", js)
+        self.assertIn("if(window.SJBridge)secureStorageFatal=true", js)
         self.assertIn("برای جلوگیری از بازنویسی اطلاعات قبلی", js)
+        self.assertIn("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد", js)
+
+    def test_logout_removes_both_active_and_recovery_session_files(self):
+        java = JAVA_PATH.read_text(encoding="utf-8")
+        self.assertIn('File previous=new File(getFilesDir(),"sj-cloud-session.enc.previous")', java)
+        self.assertIn('if(previous.exists()&&!previous.delete())throw new Exception("Cannot delete previous encrypted session")', java)
 
     def test_encrypted_replacement_uses_recovery_copy_for_user_data_and_session(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
