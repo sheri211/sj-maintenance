@@ -5,7 +5,8 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 ## Implemented in this branch
 
 - Garage, service history, reminders and dashboard.
-- Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.\n- Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
+- Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.
+- Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including the returned vehicle descriptor fields and a make/model/year recall lookup.
 - Bluetooth Classic SPP connection to paired ELM327 adapters.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
@@ -20,7 +21,10 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 ### VIN and technical specifications
 NHTSA vPIC is primarily a U.S. market manufacturer-reported decoding source. It does not guarantee complete decoding for every country, model, trim, engine or VIN. Recall lookup by make/model/year is not a VIN-specific recall eligibility confirmation. Confirm recalls and build configuration with the vehicle manufacturer or the relevant national authority.
 
-### Fuel economy data\nThe EPA section is sourced from the official FuelEconomy.gov all-years CSV (1984-current in the source publication). It represents U.S.-market configurations and standardized test estimates, not real-world fuel consumption. It is not an OEM repair database and does not establish exact vehicle fitment outside its recorded configuration. The build records source archive and SQLite SHA-256 digests and the retrieval timestamp.\n\n### Repair data, wiring and exploded diagrams
+### Fuel economy data
+The EPA section is sourced from the official FuelEconomy.gov all-years CSV (1984-current in the source publication). It represents U.S.-market configurations and standardized test estimates, not real-world fuel consumption. It is not an OEM repair database and does not establish exact vehicle fitment outside its recorded configuration. The build records source archive and SQLite SHA-256 digests and the retrieval timestamp.
+
+### Repair data, wiring and exploded diagrams
 No proprietary OEM service manual, wiring diagram, parts catalog or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. This avoids fabricated fitment and unauthorized redistribution. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
 
 ### OBD-II
