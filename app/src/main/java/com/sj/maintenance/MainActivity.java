@@ -576,7 +576,7 @@ public class MainActivity extends Activity {
 
     public class Bridge {
         @JavascriptInterface public String secureSessionLoad() { JSONObject o=new JSONObject();try{o.put("ok",true);o.put("data",readEncryptedSession());}catch(Exception e){resultPut(o,"ok",false);resultPut(o,"error",e.getMessage());}return o.toString(); }
-        @JavascriptInterface public boolean secureSessionSave(String content) { try{if(content==null||content.isEmpty()){File f=secureSessionFile();if(f.exists())f.delete();return true;}writeEncryptedSession(content);return true;}catch(Exception e){state="ذخیره نشست امن ناموفق: "+e.getMessage();return false;} }
+        @JavascriptInterface public boolean secureSessionSave(String content) { try{if(content==null||content.isEmpty()){File current=secureSessionFile();File previous=new File(getFilesDir(),"sj-cloud-session.enc.previous");if(current.exists()&&!current.delete())throw new Exception("Cannot delete encrypted session");if(previous.exists()&&!previous.delete())throw new Exception("Cannot delete previous encrypted session");return true;}writeEncryptedSession(content);return true;}catch(Exception e){state="ذخیره نشست امن ناموفق: "+e.getMessage();return false;} }
         @JavascriptInterface public String secureLoad() {
             JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }
             catch(Exception e) { resultPut(o,"ok",false); resultPut(o,"error",e.getMessage()); } return o.toString();
