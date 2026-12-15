@@ -51,6 +51,7 @@ $("dtcForm").onsubmit=e=>{
  e.preventDefault();const q=$("dtcQuery").value.trim();
  if(q.length<2){$("dtcStatus").textContent="حداقل دو نویسه وارد کنید.";return}
  if(!window.SJBridge||!SJBridge.searchDtc){$("dtcStatus").textContent="جست‌وجوی بانک آفلاین فقط در نسخه Android دارای دیتابیس فعال است.";return}
+ try{const state=JSON.parse(SJBridge.status());if(!state.diagnostic_database_installed){$("dtcStatus").textContent="بانک DTC هنوز نصب یا اعتبارسنجی نشده است. APK را با اتصال اینترنت اجرا کنید و دوباره تلاش کنید.";return}}catch(err){$("dtcStatus").textContent="وضعیت بانک فنی قابل بررسی نیست: "+err.message;return}
  $("dtcStatus").textContent="در حال جست‌وجو در بانک آفلاین…";
  try{const rows=JSON.parse(SJBridge.searchDtc(q));renderDtcRows(rows);$("dtcStatus").textContent=rows.length+" نتیجه از بانک عمومی OBDex."}
  catch(err){$("dtcStatus").textContent="خطا در جست‌وجوی دیتابیس: "+err.message}
