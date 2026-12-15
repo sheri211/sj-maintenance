@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'scripts/**'
+      - 'data/**'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'settings.gradle'
@@ -37,6 +39,7 @@ jobs:
           cp app/index.html app/src/main/assets/index.html
           cp app/styles.css app/src/main/assets/styles.css
           cp app/app.js app/src/main/assets/app.js
+          cp app/icon.svg app/src/main/assets/icon.svg
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload APK
