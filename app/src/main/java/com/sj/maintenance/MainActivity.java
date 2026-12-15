@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
     private volatile boolean dtcDatabaseReady = false;
+    private volatile boolean epaDatabaseReady = false;
     private volatile JSONObject vehicleTaxonomyCache;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         requestBluetoothPermissionIfNeeded();
         executor.execute(this::ensureDatabase);
         executor.execute(this::ensureDtcDatabase);
+        executor.execute(this::ensureEpaDatabase);
     }
 
     private void requestBluetoothPermissionIfNeeded() {
@@ -200,6 +202,40 @@ public class MainActivity extends Activity {
                 items.put(row); added++;
             }
         } catch (Exception e) { state = "کاتالوگ جهانی خودرو در دسترس نیست: " + e.getMessage(); }
+    }
+
+    private File epaDbFile() { return new File(getFilesDir(), "epa.sqlite"); }
+
+    private void ensureEpaDatabase() {
+        File target = epaDbFile();
+        if (target.exists() && validateEpaDatabase(target)) { epaDatabaseReady = true; refreshWeb(); return; }
+        File temp = new File(getFilesDir(), "epa.sqlite.download");
+        try (InputStream in = getAssets().open("data/epa.sqlite"); FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buffer = new byte[65536]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.getFD().sync();
+            if (!validateEpaDatabase(temp)) throw new Exception("بانک مشخصات مصرف سوخت EPA معتبر نیست.");
+            if (target.exists() && !target.delete()) throw new Exception("Cannot replace EPA database");
+            if (!temp.renameTo(target)) throw new Exception("Cannot install EPA database");
+            epaDatabaseReady = true;
+        } catch (Exception e) {
+            temp.delete(); state = "بانک EPA نصب نشد: " + e.getMessage();
+        }
+        refreshWeb();
+    }
+
+    private boolean validateEpaDatabase(File file) {
+        SQLiteDatabase db = null; Cursor c = null;
+        try {
+            db = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+            c = db.rawQuery("PRAGMA integrity_check", null);
+            boolean ok = c.moveToFirst() && "ok".equalsIgnoreCase(c.getString(0));
+            c.close(); c = null;
+            if (!ok) return false;
+            c = db.rawQuery("SELECT COUNT(*) FROM vehicles", null);
+            return c.moveToFirst() && c.getInt(0) >= 30000;
+        } catch (Exception e) { return false; }
+        finally { if (c != null) c.close(); if (db != null) db.close(); }
     }
 
     private File dtcDbFile() { return new File(getFilesDir(), "obdex.sqlite"); }
@@ -362,7 +398,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String status() {
             JSONObject o = new JSONObject();
-            try { o.put("database_installed", databaseReady); o.put("diagnostic_database_installed", dtcDatabaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
+            try { o.put("database_installed", databaseReady); o.put("diagnostic_database_installed", dtcDatabaseReady); o.put("epa_database_installed", epaDatabaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
             catch (Exception ignored) {}
             return o.toString();
         }
@@ -392,6 +428,41 @@ public class MainActivity extends Activity {
             appendVehiclesTaxonomy(query, items);
             return items.toString();
         }
+        @JavascriptInterface public String searchEpa(String query) {
+            JSONArray results = new JSONArray();
+            if (!epaDatabaseReady || query == null || query.trim().length() < 2) return results.toString();
+            SQLiteDatabase db = null; Cursor c = null;
+            try {
+                db = SQLiteDatabase.openDatabase(epaDbFile().getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                String like = "%" + query.trim() + "%";
+                c = db.rawQuery("SELECT id,year,make,model,displ,cylinders,trany,drive,fuel_type1,city08,highway08,comb08,fuel_type2,atv_type,range_miles,ev_motor,vehicle_class,co2,ghg_score FROM vehicles WHERE make LIKE ? COLLATE NOCASE OR model LIKE ? COLLATE NOCASE ORDER BY year DESC,make,model,id LIMIT 100", new String[]{like,like});
+                while (c.moveToNext()) {
+                    JSONObject row = new JSONObject();
+                    row.put("id",c.getLong(0)); row.put("year",c.getInt(1));
+                    row.put("make",c.getString(2)); row.put("model",c.getString(3));
+                    row.put("displacement_l",c.isNull(4)?JSONObject.NULL:c.getDouble(4));
+                    row.put("cylinders",c.isNull(5)?JSONObject.NULL:c.getDouble(5));
+                    row.put("transmission",c.isNull(6)?JSONObject.NULL:c.getString(6));
+                    row.put("drivetrain",c.isNull(7)?JSONObject.NULL:c.getString(7));
+                    row.put("fuel_type",c.isNull(8)?JSONObject.NULL:c.getString(8));
+                    row.put("city_mpg",c.isNull(9)?JSONObject.NULL:c.getDouble(9));
+                    row.put("highway_mpg",c.isNull(10)?JSONObject.NULL:c.getDouble(10));
+                    row.put("combined_mpg",c.isNull(11)?JSONObject.NULL:c.getDouble(11));
+                    row.put("alternate_fuel",c.isNull(12)?JSONObject.NULL:c.getString(12));
+                    row.put("alternative_vehicle_type",c.isNull(13)?JSONObject.NULL:c.getString(13));
+                    row.put("range_miles",c.isNull(14)?JSONObject.NULL:c.getDouble(14));
+                    row.put("ev_motor",c.isNull(15)?JSONObject.NULL:c.getString(15));
+                    row.put("vehicle_class",c.isNull(16)?JSONObject.NULL:c.getString(16));
+                    row.put("co2_g_mile",c.isNull(17)?JSONObject.NULL:c.getDouble(17));
+                    row.put("ghg_score",c.isNull(18)?JSONObject.NULL:c.getString(18));
+                    row.put("source","FuelEconomy.gov · US DOE/EPA");
+                    results.put(row);
+                }
+            } catch (Exception e) { state = "خطای جست‌وجوی بانک EPA: " + e.getMessage(); }
+            finally { if (c != null) c.close(); if (db != null) db.close(); }
+            return results.toString();
+        }
+
         @JavascriptInterface public String searchDtc(String query) {
             JSONArray results = new JSONArray();
             if (!dtcDatabaseReady || query == null || query.trim().length() < 2) return results.toString();
