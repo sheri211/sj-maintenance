@@ -293,4 +293,4 @@
       "update_policy": "Download official all-years CSV archive during CI; retain archive and generated SQLite SHA-256, retrieval date, record count and model-year range"
     }
   ]
-}\n
+}
