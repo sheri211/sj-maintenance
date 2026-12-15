@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
             for (int i=0; i<items.length(); i++) { JSONObject r=items.optJSONObject(i); if(r!=null) seen.add((r.optString("make")+"|"+r.optString("model")).toLowerCase(java.util.Locale.ROOT)); }
             String q=query.trim().toLowerCase(java.util.Locale.ROOT); int added=0;
             for (int i=0; i<models.length() && added<100; i++) {
-                JSONArray m=models.optJSONArray(i); if(m==null || m.length()<4) continue;
+                JSONArray m=models.optJSONArray(i); if(m==null || m.length()<5) continue;
                 String make=names.get(m.optString(0)); String model=m.optString(2);
                 if(make==null || model.isEmpty()) continue;
                 if(!make.toLowerCase(java.util.Locale.ROOT).contains(q) && !model.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
