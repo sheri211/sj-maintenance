@@ -28,6 +28,16 @@ class TechnicalLibraryBackupTests(unittest.TestCase):
         for mime in ("application/pdf", "image/png", "image/jpeg", "image/webp"):
             self.assertIn(mime, js)
 
+    def test_android_technical_library_export_uses_native_document_picker(self):
+        js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        java = (ROOT / "app" / "src" / "main" / "java" / "com" / "sj" / "maintenance" / "MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn('if(window.SJBridge&&SJBridge.saveJsonBackupFile)', js)
+        self.assertIn('SJBridge.saveJsonBackupFile(filename,json,"SJTechBackupResult")', js)
+        self.assertIn("window.SJTechBackupResult=raw=>", js)
+        self.assertIn('saveJsonBackupFile(String filename, String content, String callbackName)', java)
+        self.assertIn("60 * 1024 * 1024", java)
+        self.assertIn("result.cancelled?", js)
+
 
 if __name__ == "__main__":
     unittest.main()
