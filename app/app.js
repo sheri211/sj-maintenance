@@ -211,9 +211,56 @@ $("retryVehicleDb").onclick=()=>{
  }catch(err){catalogStatus("ثبت درخواست مجدد ناموفق بود: "+err.message)}
 };
 $("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);dbHealth()};
-$("exportBtn").onclick=()=>{$("backupText").value=JSON.stringify({schema:"sj-maintenance-backup",version:1,exportedAt:new Date().toISOString(),data},null,2);$("backupStatus").textContent="نسخه پشتیبان آماده شد. متن را کپی یا در فایل JSON ذخیره کن."};
-$("copyBackup").onclick=()=>{const t=$("backupText").value;if(!t)return;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
-$("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=JSON.parse(await f.text());if(b.schema!=="sj-maintenance-backup"||!b.data||!Array.isArray(b.data.vehicles)||!Array.isArray(b.data.services)||!Array.isArray(b.data.reminders))throw Error("ساختار فایل پشتیبان معتبر نیست.");if(!confirm("اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟"))return;data=b.data;save();$("backupStatus").textContent="بازیابی با موفقیت انجام شد."}catch(err){$("backupStatus").textContent="خطا: "+err.message}e.target.value=""};
+const CORE_BACKUP_SCHEMA="sj-maintenance-backup";
+const CORE_BACKUP_MAX_BYTES=10*1024*1024;
+function createCoreBackupText(){
+ return JSON.stringify({schema:CORE_BACKUP_SCHEMA,version:1,exportedAt:new Date().toISOString(),data},null,2);
+}
+function validateCoreBackupData(value){
+ if(!value||typeof value!=="object"||Array.isArray(value))throw Error("ساختار داده پشتیبان معتبر نیست.");
+ for(const key of ["vehicles","services","reminders"]){
+  if(!Array.isArray(value[key]))throw Error("بخش "+key+" در پشتیبان وجود ندارد یا معتبر نیست.");
+  if(value[key].length>100000)throw Error("تعداد رکوردهای "+key+" از حد مجاز بیشتر است.");
+  const ids=new Set();
+  for(let i=0;i<value[key].length;i++){
+   const row=value[key][i];
+   if(!row||typeof row!=="object"||Array.isArray(row))throw Error("رکورد "+(i+1)+" در بخش "+key+" معتبر نیست.");
+   if(typeof row.id!=="string"||!row.id.trim())throw Error("شناسه رکورد "+(i+1)+" در بخش "+key+" معتبر نیست.");
+   if(ids.has(row.id))throw Error("شناسه تکراری در بخش "+key+": "+row.id);
+   ids.add(row.id);
+   if(key==="vehicles"&&(typeof row.make!=="string"||typeof row.model!=="string"))throw Error("برند یا مدل خودرو در رکورد "+(i+1)+" معتبر نیست.");
+   if(key==="services"&&(typeof row.vehicleId!=="string"||typeof row.type!=="string"))throw Error("سابقه سرویس شماره "+(i+1)+" معتبر نیست.");
+   if(key==="reminders"&&(typeof row.vehicleId!=="string"||typeof row.title!=="string"))throw Error("یادآور شماره "+(i+1)+" معتبر نیست.");
+  }
+ }
+ return {vehicles:value.vehicles,services:value.services,reminders:value.reminders};
+}
+$("exportBtn").onclick=()=>{$("backupText").value=createCoreBackupText();$("backupStatus").textContent="متن پشتیبان آماده شد؛ می‌توانی آن را کپی یا بررسی کنی."};
+$("downloadBackupBtn").onclick=()=>{
+ try{
+  const text=createCoreBackupText();
+  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  downloadJsonFile("sj-maintenance-backup-"+stamp+".json",text);
+  $("backupStatus").textContent="فایل پشتیبان JSON برای دانلود آماده شد. آن را خارج از گوشی و در محل امن نگه دار.";
+ }catch(err){$("backupStatus").textContent="ساخت فایل پشتیبان ناموفق بود: "+err.message}
+};
+$("copyBackup").onclick=()=>{const t=$("backupText").value||createCoreBackupText();$("backupText").value=t;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
+$("importFile").onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  if(file.size>CORE_BACKUP_MAX_BYTES)throw Error("حجم فایل پشتیبان از سقف ۱۰ مگابایت بیشتر است.");
+  const backup=JSON.parse(await file.text());
+  if(backup.schema!==CORE_BACKUP_SCHEMA||backup.version!==1)throw Error("نسخه یا قالب فایل پشتیبان پشتیبانی نمی‌شود.");
+  const candidate=validateCoreBackupData(backup.data);
+  const count=candidate.vehicles.length+candidate.services.length+candidate.reminders.length;
+  if(!confirm("اطلاعات فعلی با "+count+" رکورد موجود در فایل جایگزین شود؟ قبل از تأیید، از اطلاعات فعلی پشتیبان بگیر."))return;
+  const previousData=data;
+  data=candidate;
+  if(!save()){data=previousData;renderAll();$("backupStatus").textContent="بازیابی انجام نشد؛ اطلاعات قبلی حفظ شد.";return}
+  $("backupStatus").textContent="بازیابی "+count+" رکورد انجام و در حافظه ذخیره شد.";
+ }catch(err){$("backupStatus").textContent="بازیابی ناموفق: "+err.message}
+ finally{e.target.value=""}
+};
 
 function dtcJson(value){try{return JSON.parse(value||"[]")}catch{return []}}
 function renderDtcRows(rows){
