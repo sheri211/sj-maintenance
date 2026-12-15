@@ -201,10 +201,13 @@ public class MainActivity extends Activity {
             if (!matchesPinnedVehicleDatabase(target) || !validateDatabase(target)) {
                 throw new Exception("اعتبارسنجی دیتابیس پس از نصب ناموفق بود.");
             }
+            discardPreviousDatabase();
             databaseReady = true;
             state = "دیتابیس نسخه‌بندی‌شده و اعتبارسنجی‌شده آماده است.";
         } catch (Exception e) {
             if (temp.exists()) temp.delete();
+            restorePreviousDatabase(target);
+            databaseReady = target.exists() && matchesPinnedVehicleDatabase(target) && validateDatabase(target);
             state = "دریافت دیتابیس معتبر ناموفق بود: " + e.getMessage();
         } finally {
             if (connection != null) connection.disconnect();
@@ -245,6 +248,18 @@ public class MainActivity extends Activity {
             if (hadTarget && previous.exists()) previous.renameTo(target);
             throw new Exception("نصب دیتابیس جدید ناموفق بود؛ نسخه قبلی حفظ شد.");
         }
+        // Keep the previous file until the newly installed target passes its second validation.
+    }
+
+    private void restorePreviousDatabase(File target) {
+        File previous = new File(getFilesDir(), "vehicles.sqlite.previous");
+        if (!previous.exists()) return;
+        if (target.exists()) target.delete();
+        previous.renameTo(target);
+    }
+
+    private void discardPreviousDatabase() {
+        File previous = new File(getFilesDir(), "vehicles.sqlite.previous");
         if (previous.exists()) previous.delete();
     }
 
