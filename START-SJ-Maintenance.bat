@@ -17,6 +17,6 @@ if not exist "data\vehicles.sqlite" (
   )
 )
 echo Starting SJ Maintenance...
-start "" http://127.0.0.1:4173
+start "" cmd /c "timeout /t 2 /nobreak >nul ^& start http://127.0.0.1:4173"
 py server.py
 pause
