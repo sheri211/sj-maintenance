@@ -51,3 +51,16 @@ Never commit the keystore or passwords. After setting the secrets, run the **Bui
 - Python importer tests: `py -m unittest discover -s tests -v`.
 
 A successful Gradle build verifies compilation and packaging, not physical-device compatibility. Test on each supported Android version, with the exact ELM327 adapter model, and with two separate Supabase test accounts before production deployment.
+
+
+## Offline public data bundle
+
+Android CI builds a reproducible offline data bundle from pinned upstream revisions:
+
+- VehiclesDB vehicle taxonomy (make/model and vehicle kind): CC BY 4.0, with visible attribution in the app.
+- OBDex generic OBD-II DTC and PID records: data CC0-1.0; the upstream source URLs and reviewed dates are retained per record.
+- The existing `vehicle-makes-models` SQLite database remains separate under ODbL 1.0. It is not silently merged with the CC BY/CC0 sources.
+
+The build script is `scripts/build_open_data_bundle.py`. It validates source structure, minimum record counts, duplicate keys and SQLite integrity, then writes a SHA-256 data manifest under Android assets. The Android app searches the offline vehicle taxonomy and generic DTC database. Data completeness is not implied: OEM-specific DTCs, repair manuals, exact wiring diagrams, parts fitment and vehicle-specific exploded views require separately verified or licensed sources.
+
+See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.json) for source scope, license and ingestion policy.
