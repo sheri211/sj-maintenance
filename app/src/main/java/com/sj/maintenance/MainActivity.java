@@ -121,7 +121,9 @@ public class MainActivity extends Activity {
         return ((KeyStore.SecretKeyEntry) ks.getEntry(STORE_ALIAS, null)).getSecretKey();
     }
     private String readEncryptedData() throws Exception {
-        File f = secureDataFile(); if (!f.exists()) return "";
+        File f = secureDataFile();
+        recoverPrivateFile(f, "sj-user-data.enc.previous");
+        if (!f.exists()) return "";
         byte[] all = new byte[(int)f.length()]; try (FileInputStream in = new FileInputStream(f)) { int offset=0, n; while(offset<all.length && (n=in.read(all,offset,all.length-offset))>0) offset+=n; if(offset!=all.length) throw new Exception("Incomplete encrypted file"); } if (all.length < 13) throw new Exception("Encrypted data file is invalid");
         byte[] iv = java.util.Arrays.copyOfRange(all,0,12), encrypted = java.util.Arrays.copyOfRange(all,12,all.length);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,iv));
@@ -134,14 +136,35 @@ public class MainActivity extends Activity {
         System.arraycopy(iv,0,all,0,iv.length); System.arraycopy(encrypted,0,all,iv.length,encrypted.length);
         File tmp = new File(getFilesDir(),"sj-user-data.enc.tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(all); out.getFD().sync(); }
-        File target = secureDataFile(); if (target.exists() && !target.delete()) throw new Exception("Cannot replace encrypted data");
-        if (!tmp.renameTo(target)) throw new Exception("Cannot commit encrypted data");
+        replacePrivateFile(tmp, secureDataFile(), "sj-user-data.enc.previous");
     }
 
 
+    private void recoverPrivateFile(File target, String backupName) throws Exception {
+        File previous = new File(getFilesDir(), backupName);
+        if (!target.exists() && previous.exists() && !previous.renameTo(target)) {
+            throw new Exception("Cannot recover previous encrypted file: " + backupName);
+        }
+        if (target.exists() && previous.exists()) previous.delete();
+    }
+
+    private void replacePrivateFile(File temp, File target, String backupName) throws Exception {
+        recoverPrivateFile(target, backupName);
+        File previous = new File(getFilesDir(), backupName);
+        boolean hadTarget = target.exists();
+        if (hadTarget && !target.renameTo(previous)) throw new Exception("Cannot preserve previous encrypted file.");
+        if (!temp.renameTo(target)) {
+            if (hadTarget && previous.exists()) previous.renameTo(target);
+            throw new Exception("Cannot commit encrypted file; previous file was retained.");
+        }
+        if (previous.exists()) previous.delete();
+    }
+
     private File secureSessionFile() { return new File(getFilesDir(), "sj-cloud-session.enc"); }
     private String readEncryptedSession() throws Exception {
-        File f=secureSessionFile(); if(!f.exists()) return "";
+        File f=secureSessionFile();
+        recoverPrivateFile(f, "sj-cloud-session.enc.previous");
+        if(!f.exists()) return "";
         byte[] all=new byte[(int)f.length()];
         try(FileInputStream in=new FileInputStream(f)){int off=0,n;while(off<all.length&&(n=in.read(all,off,all.length-off))>0)off+=n;if(off!=all.length)throw new Exception("Incomplete session file");}
         if(all.length<13)throw new Exception("Invalid session file");
@@ -155,8 +178,7 @@ public class MainActivity extends Activity {
         System.arraycopy(iv,0,all,0,iv.length);System.arraycopy(encrypted,0,all,iv.length,encrypted.length);
         File tmp=new File(getFilesDir(),"sj-cloud-session.enc.tmp");
         try(FileOutputStream out=new FileOutputStream(tmp)){out.write(all);out.getFD().sync();}
-        File target=secureSessionFile();if(target.exists()&&!target.delete())throw new Exception("Cannot replace session");
-        if(!tmp.renameTo(target))throw new Exception("Cannot commit session");
+        replacePrivateFile(tmp, secureSessionFile(), "sj-cloud-session.enc.previous");
     }
 
     private File dbFile() { return new File(getFilesDir(), "vehicles.sqlite"); }
