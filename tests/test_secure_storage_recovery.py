@@ -26,6 +26,13 @@ class SecureStorageRecoveryTests(unittest.TestCase):
         self.assertIn('File previous=new File(getFilesDir(),"sj-cloud-session.enc.previous")', java)
         self.assertIn('if(previous.exists()&&!previous.delete())throw new Exception("Cannot delete previous encrypted session")', java)
 
+    def test_cloud_logout_reports_secure_delete_failure_before_clearing_session(self):
+        js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        line = next(item for item in js.splitlines() if item.startswith('$("cloudLogout").onclick='))
+        self.assertIn('if(!SJBridge.secureSessionSave(""))', line)
+        self.assertLess(line.index('if(!SJBridge.secureSessionSave(""))'), line.index("cloudSession=null"))
+        self.assertIn("خروج امن کامل نشد", line)
+
     def test_encrypted_replacement_uses_recovery_copy_for_user_data_and_session(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
         self.assertIn('replacePrivateFile(tmp, secureDataFile(), "sj-user-data.enc.previous")', java)
