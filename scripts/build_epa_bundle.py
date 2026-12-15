@@ -37,7 +37,7 @@ MIN_ROWS = 30000
 def fetch_archive() -> tuple[bytes, str, str] | None:
     last_error: Exception | None = None
     for url in SOURCE_URLS:
-        for attempt in range(3):
+        for attempt in range(2):
             request = urllib.request.Request(
                 url,
                 headers={
@@ -50,7 +50,7 @@ def fetch_archive() -> tuple[bytes, str, str] | None:
                 digest = hashlib.sha256()
                 chunks: list[bytes] = []
                 total = 0
-                with urllib.request.urlopen(request, timeout=20) as response:
+                with urllib.request.urlopen(request, timeout=15) as response:
                     if response.status != 200:
                         raise RuntimeError(f"FuelEconomy.gov returned HTTP {response.status}")
                     while True:
@@ -71,8 +71,8 @@ def fetch_archive() -> tuple[bytes, str, str] | None:
                 retryable = code in (None, 429, 500, 502, 503, 504) or isinstance(exc, (urllib.error.URLError, TimeoutError))
                 if not retryable:
                     break
-                if attempt < 2:
-                    time.sleep(2 * (2 ** attempt))
+                if attempt < 1:
+                    time.sleep(2)
     if last_error:
         print(f"WARNING: official EPA bulk endpoint unavailable: {last_error}")
     return None
