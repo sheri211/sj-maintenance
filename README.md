@@ -1,55 +1,53 @@
 # SJ Maintenance
 
-SJ Maintenance is an Android-first, local-first vehicle care application. The repository currently contains an Android WebView shell, a responsive Persian-first interface, a vehicle catalog integration, and local vehicle/service/reminder records.
+Android-first, local-first vehicle maintenance and diagnostics workspace.
 
-## Android APK
+## Implemented in this branch
 
-The Android debug APK is built by GitHub Actions on pushes affecting the Android or app sources.
+- Garage, service history, reminders and dashboard.
+- Vehicle catalog search from the upstream SQLite catalog.
+- VIN decoding through the NHTSA vPIC API, including the returned vehicle descriptor fields and a make/model/year recall lookup.
+- Bluetooth Classic SPP connection to paired ELM327 adapters.
+- Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
+- AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
+- Technical document library: user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
+- Supabase email sign-up/sign-in and manual per-user cloud backup/restore client.
+- Supabase SQL migration with Row Level Security policies.
+- Separate signed-release workflow gated by owner-provided Android signing secrets.
 
-1. Open the [Android APK workflow](https://github.com/sheri211/sj-maintenance/actions/workflows/android-apk.yml).
-2. Open the latest successful run.
-3. Download the `sj-maintenance-android-debug` artifact.
-4. Extract the ZIP and install `app-debug.apk` on an Android device. Allow installation from the browser/file manager if Android asks.
+## Important coverage boundaries
 
-This is a debug build for testing, not a signed production release. A production release requires a protected signing key, release build configuration, and upgrade/signing verification.
+### VIN and technical specifications
+NHTSA vPIC is primarily a U.S. market manufacturer-reported decoding source. It does not guarantee complete decoding for every country, model, trim, engine or VIN. Recall lookup by make/model/year is not a VIN-specific recall eligibility confirmation. Confirm recalls and build configuration with the vehicle manufacturer or the relevant national authority.
 
-## Current implemented functionality
+### Repair data, wiring and exploded diagrams
+No proprietary OEM service manual, wiring diagram, parts catalog or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. This avoids fabricated fitment and unauthorized redistribution. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
 
-- Android app shell using native Android WebView.
-- Persian-first responsive interface with a language toggle.
-- Personal garage: add and delete vehicle records.
-- Service and repair history: date, operation, odometer, cost and notes.
-- Reminders: due date and/or odometer, completion state.
-- Dashboard summaries and recent activity.
-- Local device persistence using WebView DOM storage.
-- JSON backup generation, clipboard copy, and JSON restore.
-- Vehicle catalog search against a locally stored SQLite database after initial download.
-- SQLite integrity and required-table checks before installation.
-- GitHub Actions debug APK build.
+### OBD-II
+The implemented adapter path is Bluetooth Classic RFCOMM/SPP for already-paired ELM327-compatible devices. It reads a small set of generic OBD-II live PIDs. BLE GATT adapters, USB/J2534, CAN-FD, DoIP, UDS manufacturer-specific diagnostics, ABS/SRS/TCM coding, bidirectional tests and ECU programming are not implemented. ELM327 clones vary; successful Bluetooth connection does not guarantee valid ECU communication.
 
-## Vehicle catalog data
+### Cloud accounts
+The client supports Supabase email authentication and manual backup/restore. The owner must create a Supabase project and apply `backend/supabase/migrations/001_sj_user_backups.sql`. No cloud tenant is provisioned in this repository. Do not put a Supabase service-role key in the mobile app. The public anon/publishable key is intended for clients and relies on correctly configured RLS.
 
-The upstream database is downloaded from `vehicle-makes-models` on first app launch. It contains makes, models, generations, engine variants and raw engine specifications as documented by that project. The upstream dataset's published counts are time-dependent.
+### Security
+Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. Android backup is disabled. A device reset or app uninstall can remove local data, so keep an exported backup.
 
-The dataset is not a VIN-specific OEM fitment system and does not provide complete repair manuals, service bulletins, wiring diagrams, parts catalogs, exploded diagrams or licensed vehicle/part photographs. These require additional verified sources and redistribution rights. Missing technical data is not fabricated.
+## Signed Android release
 
-## Known limitations — not production-ready yet
+The debug APK workflow does not require a signing key. A production-signed release requires the owner to create and protect their own upload keystore and configure these GitHub Actions repository secrets:
 
-- User records currently use WebView local storage, not an encrypted relational account database or cloud synchronization. Clearing app storage can remove records; export backups regularly.
-- Catalog database is downloaded from the upstream `main` branch; a pinned immutable release and cryptographic checksum are still required for production.
-- Catalog search currently returns make/model/generation/engine counts; complete detailed technical-specification screens are not implemented.
-- No VIN scanner/decoder integration, OBD-II live data, Bluetooth adapter support, multi-user authentication, cloud sync, workshop roles, or server administration.
-- No licensed OEM repair content, exploded diagrams, wiring diagrams, or comprehensive parts fitment.
-- The current APK is a debug artifact, not a signed store-ready release.
-- Automated build success confirms compilation only; it does not replace device testing across Android versions and hardware.
+- `ANDROID_KEYSTORE_BASE64`: Base64-encoded JKS/PKCS12 keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-## Windows development server
+Never commit the keystore or passwords. After setting the secrets, run the **Build signed SJ Maintenance release** workflow or push a `v*` tag. The workflow fails closed when any secret is missing. Keep a secure offline copy of the keystore: losing it can prevent future updates from being signed with the same app identity.
 
-1. Install Python 3.10+.
-2. Run `py .\\scripts\\download_vehicle_db.py`.
-3. Run `py .\\server.py`.
-4. Open `http://127.0.0.1:4173`.
+## Build and test
 
-## Data license
+- Debug APK: [Android APK workflow](https://github.com/sheri211/sj-maintenance/actions/workflows/android-apk.yml)
+- Signed release: [Release workflow](https://github.com/sheri211/sj-maintenance/actions/workflows/android-release.yml)
+- Windows web development: install Python 3.10+, run `py .\\scripts\\download_vehicle_db.py`, then `py .\\server.py` and open `http://127.0.0.1:4173`.
+- Python importer tests: `py -m unittest discover -s tests -v`.
 
-The upstream vehicle database is licensed under ODbL 1.0. Review [DATA_SOURCES.md](DATA_SOURCES.md) and the license terms before redistribution or commercial use. Upstream code license MIT does not replace the database license.
+A successful Gradle build verifies compilation and packaging, not physical-device compatibility. Test on each supported Android version, with the exact ELM327 adapter model, and with two separate Supabase test accounts before production deployment.
