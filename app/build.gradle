@@ -13,15 +13,6 @@ android {
     }
 
     signingConfigs {
-        development {
-            def devKeystore = System.getenv('SJ_DEBUG_KEYSTORE_PATH')
-            if (devKeystore != null) {
-                storeFile file(devKeystore)
-                storePassword 'sj-dev-only-2026'
-                keyAlias 'sj-maintenance-dev'
-                keyPassword 'sj-dev-only-2026'
-            }
-        }
         release {
             if (System.getenv('ANDROID_KEYSTORE_PATH') != null) {
                 storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
@@ -34,9 +25,8 @@ android {
 
     buildTypes {
         debug {
-            if (System.getenv('SJ_DEBUG_KEYSTORE_PATH') != null) {
-                signingConfig signingConfigs.development
-            }
+            // Uses the runner's cached ~/.android/debug.keystore in CI.
+            // The workflow restores this key before every build.
         }
         release {
             minifyEnabled false
