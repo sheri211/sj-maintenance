@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "title": "German premium manufacturer technical-data coverage",
+  "scope": [
+    "BMW",
+    "Mercedes-Benz",
+    "Audi",
+    "Porsche"
+  ],
+  "policy": "Coverage is tracked per model/generation/year/market/engine/transmission. No record is considered complete merely because a brand or model exists in the vehicle taxonomy.",
+  "domains": {
+    "engine_transmission_specs": {
+      "status": "not_yet_ingested",
+      "required_fields": [
+        "engine_code",
+        "engine_family",
+        "displacement_cc",
+        "configuration",
+        "fuel_system",
+        "induction",
+        "power_kw",
+        "torque_nm",
+        "emissions_standard",
+        "transmission_code",
+        "gear_count",
+        "transmission_type",
+        "drive_layout",
+        "market",
+        "model_year_range"
+      ],
+      "verification": "OEM or licensed technical source required"
+    },
+    "manufacturer_dtc": {
+      "status": "generic_only",
+      "required_fields": [
+        "dtc_code",
+        "ecu_module",
+        "subsystem",
+        "description",
+        "enable_conditions",
+        "failure_strategy",
+        "symptoms",
+        "possible_causes",
+        "test_plan",
+        "repair_reference"
+      ],
+      "verification": "OEM diagnostic source required; generic OBD codes remain separately labelled"
+    },
+    "service_fluids": {
+      "status": "not_yet_ingested",
+      "required_fields": [
+        "service_operation",
+        "interval_distance_km",
+        "interval_months",
+        "fluid_specification",
+        "approval_code",
+        "capacity_litres",
+        "fill_condition",
+        "filter_included",
+        "market",
+        "engine_or_transmission_code"
+      ],
+      "verification": "OEM maintenance schedule / approved fluid specification"
+    },
+    "torque_specs": {
+      "status": "not_yet_ingested",
+      "required_fields": [
+        "fastener_location",
+        "thread_size",
+        "torque_nm",
+        "tightening_stages",
+        "angle_degrees",
+        "fastener_reuse_rule",
+        "lubrication_condition",
+        "exact_applicability"
+      ],
+      "verification": "OEM repair procedure required"
+    },
+    "wiring_connectors_fuses": {
+      "status": "not_yet_ingested",
+      "required_fields": [
+        "system",
+        "component",
+        "connector_id",
+        "pin_number",
+        "wire_color",
+        "wire_gauge",
+        "signal_type",
+        "voltage_reference",
+        "fuse_id",
+        "fuse_rating_a",
+        "location",
+        "diagram_revision"
+      ],
+      "verification": "OEM wiring diagram required"
+    },
+    "exploded_parts_views": {
+      "status": "not_yet_ingested",
+      "required_fields": [
+        "catalog_group",
+        "illustration_id",
+        "oem_part_number",
+        "part_description",
+        "quantity",
+        "supersession_chain",
+        "position_number",
+        "fitment_key",
+        "asset_license"
+      ],
+      "verification": "Authorized EPC/parts catalog and licensed image asset required"
+    }
+  },
+  "manufacturers": {
+    "BMW": {
+      "make_id": "bmw",
+      "status": "taxonomy_only",
+      "priority": 1
+    },
+    "Mercedes-Benz": {
+      "make_id": "mercedes-benz",
+      "status": "taxonomy_only",
+      "priority": 1
+    },
+    "Audi": {
+      "make_id": "audi",
+      "status": "taxonomy_only",
+      "priority": 1
+    },
+    "Porsche": {
+      "make_id": "porsche",
+      "status": "taxonomy_only",
+      "priority": 1
+    }
+  },
+  "release_gate": {
+    "block_unverified_oem_values": true,
+    "block_unlicensed_assets": true,
+    "require_exact_fitment": true,
+    "require_source_hash_for_documents": true
+  }
+}
