@@ -32,6 +32,13 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 
 public class MainActivity extends Activity {
     private static final String DB_URL = "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/main/data/vehicles.sqlite";
@@ -65,6 +72,38 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 410);
         }
+    }
+
+
+    private static final String STORE_ALIAS = "sj_maintenance_local_data_v1";
+    private File secureDataFile() { return new File(getFilesDir(), "sj-user-data.enc"); }
+    private SecretKey getStorageKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
+        if (!ks.containsAlias(STORE_ALIAS)) {
+            KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            kg.init(new KeyGenParameterSpec.Builder(STORE_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true).build());
+            kg.generateKey();
+        }
+        return ((KeyStore.SecretKeyEntry) ks.getEntry(STORE_ALIAS, null)).getSecretKey();
+    }
+    private String readEncryptedData() throws Exception {
+        File f = secureDataFile(); if (!f.exists()) return "";
+        byte[] all = java.nio.file.Files.readAllBytes(f.toPath()); if (all.length < 13) throw new Exception("Encrypted data file is invalid");
+        byte[] iv = java.util.Arrays.copyOfRange(all,0,12), encrypted = java.util.Arrays.copyOfRange(all,12,all.length);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,iv));
+        return new String(cipher.doFinal(encrypted),"UTF-8");
+    }
+    private void writeEncryptedData(String plain) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE,getStorageKey());
+        byte[] encrypted = cipher.doFinal(plain.getBytes("UTF-8"));
+        byte[] iv = cipher.getIV(), all = new byte[iv.length + encrypted.length];
+        System.arraycopy(iv,0,all,0,iv.length); System.arraycopy(encrypted,0,all,iv.length,encrypted.length);
+        File tmp = new File(getFilesDir(),"sj-user-data.enc.tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(all); out.getFD().sync(); }
+        File target = secureDataFile(); if (target.exists() && !target.delete()) throw new Exception("Cannot replace encrypted data");
+        if (!tmp.renameTo(target)) throw new Exception("Cannot commit encrypted data");
     }
 
     private File dbFile() { return new File(getFilesDir(), "vehicles.sqlite"); }
@@ -210,6 +249,14 @@ public class MainActivity extends Activity {
     }
 
     public class Bridge {
+        @JavascriptInterface public String secureLoad() {
+            JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }
+            catch(Exception e) { resultPut(o,"ok",false); resultPut(o,"error",e.getMessage()); } return o.toString();
+        }
+        @JavascriptInterface public boolean secureSave(String content) {
+            try { writeEncryptedData(content == null ? "" : content); return true; }
+            catch(Exception e) { state="ذخیره امن ناموفق: "+e.getMessage(); return false; }
+        }
         @JavascriptInterface public void copyBackup(String content) {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) { clipboard.setPrimaryClip(ClipData.newPlainText("SJ Maintenance Backup", content)); runOnUiThread(() -> Toast.makeText(MainActivity.this, "نسخه پشتیبان کپی شد", Toast.LENGTH_SHORT).show()); }
