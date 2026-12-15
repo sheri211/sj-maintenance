@@ -36,7 +36,8 @@ class VehicleDatabasePinTests(unittest.TestCase):
 
     def test_android_never_downloads_vehicle_database_from_moving_main_branch(self):
         self.assertNotIn("vehicle-makes-models/main/data/vehicles.sqlite", self.android)
-        self.assertIn(self.source["commit"] + "/data/vehicles.sqlite", self.android)
+        self.assertIn('DB_COMMIT = "' + self.source["commit"] + '"', self.android)
+        self.assertIn(' + "/data/vehicles.sqlite"', self.android)
 
 
 if __name__ == "__main__":
