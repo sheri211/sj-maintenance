@@ -222,6 +222,48 @@
       ],
       "attribution": "Driver and Vehicle Standards Agency (DVSA), United Kingdom",
       "update_policy": "Do not ingest until DVSA confirms read access and redistribution rights in writing"
+    },
+    {
+      "id": "mechanicdb",
+      "name": "MechanicDB full diagnostic and repair dataset",
+      "url": "https://mechanicdb.dataengineered.io/obd2-dtc-database",
+      "license": "ODbL-1.0 for the dataset; commercial purchase and full terms must be reviewed before use",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "status": "high_value_paid_candidate_purchase_and_redistribution_review_required",
+      "scope": [
+        "generic_and_oem_DTC",
+        "repair_procedure_rankings",
+        "fault_families",
+        "parts_mappings",
+        "difficulty",
+        "cost_estimates"
+      ],
+      "limitations": [
+        "Coverage is uneven by make and strongest on US-market brands",
+        "A database license does not by itself guarantee vehicle-specific repair accuracy",
+        "Keep this dataset separate under its own ODbL obligations"
+      ],
+      "attribution": "MechanicDB / DataEngineered, per dataset terms",
+      "update_policy": "Evaluate full OEM dataset purchase; pin version, verify ODbL terms and compare sample records against OEM documentation before ingestion"
+    },
+    {
+      "id": "wal33d_dtc",
+      "name": "Wal33D DTC Database",
+      "url": "https://github.com/Wal33D/dtc-database",
+      "license": "Repository declares MIT; upstream record provenance needs independent review",
+      "license_url": "https://github.com/Wal33D/dtc-database",
+      "status": "candidate_only_not_approved_for_verified_repair_guidance",
+      "scope": [
+        "generic_DTC",
+        "manufacturer_specific_DTC",
+        "brand_definitions"
+      ],
+      "limitations": [
+        "Large record count does not prove OEM correctness",
+        "Published repository does not establish source citations for every definition"
+      ],
+      "attribution": "Wal33D/dtc-database",
+      "update_policy": "Cross-check every imported OEM-specific definition against primary manufacturer or regulatory documentation"
     }
   ]
 }
