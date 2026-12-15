@@ -27,6 +27,10 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD" && exit 1)
           test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS" && exit 1)
           test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD" && exit 1)
+      - name: Prepare pinned open vehicle and diagnostic datasets
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/build_open_data_bundle.py
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -47,6 +51,8 @@ jobs:
           cp app/index.html app/src/main/assets/index.html
           cp app/styles.css app/src/main/assets/styles.css
           cp app/app.js app/src/main/assets/app.js
+          cp app/icon.svg app/src/main/assets/icon.svg
+          cp app/icon.svg app/src/main/assets/icon.svg
       - name: Build signed release APK
         run: gradle --no-daemon assembleRelease
       - name: Upload signed APK
