@@ -17,6 +17,10 @@ on:
       - 'build.gradle'
       - 'app/build.gradle'
 
+concurrency:
+  group: sj-maintenance-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
