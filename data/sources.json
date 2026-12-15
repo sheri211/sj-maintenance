@@ -165,6 +165,63 @@
       ],
       "attribution": "Per contract",
       "update_policy": "Only via authorized integration or redistribution contract"
+    },
+    {
+      "id": "mlit_japan_recalls",
+      "name": "Japan MLIT vehicle recalls",
+      "url": "https://www.mlit.go.jp/en/jidosha/vehicle_recall.html",
+      "license": "Japanese government public information; verify page-specific reuse terms before redistribution",
+      "license_url": "https://www.mlit.go.jp/en/",
+      "status": "candidate_for_japan_market_recall_index_after_rights_and_parser_review",
+      "scope": [
+        "Japan_market_recalls",
+        "make",
+        "model",
+        "manufacturer",
+        "recall_notice"
+      ],
+      "limitations": [
+        "Public notice index, not a universal VIN eligibility endpoint",
+        "MLIT warns that type/model search may include vehicles outside the actual VIN range; manufacturer confirmation is required"
+      ],
+      "attribution": "Japan Ministry of Land, Infrastructure, Transport and Tourism (MLIT)",
+      "update_policy": "Monthly review of official notices; preserve campaign date and manufacturer notice link"
+    },
+    {
+      "id": "kba_germany_vehicle_statistics",
+      "name": "Germany KBA vehicle statistics FZ 10",
+      "url": "https://www.kba.de/DE/Statistik/Produktkatalog/produkte/Fahrzeuge/fz10/fz10_gentab.html",
+      "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (DL-DE/BY-2.0)",
+      "license_url": "https://www.govdata.de/dl-de/by-2-0",
+      "status": "candidate_for_german_market_registration_statistics",
+      "scope": [
+        "Germany_new_car_registrations",
+        "make",
+        "model_series",
+        "registration_statistics"
+      ],
+      "limitations": [
+        "Registration statistics are not a VIN-specific technical specification or repair source"
+      ],
+      "attribution": "Datenquelle: Kraftfahrt-Bundesamt (KBA), FZ 10; DL-DE/BY-2.0",
+      "update_policy": "Monthly release review; pin source file and retain prescribed attribution"
+    },
+    {
+      "id": "dvsa_uk_vehicle_recalls",
+      "name": "UK DVSA Vehicle Recalls Service",
+      "url": "https://documentation.vehicle-recalls.api.gov.uk/",
+      "license": "Access and data reuse terms require direct confirmation with DVSA",
+      "license_url": "https://www.gov.uk/government/organisations/driver-and-vehicle-standards-agency",
+      "status": "onboarding_and_authorisation_required_not_public_bulk_api",
+      "scope": [
+        "UK_vehicle_recall_records",
+        "VIN_lookup_via_authorised_service"
+      ],
+      "limitations": [
+        "The documented API is for manufacturers to create/update recall data; access requires DVSA onboarding, credentials and authorisation"
+      ],
+      "attribution": "Driver and Vehicle Standards Agency (DVSA), United Kingdom",
+      "update_policy": "Do not ingest until DVSA confirms read access and redistribution rights in writing"
     }
   ]
 }
