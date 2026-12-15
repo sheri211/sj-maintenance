@@ -65,6 +65,10 @@ public class MainActivity extends Activity {
     private volatile JSONObject vehicleTaxonomyCache;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
+    private static final int REQUEST_SAVE_CORE_BACKUP = 741;
+    private String pendingCoreBackupFilename;
+    private String pendingCoreBackupContent;
+    private String pendingCoreBackupCallback;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -613,6 +617,37 @@ public class MainActivity extends Activity {
             try { writeEncryptedData(content == null ? "" : content); return true; }
             catch(Exception e) { state="ذخیره امن ناموفق: "+e.getMessage(); return false; }
         }
+        @JavascriptInterface public boolean saveCoreBackupFile(String filename, String content, String callbackName) {
+            if (filename == null || !filename.matches("[A-Za-z0-9._-]{1,100}\\.json")) return false;
+            if (content == null || content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 10 * 1024 * 1024) return false;
+            if (callbackName == null || !Pattern.matches("[A-Za-z_$][A-Za-z0-9_$]{0,60}", callbackName)) return false;
+            synchronized (MainActivity.this) {
+                if (pendingCoreBackupContent != null) return false;
+                pendingCoreBackupFilename = filename;
+                pendingCoreBackupContent = content;
+                pendingCoreBackupCallback = callbackName;
+            }
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingCoreBackupFilename);
+                    startActivityForResult(intent, REQUEST_SAVE_CORE_BACKUP);
+                } catch (Exception e) {
+                    JSONObject response = new JSONObject();
+                    resultPut(response, "ok", false);
+                    resultPut(response, "message", "بازکردن محل ذخیره فایل ناموفق بود: " + e.getMessage());
+                    String callback = pendingCoreBackupCallback;
+                    pendingCoreBackupFilename = null;
+                    pendingCoreBackupContent = null;
+                    pendingCoreBackupCallback = null;
+                    callback(callback, response);
+                }
+            });
+            return true;
+        }
+
         @JavascriptInterface public void copyBackup(String content) {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) { clipboard.setPrimaryClip(ClipData.newPlainText("SJ Maintenance Backup", content)); runOnUiThread(() -> Toast.makeText(MainActivity.this, "نسخه پشتیبان کپی شد", Toast.LENGTH_SHORT).show()); }
@@ -841,6 +876,43 @@ public class MainActivity extends Activity {
             } catch(Exception e) { resultPut(r,"ok",false); resultPut(r,"error",e.getMessage()); } callback(callbackName,r); });
         }
         @JavascriptInterface public void disconnectObd() { try { BluetoothSocket s=obdSocket; obdSocket=null; if(s!=null)s.close(); obdState="آداپتور قطع شد"; } catch(Exception e){obdState="خطا در قطع اتصال: "+e.getMessage();} }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent resultData) {
+        super.onActivityResult(requestCode, resultCode, resultData);
+        if (requestCode != REQUEST_SAVE_CORE_BACKUP) return;
+
+        String callbackName = pendingCoreBackupCallback;
+        String content = pendingCoreBackupContent;
+        JSONObject response = new JSONObject();
+        try {
+            if (resultCode != RESULT_OK || resultData == null || resultData.getData() == null) {
+                response.put("ok", false);
+                response.put("cancelled", true);
+                response.put("message", "ذخیره فایل لغو شد.");
+            } else if (content == null) {
+                response.put("ok", false);
+                response.put("message", "محتوای پشتیبان در دسترس نیست.");
+            } else {
+                Uri destination = resultData.getData();
+                try (OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                    if (out == null) throw new Exception("Cannot open selected backup destination.");
+                    out.write(content.getBytes("UTF-8"));
+                    out.flush();
+                }
+                response.put("ok", true);
+                response.put("message", "فایل پشتیبان ذخیره شد.");
+                response.put("uri", destination.toString());
+            }
+        } catch (Exception e) {
+            resultPut(response, "ok", false);
+            resultPut(response, "message", "ذخیره فایل پشتیبان ناموفق بود: " + e.getMessage());
+        } finally {
+            pendingCoreBackupFilename = null;
+            pendingCoreBackupContent = null;
+            pendingCoreBackupCallback = null;
+        }
+        callback(callbackName, response);
     }
 
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
