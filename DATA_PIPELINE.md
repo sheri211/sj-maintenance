@@ -70,3 +70,16 @@ Pinned revisions currently used: VehiclesDB `3014ec614bb8b3dc4f2937558c9cbff5044
 
 ## Release rule
 A green CI build means code compiled. It does not mean data completeness, repair correctness, legal clearance, hardware compatibility or production readiness. Publish a data release only when its manifest, hashes, source notices and validation report are attached.
+
+## OEM technical data contract for BMW, Mercedes-Benz, Audi and Porsche
+
+The machine-readable contract is in `data/schemas/vehicle-technical-record.schema.json`; the current manufacturer/domain coverage is in `data/manufacturer-coverage.json`. These files establish the required record shape and prevent the application from presenting a brand-level catalogue as complete repair coverage.
+
+Each technical record must bind to make, model, generation/platform where known, model-year range, market, engine code and transmission code where applicable. It must retain a source URL, document revision, retrieval timestamp, license status, content hash where available, review method and verification state.
+
+The coverage matrix separates six domains: engine/transmission specifications; manufacturer DTCs; service schedules and fluids; torque specifications; wiring/connectors/fuses; and exploded parts/fitment. The four requested manufacturers currently have taxonomy-level identity only in this matrix. Generic OBD-II codes remain generic and are not relabelled as BMW/Mercedes/Audi/Porsche OEM definitions.
+
+No engine output, oil capacity, fluid approval, service interval, tightening torque, fuse assignment, connector pinout or parts illustration is populated from guesswork. Exact OEM data requires an authorized OEM portal, licensed repair-data provider, or a source with explicit redistribution permission. Subscription access alone does not grant permission to bundle documents or images in the app.
+
+The CI validator `scripts/validate_oem_coverage.py` enforces required domains, field contracts and anti-overclaim release gates. This is a data-quality foundation, not a claim that the requested OEM datasets have already been acquired.
+
