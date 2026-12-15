@@ -23,6 +23,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   build:
@@ -54,6 +55,7 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: sj-maintenance-debug-signing-v1
+          save-always: true
       - name: Prepare Android assets
         run: |
           mkdir -p app/src/main/assets
