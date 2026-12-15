@@ -92,10 +92,10 @@
       "id": "vehicle_makes_models_odbl",
       "name": "vehicle-makes-models SQLite catalog",
       "url": "https://github.com/gor3a/vehicle-makes-models",
-      "artifact": "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/main/data/vehicles.sqlite",
+      "artifact": "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/ad1d97654d7ac50b393bfeafad3b8b21f5f15657/data/vehicles.sqlite",
       "license": "ODbL-1.0",
       "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-      "status": "existing_separate_database_legal_review_required_before_merge",
+      "status": "existing_pinned_separate_database_odbl_legal_review_required_before_merge",
       "scope": [
         "makes",
         "models",
@@ -105,10 +105,20 @@
       ],
       "limitations": [
         "Not OEM service data or guaranteed VIN fitment",
-        "Share-alike obligations apply to adapted database"
+        "Share-alike obligations apply to adapted database",
+        "The Android client installs only this pinned snapshot after exact Git object SHA-1, file-size, SQLite integrity and minimum row-count checks; it is not merged into the CC-BY or CC0 databases."
       ],
       "attribution": "vehicle-makes-models; upstream source named by project: autoevolution.com",
-      "update_policy": "Pin upstream commit and database SHA-256; validate schema and ODbL notices"
+      "update_policy": "Pinned commit and Git blob SHA-1; verify exact byte length, SQLite integrity and minimum hierarchy counts before installation; retain the ODbL 1.0 license and attribution; keep separate from CC-BY/CC0 bundles pending legal review.",
+      "commit": "ad1d97654d7ac50b393bfeafad3b8b21f5f15657",
+      "git_blob_sha1": "e31efa50fa87f27c52a4f1b359cf9c4350f17a09",
+      "artifact_size_bytes": 60080128,
+      "dataset_counts": {
+        "makes": 216,
+        "models": 3640,
+        "generations": 8102,
+        "engines": 31520
+      }
     },
     {
       "id": "obdb",
