@@ -28,9 +28,9 @@ class SourceManifestTests(unittest.TestCase):
         self.assertEqual(by_id["obdex"]["license"], "CC0-1.0")
         self.assertEqual(by_id["vehicle_makes_models_odbl"]["license"], "ODbL-1.0")
         self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])
-        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_us_market_fuel_economy_reference_ingestion")
+        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_attributed_us_market_data_ingestion_excluding_third_party_photographs")
         self.assertIn("FuelEconomy.gov", by_id["epa_fueleconomy"]["name"])
-        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))
+        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))\n        self.assertIn("disclaimer", by_id["epa_fueleconomy"]["license_url"])\n        self.assertIn("Courtesy of FuelEconomy.gov", by_id["epa_fueleconomy"]["attribution"])
 
     def test_epa_builder_keeps_auditable_source_and_validation(self):
         builder = (ROOT / "scripts" / "build_epa_bundle.py").read_text(encoding="utf-8")
