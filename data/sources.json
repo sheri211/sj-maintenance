@@ -132,9 +132,9 @@
       "id": "epa_fueleconomy",
       "name": "US EPA / DOE FuelEconomy.gov",
       "url": "https://www.fueleconomy.gov/feg/download.shtml",
-      "license": "US government work; confirm dataset-specific notice",
-      "license_url": "https://www.energy.gov/web-policies",
-      "status": "candidate_for_us_configuration_specs",
+      "license": "FuelEconomy.gov website disclaimer permits reuse of government-sponsored documents/data unless otherwise noted and requests the credit line “Courtesy of FuelEconomy.gov, U.S. Dept. of Energy.” Third-party vehicle photographs are excluded.",
+      "license_url": "https://www.fueleconomy.gov/feg/disclaimer.shtml",
+      "status": "approved_for_attributed_us_market_data_ingestion_excluding_third_party_photographs",
       "scope": [
         "fuel_economy",
         "fuel_type",
@@ -142,10 +142,13 @@
         "vehicle_configuration"
       ],
       "limitations": [
-        "US market configurations; not a universal technical specification source"
+        "US-market configurations only; absence does not establish nonexistence in other markets",
+        "Fuel economy figures are standardized test estimates, not guaranteed real-world consumption",
+        "FuelEconomy.gov credit line must be retained; third-party vehicle photographs and separately licensed media are not included",
+        "Not OEM repair data, service intervals, torque specifications, wiring diagrams or universal VIN fitment"
       ],
-      "attribution": "US EPA / US Department of Energy",
-      "update_policy": "Version every annual catalog snapshot"
+      "attribution": "Courtesy of FuelEconomy.gov, U.S. Dept. of Energy",
+      "update_policy": "Download official all-years CSV archive during CI; retain source/archive and generated SQLite SHA-256, retrieval date, record count and model-year range; exclude photos and non-government third-party media"
     },
     {
       "id": "all_data",
