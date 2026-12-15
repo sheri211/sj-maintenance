@@ -53,7 +53,33 @@ $("epaForm").onsubmit=e=>{
 };
 async function search(){const q=$("query").value.trim();if(q.length<2){catalogStatus("حداقل دو نویسه وارد کن.");return}catalogStatus("در حال جست‌وجو…");try{let items;if(window.SJBridge){items=JSON.parse(SJBridge.search(q))}else{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"Search failed");items=d.items} $("items").innerHTML=items.length?items.map(x=>{const years=x.year_start||x.year_end?"سال: "+(x.year_start||"—")+" تا "+(x.year_end||"—"):"بازه سال در این منبع ثبت نشده";const depth=Number(x.generations||0)||Number(x.engines||0)?"نسل: "+esc(x.generations||0)+" · گونه موتور: "+esc(x.engines||0):"اطلاعات نسل و موتور در منبع مکمل موجود نیست";return '<article class="item"><h3>'+esc(x.make)+' · '+esc(x.model)+'</h3><p>'+esc(years)+'</p><p>'+depth+'</p><p class="muted">منبع: '+esc(x.source||"vehicle-makes-models")+' · '+esc(x.vehicle_kind||"car")+' · '+esc(x.body_type||"بدنه نامشخص")+'</p></article>'}).join(""):empty("نتیجه‌ای پیدا نشد.");catalogStatus("جست‌وجو در کاتالوگ‌های محلی و آفلاین انجام شد.")}catch(e){catalogStatus(e.message)}}
 $("search").onclick=search;$("query").onkeydown=e=>{if(e.key==="Enter")search()};
-function dbHealth(){try{if(window.SJBridge){const d=JSON.parse(SJBridge.status());let label=d.database_installed?"کاتالوگ آماده":"کاتالوگ در انتظار";if(SJBridge.dataManifest){const m=JSON.parse(SJBridge.dataManifest());if(m.vehiclesdb&&m.obdex)label=(Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US"))+" مدل · "+(Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US"))+" کد خطا"+(m.epa&&m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" پیکربندی EPA":(m.epa?" · EPA موقتاً در دسترس نیست":""))}$("dbState").textContent="● "+label;return}fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● آفلاین")}catch(e){$("dbState").textContent="● خطا"}}
+function dbHealth(){
+ try{
+  if(window.SJBridge){
+   const d=JSON.parse(SJBridge.status());let label="";
+   if(SJBridge.dataManifest){
+    const m=JSON.parse(SJBridge.dataManifest());
+    if(m.vehiclesdb&&m.obdex)label=Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" مدل مرجع · "+Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" کد خطای عمومی";
+    if(m.epa)label+=m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" نسخه EPA":" · EPA موقتاً در دسترس نیست";
+   }
+   const engineState=d.database_installed?"دیتابیس نسل/موتور آماده":(d.database_installing?"دریافت دیتابیس فنی…":"دیتابیس نسل/موتور دریافت نشده");
+   $("dbState").textContent="● "+engineState+(label?" · "+label:"");
+   return;
+  }
+  fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● آفلاین");
+ }catch(e){$("dbState").textContent="● خطا"}
+}
+window.SJRefreshStatus=()=>dbHealth();
+$("retryVehicleDb").onclick=()=>{
+ if(!window.SJBridge||!SJBridge.retryVehicleDatabase){catalogStatus("تلاش مجدد دیتابیس فنی در نسخه Android پشتیبانی می‌شود.");return}
+ try{
+  const d=JSON.parse(SJBridge.status());
+  if(d.database_installed){catalogStatus("دیتابیس نسل و موتور قبلاً نصب و اعتبارسنجی شده است.");return}
+  if(d.database_installing){catalogStatus("دریافت دیتابیس در حال انجام است؛ درخواست جدیدی در صف قرار ندادم.");return}
+  catalogStatus("درخواست دریافت مجدد ثبت شد؛ وضعیت در نشانگر بالای برنامه به‌روزرسانی می‌شود.");
+  SJBridge.retryVehicleDatabase();
+ }catch(err){catalogStatus("ثبت درخواست مجدد ناموفق بود: "+err.message)}
+};
 $("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);dbHealth()};
 $("exportBtn").onclick=()=>{$("backupText").value=JSON.stringify({schema:"sj-maintenance-backup",version:1,exportedAt:new Date().toISOString(),data},null,2);$("backupStatus").textContent="نسخه پشتیبان آماده شد. متن را کپی یا در فایل JSON ذخیره کن."};
 $("copyBackup").onclick=()=>{const t=$("backupText").value;if(!t)return;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
