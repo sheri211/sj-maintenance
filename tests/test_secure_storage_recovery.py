@@ -1,0 +1,43 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA_PATH = ROOT / "app" / "src" / "main" / "java" / "com" / "sj" / "maintenance" / "MainActivity.java"
+
+
+class SecureStorageRecoveryTests(unittest.TestCase):
+    def test_legacy_browser_data_is_not_removed_when_secure_migration_fails(self):
+        js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        migration_guard = "if(!SJBridge.secureSave(JSON.stringify(legacy)))"
+        removal = "localStorage.removeItem(KEY)"
+        self.assertIn(migration_guard, js)
+        self.assertIn("secureMigrationPending=true", js)
+        self.assertIn("return {...emptyData,...legacy}", js)
+        self.assertIn("if(secureMigrationPending){localStorage.removeItem(KEY);secureMigrationPending=false}", js)
+        self.assertLess(js.index(migration_guard), js.index(removal))
+        self.assertIn("secureStorageFatal", js)
+        self.assertIn("برای جلوگیری از بازنویسی اطلاعات قبلی", js)
+
+    def test_encrypted_replacement_uses_recovery_copy_for_user_data_and_session(self):
+        java = JAVA_PATH.read_text(encoding="utf-8")
+        self.assertIn('replacePrivateFile(tmp, secureDataFile(), "sj-user-data.enc.previous")', java)
+        self.assertIn('replacePrivateFile(tmp, secureSessionFile(), "sj-cloud-session.enc.previous")', java)
+        self.assertIn("private void replacePrivateFile(File temp, File target, String backupName)", java)
+        self.assertIn("private void recoverPrivateFile(File target, String backupName)", java)
+        self.assertIn("private boolean isEncryptedFileValid(File file)", java)
+
+    def test_previous_copy_is_retained_until_target_authentication_succeeds(self):
+        java = JAVA_PATH.read_text(encoding="utf-8")
+        start = java.index("private void recoverPrivateFile(File target, String backupName)")
+        end = java.index("private void replacePrivateFile(File temp, File target, String backupName)", start)
+        recovery = java[start:end]
+        self.assertIn("isEncryptedFileValid(target)", recovery)
+        self.assertIn("if (currentValid)", recovery)
+        self.assertIn("if (!previous.delete())", recovery)
+        self.assertIn("both current and previous copies were retained", recovery)
+        self.assertIn("if (!previous.renameTo(target))", recovery)
+
+
+if __name__ == "__main__":
+    unittest.main()
