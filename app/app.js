@@ -120,6 +120,99 @@ $("techForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.targe
 document.addEventListener("click",async e=>{const id=e.target.dataset.deleteTech;if(!id)return;if(!confirm("این مدرک از کتابخانه محلی حذف شود؟"))return;const db=await openTechDb();await new Promise((resolve,reject)=>{const tx=db.transaction("documents","readwrite");tx.objectStore("documents").delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});await loadTech()});
 
 
+
+const TECH_BACKUP_SCHEMA="sj-maintenance-technical-library";
+const TECH_BACKUP_MAX_BYTES=40*1024*1024;
+function blobToBase64(blob){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>{const value=String(reader.result||"");const comma=value.indexOf(",");if(comma<0){reject(Error("تبدیل فایل به Base64 ناموفق بود."));return}resolve(value.slice(comma+1))};
+  reader.onerror=()=>reject(reader.error||Error("خواندن فایل ناموفق بود."));
+  reader.readAsDataURL(blob);
+ });
+}
+function base64ToBlob(value,type){
+ if(typeof value!=="string"||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw Error("داده فایل پشتیبان معتبر نیست.");
+ const binary=atob(value),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type});
+}
+function downloadJsonFile(filename,content){
+ const blob=new Blob([content],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$("exportTechBtn").onclick=async()=>{
+ const status=$("techBackupStatus");status.textContent="در حال آماده‌سازی نسخه پشتیبان کتابخانه فنی…";
+ try{
+  const db=await openTechDb();
+  const records=await new Promise((resolve,reject)=>{
+   const tx=db.transaction("documents","readonly"),req=tx.objectStore("documents").getAll();
+   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+  });
+  const totalBytes=records.reduce((sum,item)=>sum+(item.blob&&Number(item.blob.size)||0),0);
+  if(totalBytes>TECH_BACKUP_MAX_BYTES)throw Error("مجموع فایل‌ها از سقف ۴۰ مگابایت بیشتر است؛ فایل‌های بزرگ را جداگانه صادر کن.");
+  const documents=[];
+  for(const item of records){
+   const copy={...item};
+   if(item.blob instanceof Blob){
+    copy.blobBase64=await blobToBase64(item.blob);
+    copy.blobType=item.fileType||item.blob.type||"application/octet-stream";
+   }else{copy.blobBase64="";copy.blobType=item.fileType||""}
+   delete copy.blob;
+   documents.push(copy);
+  }
+  const backup={schema:TECH_BACKUP_SCHEMA,version:1,createdAt:new Date().toISOString(),documentCount:documents.length,totalFileBytes:totalBytes,documents};
+  const json=JSON.stringify(backup);
+  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  downloadJsonFile("sj-technical-library-"+stamp+".json",json);
+  status.textContent=documents.length+" مدرک و "+totalBytes.toLocaleString("fa-IR")+" بایت فایل در نسخه پشتیبان صادر شد. فایل دانلودشده را در محل امن نگه دار.";
+ }catch(err){status.textContent="ساخت نسخه پشتیبان ناموفق بود: "+err.message}
+};
+$("importTechFile").onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const status=$("techBackupStatus");status.textContent="در حال بررسی نسخه پشتیبان کتابخانه فنی…";
+ try{
+  if(file.size>60*1024*1024)throw Error("حجم فایل پشتیبان از سقف ۶۰ مگابایت بیشتر است.");
+  const backup=JSON.parse(await file.text());
+  if(backup.schema!==TECH_BACKUP_SCHEMA||backup.version!==1||!Array.isArray(backup.documents))throw Error("ساختار نسخه پشتیبان کتابخانه فنی معتبر نیست.");
+  let total=0;
+  const restored=backup.documents.map((item,index)=>{
+   if(!item||typeof item!=="object")throw Error("رکورد شماره "+(index+1)+" معتبر نیست.");
+   for(const key of ["id","kind","make","model","title","source","rights"])if(typeof item[key]!=="string"||!item[key].trim())throw Error("فیلد "+key+" در رکورد "+(index+1)+" ناقص است.");
+   if(!["exploded","wiring","repair","other"].includes(item.kind))throw Error("نوع مدرک در رکورد "+(index+1)+" معتبر نیست.");
+   const type=String(item.blobType||item.fileType||"");
+   let blob=null;
+   if(item.blobBase64){
+    if(!["application/pdf","image/png","image/jpeg","image/webp"].includes(type))throw Error("نوع فایل رکورد "+(index+1)+" مجاز نیست.");
+    total+=Math.floor(item.blobBase64.length*3/4);
+    if(total>TECH_BACKUP_MAX_BYTES)throw Error("مجموع فایل‌های بازیابی از سقف ۴۰ مگابایت بیشتر است.");
+    blob=base64ToBlob(item.blobBase64,type);
+   }
+   return {
+    id:item.id,kind:item.kind,make:item.make,model:item.model,year:String(item.year||""),
+    generation:String(item.generation||""),engineCode:String(item.engineCode||""),
+    transmissionCode:String(item.transmissionCode||""),market:String(item.market||""),
+    documentRevision:String(item.documentRevision||""),fileType:type,title:item.title,
+    source:item.source,rights:item.rights,notes:String(item.notes||""),
+    blob,createdAt:String(item.createdAt||new Date().toISOString())
+   };
+  });
+  if(!confirm(restored.length+" مدرک به کتابخانه اضافه شود؟ مدارک فعلی حفظ می‌شوند؛ شناسه‌های تکراری با نسخه واردشده جایگزین می‌شوند."))return;
+  const db=await openTechDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("documents","readwrite"),store=tx.objectStore("documents");
+   restored.forEach(item=>store.put(item));
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("بازیابی لغو شد."));
+  });
+  status.textContent=restored.length+" مدرک بازیابی شد؛ "+total.toLocaleString("fa-IR")+" بایت فایل بازیابی شد.";
+  await loadTech();
+ }catch(err){status.textContent="بازیابی ناموفق بود: "+err.message}
+ finally{e.target.value=""}
+};
+
+
 const CLOUD_CFG="sj-cloud-config-v1";let cloudSession=null;function trimSlash(u){return u.endsWith("/")?u.slice(0,-1):u}
 function cloudConfig(){try{return JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}catch{return {}}}
 function cloudSetStatus(t){$("cloudStatus").textContent=t}
