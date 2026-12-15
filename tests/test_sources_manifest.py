@@ -27,7 +27,17 @@ class SourceManifestTests(unittest.TestCase):
         self.assertEqual(by_id["vehiclesdb"]["license"], "CC-BY-4.0")
         self.assertEqual(by_id["obdex"]["license"], "CC0-1.0")
         self.assertEqual(by_id["vehicle_makes_models_odbl"]["license"], "ODbL-1.0")
-        self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])\n        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_us_market_fuel_economy_reference_ingestion")\n        self.assertIn("FuelEconomy.gov", by_id["epa_fueleconomy"]["name"])\n        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))\n\n    def test_epa_builder_keeps_auditable_source_and_validation(self):\n        builder = (ROOT / "scripts" / "build_epa_bundle.py").read_text(encoding="utf-8")\n        self.assertIn("https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip", builder)\n        self.assertIn("archive_sha256", builder)\n        self.assertIn("PRAGMA integrity_check", builder)\n        self.assertIn("MIN_ROWS = 30000", builder)\n        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_us_market_fuel_economy_reference_ingestion")\n        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))
+        self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])
+        self.assertEqual(by_id["epa_fueleconomy"]["status"], "approved_for_us_market_fuel_economy_reference_ingestion")
+        self.assertIn("FuelEconomy.gov", by_id["epa_fueleconomy"]["name"])
+        self.assertIn("US-market", " ".join(by_id["epa_fueleconomy"]["limitations"]))
+
+    def test_epa_builder_keeps_auditable_source_and_validation(self):
+        builder = (ROOT / "scripts" / "build_epa_bundle.py").read_text(encoding="utf-8")
+        self.assertIn("https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip", builder)
+        self.assertIn("archive_sha256", builder)
+        self.assertIn("PRAGMA integrity_check", builder)
+        self.assertIn("MIN_ROWS = 30000", builder)
 
 
 if __name__ == "__main__":
