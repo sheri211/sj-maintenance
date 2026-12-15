@@ -55,6 +55,8 @@ public class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
+    private volatile boolean databaseAttemptInProgress = false;
+    private volatile boolean databaseRetryQueued = false;
     private volatile boolean dtcDatabaseReady = false;
     private volatile boolean epaDatabaseReady = false;
     private volatile JSONObject vehicleTaxonomyCache;
@@ -79,7 +81,7 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         requestBluetoothPermissionIfNeeded();
-        executor.execute(this::ensureDatabase);
+        scheduleDatabaseAttempt();
         executor.execute(this::ensureDtcDatabase);
         executor.execute(this::ensureEpaDatabase);
     }
@@ -159,15 +161,33 @@ public class MainActivity extends Activity {
 
     private File dbFile() { return new File(getFilesDir(), "vehicles.sqlite"); }
 
+    private void scheduleDatabaseAttempt() {
+        synchronized (this) {
+            if (databaseReady || databaseAttemptInProgress || databaseRetryQueued) return;
+            databaseRetryQueued = true;
+        }
+        executor.execute(() -> {
+            synchronized (MainActivity.this) { databaseRetryQueued = false; }
+            ensureDatabase();
+        });
+    }
+
     private void ensureDatabase() {
+        synchronized (this) {
+            if (databaseAttemptInProgress) return;
+            databaseAttemptInProgress = true;
+        }
         File target = dbFile();
         if (matchesPinnedVehicleDatabase(target) && validateDatabase(target)) {
             databaseReady = true;
             state = "پایگاه داده نسخه‌بندی‌شده و اعتبارسنجی‌شده آماده است.";
+            synchronized (this) { databaseAttemptInProgress = false; }
+            refreshWeb();
             return;
         }
 
         state = "در حال دریافت دیتابیس نسخه‌بندی‌شده خودروها (حدود ۶۰ مگابایت)…";
+        refreshWeb();
         File temp = new File(getFilesDir(), "vehicles.sqlite.download");
         HttpURLConnection connection = null;
         try {
@@ -211,6 +231,7 @@ public class MainActivity extends Activity {
             state = "دریافت دیتابیس معتبر ناموفق بود: " + e.getMessage();
         } finally {
             if (connection != null) connection.disconnect();
+            synchronized (this) { databaseAttemptInProgress = false; }
             refreshWeb();
         }
     }
@@ -511,9 +532,10 @@ public class MainActivity extends Activity {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) { clipboard.setPrimaryClip(ClipData.newPlainText("SJ Maintenance Backup", content)); runOnUiThread(() -> Toast.makeText(MainActivity.this, "نسخه پشتیبان کپی شد", Toast.LENGTH_SHORT).show()); }
         }
+        @JavascriptInterface public void retryVehicleDatabase() { scheduleDatabaseAttempt(); }
         @JavascriptInterface public String status() {
             JSONObject o = new JSONObject();
-            try { o.put("database_installed", databaseReady); o.put("diagnostic_database_installed", dtcDatabaseReady); o.put("epa_database_installed", epaDatabaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
+            try { o.put("database_installed", databaseReady); o.put("database_installing", databaseAttemptInProgress || databaseRetryQueued); o.put("diagnostic_database_installed", dtcDatabaseReady); o.put("epa_database_installed", epaDatabaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
             catch (Exception ignored) {}
             return o.toString();
         }
