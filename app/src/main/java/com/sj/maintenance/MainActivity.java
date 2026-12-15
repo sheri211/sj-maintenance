@@ -413,6 +413,26 @@ public class MainActivity extends Activity {
             finally { if (c != null) c.close(); if (db != null) db.close(); }
             return results.toString();
         }
+        @JavascriptInterface public String searchPid(String query) {
+            JSONArray results = new JSONArray();
+            if (!dtcDatabaseReady || query == null || query.trim().length() < 1) return results.toString();
+            SQLiteDatabase db = null; Cursor c = null;
+            try {
+                db = SQLiteDatabase.openDatabase(dtcDbFile().getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                String q=query.trim().toUpperCase(); String like="%"+q+"%";
+                c=db.rawQuery("SELECT mode,pid,bytes,name_en,name_de,formula,unit,range_json,sources_json FROM pids WHERE pid LIKE ? OR UPPER(name_en) LIKE ? OR UPPER(name_de) LIKE ? ORDER BY mode,pid LIMIT 60",new String[]{like,like,like});
+                while(c.moveToNext()){
+                    JSONObject row=new JSONObject(); row.put("mode",c.getString(0)); row.put("pid",c.getString(1));
+                    row.put("bytes",c.isNull(2)?JSONObject.NULL:c.getInt(2)); row.put("name_en",c.getString(3)); row.put("name_de",c.getString(4));
+                    row.put("formula",c.isNull(5)?JSONObject.NULL:c.getString(5)); row.put("unit",c.isNull(6)?JSONObject.NULL:c.getString(6));
+                    row.put("range",c.isNull(7)?JSONObject.NULL:new JSONArray(c.getString(7))); row.put("sources",new JSONArray(c.getString(8)));
+                    results.put(row);
+                }
+            } catch(Exception e){ state="خطای جست‌وجوی PID: "+e.getMessage(); }
+            finally { if(c!=null)c.close(); if(db!=null)db.close(); }
+            return results.toString();
+        }
+
         @JavascriptInterface public void decodeVin(String vin, String callbackName) {
             executor.execute(() -> { JSONObject result = new JSONObject(); try { result = decodeVinAndRecalls(vin); result.put("ok",true); } catch(Exception e) { resultPut(result,"ok",false); resultPut(result,"error",e.getMessage()); } callback(callbackName,result); });
         }
