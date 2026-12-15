@@ -19,12 +19,11 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 ## Android installation and update behavior
 
 - Stable Android application ID: `com.sj.maintenance`.
-- Debug APKs from this repository are now signed with one persistent **development-only** certificate so later debug builds can update earlier debug builds without a signature mismatch.
-- The development keystore is public in this repository and is **not a production signing key**. Never use it to publish a Play Store or customer release.
-- The previous CI workflow used the runner's automatically generated debug key. That key changed between clean GitHub Actions runners, so Android could reject a new APK as a conflicting package even though its application ID was unchanged.
-- **One-time migration:** before installing the first APK signed with the stable development key, back up/export your app data and uninstall the old SJ Maintenance debug build. Android does not permit replacing an installed package signed by a different certificate. Uninstalling removes private local app data. After this one-time migration, future debug APKs from this workflow use the same certificate and can be installed as updates.
-- Do not uninstall if you need local records and have not exported/backed them up. If the old app is still installed, use its in-app backup/export first.
-- Production releases use a separate owner-controlled private keystore. A production-signed build and a development-signed build cannot update each other.
+- Debug APKs use the Android debug keystore at `~/.android/debug.keystore`; GitHub Actions now restores this file from a fixed cache key before building, so successful future CI runs reuse the same certificate.
+- Earlier CI runs used a fresh runner-generated debug key on each run. Android can reject a newer APK as a conflicting package when its signature differs from the already installed copy.
+- **One-time migration:** before installing the first APK built with the persistent CI debug key, export/back up your app data and uninstall the old SJ Maintenance debug build. Android does not allow an APK signed by a different certificate to replace the installed package. Uninstalling removes private local app data. After this one-time migration, later successful CI debug builds should update normally using the cached certificate.
+- Do not uninstall if you need local records and have not exported/backed them up. Use the in-app backup/export first.
+- If the GitHub Actions cache is ever deleted or invalidated, the next debug build may create a new key and require another one-time reinstall. Production releases use a separate owner-controlled private keystore and cannot update a debug-signed install.
 
 ## Important coverage boundaries
 
