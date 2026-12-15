@@ -264,6 +264,33 @@
       ],
       "attribution": "Wal33D/dtc-database",
       "update_policy": "Cross-check every imported OEM-specific definition against primary manufacturer or regulatory documentation"
+    },
+    {
+      "id": "epa_fueleconomy",
+      "name": "FuelEconomy.gov official vehicle dataset",
+      "url": "https://www.fueleconomy.gov/feg/download.shtml",
+      "artifact": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+      "license": "US federal government dataset; retain source attribution and verify dataset-specific reuse notices",
+      "license_url": "https://www.fueleconomy.gov/feg/ws/index.shtml",
+      "status": "approved_for_us_market_fuel_economy_reference_ingestion",
+      "scope": [
+        "US_market_model_year_configurations",
+        "fuel_economy",
+        "fuel_type",
+        "engine_displacement",
+        "cylinders",
+        "transmission",
+        "drivetrain",
+        "vehicle_class",
+        "CO2_estimates"
+      ],
+      "limitations": [
+        "US-market configurations only; absence does not establish nonexistence in other markets",
+        "Fuel economy figures are standardized test estimates, not guaranteed real-world consumption",
+        "Not OEM repair data, service intervals, torque specifications, wiring diagrams or universal VIN fitment"
+      ],
+      "attribution": "Source: FuelEconomy.gov, U.S. Department of Energy and U.S. Environmental Protection Agency",
+      "update_policy": "Download official all-years CSV archive during CI; retain archive and generated SQLite SHA-256, retrieval date, record count and model-year range"
     }
   ]
-}
+}\n
