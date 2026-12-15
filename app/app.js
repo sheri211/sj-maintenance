@@ -214,7 +214,9 @@ $("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentE
 const CORE_BACKUP_SCHEMA="sj-maintenance-backup";
 const CORE_BACKUP_MAX_BYTES=10*1024*1024;
 function createCoreBackupText(){
- return JSON.stringify({schema:CORE_BACKUP_SCHEMA,version:1,exportedAt:new Date().toISOString(),data},null,2);
+ const text=JSON.stringify({schema:CORE_BACKUP_SCHEMA,version:1,exportedAt:new Date().toISOString(),data},null,2);
+ if(new Blob([text],{type:"application/json"}).size>CORE_BACKUP_MAX_BYTES)throw Error("حجم نسخه پشتیبان اصلی از سقف ۱۰ مگابایت بیشتر است؛ داده‌ها را در چند نسخه جداگانه صادر کن.");
+ return text;
 }
 function validateCoreBackupData(value){
  if(!value||typeof value!=="object"||Array.isArray(value))throw Error("ساختار داده پشتیبان معتبر نیست.");
@@ -235,7 +237,7 @@ function validateCoreBackupData(value){
  }
  return {vehicles:value.vehicles,services:value.services,reminders:value.reminders};
 }
-$("exportBtn").onclick=()=>{$("backupText").value=createCoreBackupText();$("backupStatus").textContent="متن پشتیبان آماده شد؛ می‌توانی آن را کپی یا بررسی کنی."};
+$("exportBtn").onclick=()=>{try{$("backupText").value=createCoreBackupText();$("backupStatus").textContent="متن پشتیبان آماده شد؛ می‌توانی آن را کپی یا بررسی کنی."}catch(err){$("backupStatus").textContent="ساخت پشتیبان ناموفق: "+err.message}};
 $("downloadBackupBtn").onclick=()=>{
  try{
   const text=createCoreBackupText();
@@ -263,7 +265,7 @@ $("downloadBackupBtn").onclick=()=>{
   }
  }catch(err){$("backupStatus").textContent="ساخت فایل پشتیبان ناموفق بود: "+err.message}
 };
-$("copyBackup").onclick=()=>{const t=$("backupText").value||createCoreBackupText();$("backupText").value=t;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
+$("copyBackup").onclick=()=>{try{const t=$("backupText").value||createCoreBackupText();$("backupText").value=t;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")}catch(err){$("backupStatus").textContent="کپی پشتیبان ناموفق: "+err.message}};
 $("importFile").onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
  try{
