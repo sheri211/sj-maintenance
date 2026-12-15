@@ -1,33 +1,47 @@
 package com.sj.maintenance;
 
+import android.Manifest;
 import android.app.Activity;
+import android.os.Build;
 import android.os.Bundle;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothSocket;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.widget.Toast;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.util.UUID;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     private static final String DB_URL = "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/main/data/vehicles.sqlite";
+    private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView web;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
+    private volatile BluetoothSocket obdSocket;
+    private volatile String obdState = "آداپتور متصل نیست";
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -43,7 +57,14 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "SJBridge");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        requestBluetoothPermissionIfNeeded();
         executor.execute(this::ensureDatabase);
+    }
+
+    private void requestBluetoothPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 410);
+        }
     }
 
     private File dbFile() { return new File(getFilesDir(), "vehicles.sqlite"); }
@@ -51,37 +72,30 @@ public class MainActivity extends Activity {
     private void ensureDatabase() {
         File target = dbFile();
         if (target.exists() && validateDatabase(target)) {
-            databaseReady = true;
-            state = "پایگاه داده محلی آماده است.";
-            return;
+            databaseReady = true; state = "پایگاه داده محلی آماده است."; return;
         }
         state = "در حال دریافت دیتابیس خودروها…";
         File temp = new File(getFilesDir(), "vehicles.sqlite.download");
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(DB_URL).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(60000);
-            connection.setInstanceFollowRedirects(true);
-            connection.connect();
+            connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
+            connection.setInstanceFollowRedirects(true); connection.connect();
             if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
             try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
-                byte[] buffer = new byte[64 * 1024];
-                int n;
+                byte[] buffer = new byte[65536]; int n;
                 while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
                 out.getFD().sync();
             }
             if (!validateDatabase(temp)) throw new Exception("ساختار دیتابیس معتبر نیست.");
             if (target.exists()) target.delete();
             if (!temp.renameTo(target)) throw new Exception("نصب دیتابیس ناموفق بود.");
-            databaseReady = true;
-            state = "دیتابیس خودرو با موفقیت نصب شد.";
+            databaseReady = true; state = "دیتابیس خودرو با موفقیت نصب شد.";
         } catch (Exception e) {
-            temp.delete();
-            state = "دریافت دیتابیس ناموفق بود: " + e.getMessage();
+            temp.delete(); state = "دریافت دیتابیس ناموفق بود: " + e.getMessage();
         } finally {
             if (connection != null) connection.disconnect();
-            runOnUiThread(() -> web.evaluateJavascript("window.SJRefreshStatus && window.SJRefreshStatus()", null));
+            refreshWeb();
         }
     }
 
@@ -90,55 +104,166 @@ public class MainActivity extends Activity {
         try {
             db = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
             Cursor c = db.rawQuery("PRAGMA integrity_check", null);
-            boolean ok = c.moveToFirst() && "ok".equalsIgnoreCase(c.getString(0));
-            c.close();
+            boolean ok = c.moveToFirst() && "ok".equalsIgnoreCase(c.getString(0)); c.close();
             if (!ok) return false;
             String[] tables = {"makes","models","generations","engines","engine_specs"};
             for (String table : tables) {
                 Cursor t = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name=?", new String[]{table});
-                boolean found = t.moveToFirst(); t.close();
-                if (!found) return false;
+                boolean found = t.moveToFirst(); t.close(); if (!found) return false;
             }
             return true;
         } catch (Exception e) { return false; }
         finally { if (db != null) db.close(); }
     }
 
+    private void refreshWeb() {
+        if (web != null) runOnUiThread(() -> web.evaluateJavascript("window.SJRefreshStatus && window.SJRefreshStatus()", null));
+    }
+
+    private String httpGet(String urlText) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlText).openConnection();
+        c.setConnectTimeout(12000); c.setReadTimeout(20000);
+        c.setRequestProperty("Accept", "application/json");
+        try {
+            int code = c.getResponseCode();
+            InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+            if (in == null) throw new Exception("HTTP " + code);
+            byte[] data = new byte[0]; java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) != -1) out.write(buf,0,n);
+            in.close(); data = out.toByteArray();
+            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+            return new String(data, "UTF-8");
+        } finally { c.disconnect(); }
+    }
+
+    private void callback(String name, JSONObject payload) {
+        if (name == null || !Pattern.matches("[A-Za-z_$][A-Za-z0-9_$]{0,60}", name)) return;
+        String arg = JSONObject.quote(payload.toString());
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window." + name + " && window." + name + "(" + arg + ")", null); });
+    }
+
+    private JSONObject decodeVinAndRecalls(String vin) throws Exception {
+        if (vin == null) throw new Exception("VIN وارد نشده است.");
+        String clean = vin.trim().toUpperCase();
+        if (!clean.matches("[A-HJ-NPR-Z0-9]{17}")) throw new Exception("VIN باید ۱۷ نویسه داشته باشد و شامل I، O یا Q نباشد.");
+        String decoded = httpGet("https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValuesExtended/" + clean + "?format=json");
+        JSONObject root = new JSONObject(decoded);
+        JSONArray results = root.optJSONArray("Results");
+        JSONObject vehicle = results != null && results.length() > 0 ? results.getJSONObject(0) : new JSONObject();
+        JSONObject out = new JSONObject();
+        out.put("vin", clean); out.put("source", "NHTSA vPIC"); out.put("decoded", vehicle);
+        String make = vehicle.optString("Make", "");
+        String model = vehicle.optString("Model", "");
+        String year = vehicle.optString("ModelYear", "");
+        if (!make.isEmpty() && !model.isEmpty() && !year.isEmpty()) {
+            String recallUrl = "https://api.nhtsa.gov/recalls/recallsByVehicle?make=" + URLEncoder.encode(make,"UTF-8") +
+                "&model=" + URLEncoder.encode(model,"UTF-8") + "&modelYear=" + URLEncoder.encode(year,"UTF-8");
+            try { out.put("recalls", new JSONObject(httpGet(recallUrl))); }
+            catch (Exception e) { out.put("recallLookupError", e.getMessage()); }
+        } else out.put("recalls", JSONObject.NULL);
+        out.put("disclaimer", "پوشش NHTSA عمدتاً بازار آمریکا است؛ نتیجه VIN جایگزین اطلاعات سازنده یا بررسی بازار/تیپ خودرو نیست.");
+        return out;
+    }
+
+    private boolean hasBluetoothConnectPermission() {
+        return Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void connectObd(String address, String callbackName) {
+        executor.execute(() -> {
+            JSONObject result = new JSONObject();
+            try {
+                if (!hasBluetoothConnectPermission()) throw new Exception("مجوز Nearby devices / Bluetooth داده نشده است.");
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter == null) throw new Exception("این دستگاه Bluetooth ندارد.");
+                if (!adapter.isEnabled()) throw new Exception("بلوتوث گوشی خاموش است.");
+                BluetoothDevice device = adapter.getRemoteDevice(address);
+                BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
+                adapter.cancelDiscovery();
+                socket.connect();
+                BluetoothSocket old = obdSocket; if (old != null) try { old.close(); } catch (Exception ignored) {}
+                obdSocket = socket;
+                obdState = "متصل به " + device.getName();
+                try { writeObd("ATZ"); Thread.sleep(900); writeObd("ATE0"); readObd(1500); writeObd("ATL0"); readObd(1500); writeObd("ATS0"); readObd(1500); writeObd("ATH0"); readObd(1500); writeObd("ATSP0"); readObd(2500); } catch (Exception initError) { obdState = "اتصال برقرار شد؛ راه‌اندازی ELM327 نیازمند بررسی است: " + initError.getMessage(); }
+                result.put("ok", true); result.put("state", obdState); result.put("device", device.getName()); result.put("address", address);
+            } catch (Exception e) {
+                obdState = "اتصال ناموفق: " + e.getMessage();
+                resultPut(result, "ok", false); resultPut(result, "state", obdState);
+            }
+            callback(callbackName, result);
+        });
+    }
+
+    private void resultPut(JSONObject o, String k, Object v) { try { o.put(k,v); } catch(Exception ignored){} }
+    private synchronized void writeObd(String command) throws Exception {
+        BluetoothSocket s = obdSocket; if (s == null || !s.isConnected()) throw new Exception("آداپتور متصل نیست.");
+        OutputStream out = s.getOutputStream(); out.write((command + "\r").getBytes("US-ASCII")); out.flush();
+    }
+    private synchronized String readObd(long timeoutMs) throws Exception {
+        BluetoothSocket s = obdSocket; if (s == null || !s.isConnected()) throw new Exception("آداپتور متصل نیست.");
+        InputStream in = s.getInputStream(); StringBuilder b = new StringBuilder(); long end = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < end) {
+            if (in.available() > 0) { int ch = in.read(); if (ch < 0) break; if (ch == '>') break; if (ch != '\r' && ch != '\n') b.append((char)ch); }
+            else Thread.sleep(30);
+        }
+        return b.toString().trim();
+    }
+
     public class Bridge {
+        @JavascriptInterface public void copyBackup(String content) {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null) { clipboard.setPrimaryClip(ClipData.newPlainText("SJ Maintenance Backup", content)); runOnUiThread(() -> Toast.makeText(MainActivity.this, "نسخه پشتیبان کپی شد", Toast.LENGTH_SHORT).show()); }
+        }
         @JavascriptInterface public String status() {
             JSONObject o = new JSONObject();
-            try { o.put("database_installed", databaseReady); o.put("message", state); }
+            try { o.put("database_installed", databaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
             catch (Exception ignored) {}
             return o.toString();
         }
-
         @JavascriptInterface public String search(String query) {
             JSONArray items = new JSONArray();
             if (query == null || query.trim().length() < 2) return items.toString();
-            File f = dbFile();
-            if (!f.exists()) return items.toString();
-            SQLiteDatabase db = null;
-            Cursor c = null;
+            File f = dbFile(); if (!f.exists()) return items.toString();
+            SQLiteDatabase db = null; Cursor c = null;
             try {
                 db = SQLiteDatabase.openDatabase(f.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
                 String like = "%" + query.trim() + "%";
                 c = db.rawQuery("SELECT m.name AS make, mo.name AS model, mo.year_start, mo.year_end, COUNT(DISTINCT g.id) AS generations, COUNT(DISTINCT e.id) AS engines FROM makes m JOIN models mo ON mo.make_id=m.id LEFT JOIN generations g ON g.model_id=mo.id LEFT JOIN engines e ON e.generation_id=g.id WHERE m.name LIKE ? OR mo.name LIKE ? GROUP BY m.id, mo.id ORDER BY m.name, mo.name LIMIT 100", new String[]{like,like});
                 while (c.moveToNext()) {
-                    JSONObject row = new JSONObject();
-                    row.put("make", c.getString(0)); row.put("model", c.getString(1));
-                    row.put("year_start", c.isNull(2) ? JSONObject.NULL : c.getString(2));
-                    row.put("year_end", c.isNull(3) ? JSONObject.NULL : c.getString(3));
-                    row.put("generations", c.getInt(4)); row.put("engines", c.getInt(5));
-                    items.put(row);
+                    JSONObject row = new JSONObject(); row.put("make", c.getString(0)); row.put("model", c.getString(1));
+                    row.put("year_start", c.isNull(2) ? JSONObject.NULL : c.getString(2)); row.put("year_end", c.isNull(3) ? JSONObject.NULL : c.getString(3));
+                    row.put("generations", c.getInt(4)); row.put("engines", c.getInt(5)); items.put(row);
                 }
             } catch (Exception e) { state = "خطای جست‌وجو: " + e.getMessage(); }
             finally { if (c != null) c.close(); if (db != null) db.close(); }
             return items.toString();
         }
+        @JavascriptInterface public void decodeVin(String vin, String callbackName) {
+            executor.execute(() -> { JSONObject result = new JSONObject(); try { result = decodeVinAndRecalls(vin); result.put("ok",true); } catch(Exception e) { resultPut(result,"ok",false); resultPut(result,"error",e.getMessage()); } callback(callbackName,result); });
+        }
+        @JavascriptInterface public String pairedBluetoothDevices() {
+            JSONArray list = new JSONArray();
+            try {
+                if (!hasBluetoothConnectPermission()) return new JSONObject().put("error","مجوز بلوتوث داده نشده است.").toString();
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter == null) return new JSONObject().put("error","Bluetooth پشتیبانی نمی‌شود.").toString();
+                if (!adapter.isEnabled()) return new JSONObject().put("error","بلوتوث گوشی خاموش است.").toString();
+                Set<BluetoothDevice> devices = adapter.getBondedDevices();
+                for (BluetoothDevice d : devices) { JSONObject x = new JSONObject(); x.put("name",d.getName()); x.put("address",d.getAddress()); x.put("bonded",true); list.put(x); }
+                return new JSONObject().put("devices",list).toString();
+            } catch (Exception e) { return "{\"error\":" + JSONObject.quote(e.getMessage()) + "}"; }
+        }
+        @JavascriptInterface public void connectObdBluetooth(String address, String callbackName) { connectObd(address, callbackName); }
+        @JavascriptInterface public void sendObdCommand(String command, String callbackName) {
+            executor.execute(() -> { JSONObject r = new JSONObject(); try {
+                if (command == null || !command.matches("[A-Za-z0-9 ]{1,16}")) throw new Exception("فرمان نامعتبر است.");
+                writeObd(command.trim().toUpperCase()); String response = readObd(3500);
+                r.put("ok",true); r.put("command",command); r.put("response",response);
+            } catch(Exception e) { resultPut(r,"ok",false); resultPut(r,"error",e.getMessage()); } callback(callbackName,r); });
+        }
+        @JavascriptInterface public void disconnectObd() { try { BluetoothSocket s=obdSocket; obdSocket=null; if(s!=null)s.close(); obdState="آداپتور قطع شد"; } catch(Exception e){obdState="خطا در قطع اتصال: "+e.getMessage();} }
     }
 
-    @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
-    }
-    @Override protected void onDestroy() { executor.shutdownNow(); super.onDestroy(); }
+    @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    @Override protected void onDestroy() { try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){} executor.shutdownNow(); super.onDestroy(); }
 }
