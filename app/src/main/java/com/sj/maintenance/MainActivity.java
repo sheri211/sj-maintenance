@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
+    private volatile boolean dtcDatabaseReady = false;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
 
@@ -67,6 +68,7 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         requestBluetoothPermissionIfNeeded();
         executor.execute(this::ensureDatabase);
+        executor.execute(this::ensureDtcDatabase);
     }
 
     private void requestBluetoothPermissionIfNeeded() {
@@ -158,6 +160,40 @@ public class MainActivity extends Activity {
             if (connection != null) connection.disconnect();
             refreshWeb();
         }
+    }
+
+    private File dtcDbFile() { return new File(getFilesDir(), "obdex.sqlite"); }
+
+    private void ensureDtcDatabase() {
+        File target = dtcDbFile();
+        if (target.exists() && validateDtcDatabase(target)) { dtcDatabaseReady = true; return; }
+        File temp = new File(getFilesDir(), "obdex.sqlite.download");
+        try (InputStream in = getAssets().open("data/obdex.sqlite"); FileOutputStream out = new FileOutputStream(temp)) {
+            byte[] buffer = new byte[65536]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.getFD().sync();
+            if (!validateDtcDatabase(temp)) throw new Exception("بانک کدهای خطا معتبر نیست.");
+            if (target.exists() && !target.delete()) throw new Exception("Cannot replace diagnostic database");
+            if (!temp.renameTo(target)) throw new Exception("Cannot install diagnostic database");
+            dtcDatabaseReady = true;
+        } catch (Exception e) {
+            temp.delete(); state = "بانک آفلاین کدهای خطا در دسترس نیست: " + e.getMessage();
+        }
+        refreshWeb();
+    }
+
+    private boolean validateDtcDatabase(File file) {
+        SQLiteDatabase db = null; Cursor c = null;
+        try {
+            db = SQLiteDatabase.openDatabase(file.getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+            c = db.rawQuery("PRAGMA integrity_check", null);
+            boolean ok = c.moveToFirst() && "ok".equalsIgnoreCase(c.getString(0));
+            c.close(); c = null;
+            if (!ok) return false;
+            c = db.rawQuery("SELECT COUNT(*) FROM dtc", null);
+            return c.moveToFirst() && c.getInt(0) >= 9000;
+        } catch (Exception e) { return false; }
+        finally { if (c != null) c.close(); if (db != null) db.close(); }
     }
 
     private boolean validateDatabase(File file) {
@@ -286,7 +322,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String status() {
             JSONObject o = new JSONObject();
-            try { o.put("database_installed", databaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
+            try { o.put("database_installed", databaseReady); o.put("diagnostic_database_installed", dtcDatabaseReady); o.put("message", state); o.put("obd_connected", obdSocket != null && obdSocket.isConnected()); o.put("obd_state", obdState); }
             catch (Exception ignored) {}
             return o.toString();
         }
@@ -307,6 +343,34 @@ public class MainActivity extends Activity {
             } catch (Exception e) { state = "خطای جست‌وجو: " + e.getMessage(); }
             finally { if (c != null) c.close(); if (db != null) db.close(); }
             return items.toString();
+        }
+        @JavascriptInterface public String searchDtc(String query) {
+            JSONArray results = new JSONArray();
+            if (!dtcDatabaseReady || query == null || query.trim().length() < 2) return results.toString();
+            SQLiteDatabase db = null; Cursor c = null;
+            try {
+                db = SQLiteDatabase.openDatabase(dtcDbFile().getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                String q = query.trim().toUpperCase(); String like = "%" + q + "%";
+                c = db.rawQuery("SELECT code,category,title_en,title_de,description_en,description_de,components_json,causes_json,symptoms_json,repair_json,flags_json,related_json,sources_json,reviewed FROM dtc WHERE code LIKE ? OR UPPER(title_en) LIKE ? OR UPPER(title_de) LIKE ? OR UPPER(description_en) LIKE ? OR UPPER(description_de) LIKE ? ORDER BY CASE WHEN code=? THEN 0 ELSE 1 END, code LIMIT 30", new String[]{like,like,like,like,like,q});
+                while (c.moveToNext()) {
+                    JSONObject row = new JSONObject();
+                    row.put("code", c.getString(0)); row.put("category", c.getString(1));
+                    row.put("title_en", c.getString(2)); row.put("title_de", c.getString(3));
+                    row.put("description_en", c.getString(4)); row.put("description_de", c.getString(5));
+                    row.put("components", new JSONArray(c.getString(6)));
+                    row.put("causes", new JSONArray(c.getString(7)));
+                    row.put("symptoms", new JSONArray(c.getString(8)));
+                    row.put("repair", new JSONObject(c.getString(9)));
+                    row.put("flags", new JSONObject(c.getString(10)));
+                    row.put("related_codes", new JSONArray(c.getString(11)));
+                    row.put("sources", new JSONArray(c.getString(12)));
+                    row.put("reviewed", c.getString(13));
+                    row.put("source", "OBDex · CC0-1.0 · generic OBD-II");
+                    results.put(row);
+                }
+            } catch (Exception e) { state = "خطای جست‌وجوی DTC: " + e.getMessage(); }
+            finally { if (c != null) c.close(); if (db != null) db.close(); }
+            return results.toString();
         }
         @JavascriptInterface public void decodeVin(String vin, String callbackName) {
             executor.execute(() -> { JSONObject result = new JSONObject(); try { result = decodeVinAndRecalls(vin); result.put("ok",true); } catch(Exception e) { resultPut(result,"ok",false); resultPut(result,"error",e.getMessage()); } callback(callbackName,result); });
