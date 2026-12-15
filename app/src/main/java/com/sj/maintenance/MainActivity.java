@@ -53,7 +53,9 @@ public class MainActivity extends Activity {
     private static final String DB_URL = "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/" + DB_COMMIT + "/data/vehicles.sqlite";
     private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView web;
+    // Keep diagnostic/VIN commands serialized, but do not queue them behind large first-run data downloads.
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService dataExecutor = Executors.newFixedThreadPool(3);
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
     private volatile boolean databaseAttemptInProgress = false;
@@ -83,8 +85,8 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         requestBluetoothPermissionIfNeeded();
         scheduleDatabaseAttempt();
-        executor.execute(this::ensureDtcDatabase);
-        executor.execute(this::ensureEpaDatabase);
+        dataExecutor.execute(this::ensureDtcDatabase);
+        dataExecutor.execute(this::ensureEpaDatabase);
     }
 
     private boolean routeNavigation(String url) {
@@ -223,7 +225,7 @@ public class MainActivity extends Activity {
             if (databaseReady || databaseAttemptInProgress || databaseRetryQueued) return;
             databaseRetryQueued = true;
         }
-        executor.execute(() -> {
+        dataExecutor.execute(() -> {
             synchronized (MainActivity.this) { databaseRetryQueued = false; }
             ensureDatabase();
         });
@@ -816,5 +818,5 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){} executor.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() { try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){} executor.shutdownNow(); dataExecutor.shutdownNow(); super.onDestroy(); }
 }
