@@ -39,6 +39,13 @@ class CoreBackupTests(unittest.TestCase):
         self.assertIn("lastPersistedData=serialized", js)
         self.assertIn("return false;", js)
 
+    def test_cloud_restore_uses_same_record_validation_before_persisting(self):
+        js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        handler = js[js.index('$("cloudDownload").onclick='):js.index("renderAll();dbHealth();")]
+        self.assertIn("const validatedRemote=validateCoreBackupData(remote)", handler)
+        self.assertIn("data=validatedRemote", handler)
+        self.assertLess(handler.index("validateCoreBackupData(remote)"), handler.index("secureSave(restoredJson)"))
+
 
 if __name__ == "__main__":
     unittest.main()
