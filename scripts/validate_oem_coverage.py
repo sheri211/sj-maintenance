@@ -52,5 +52,5 @@ def validate() -> list[str]:
 if __name__ == "__main__":
     problems = validate()
     if problems:
-        raise SystemExit("\\n".join(problems))
+        raise SystemExit("\n".join(problems))
     print("OEM data contract valid: 4 manufacturers, 6 technical domains; no OEM completeness claim is enabled.")
