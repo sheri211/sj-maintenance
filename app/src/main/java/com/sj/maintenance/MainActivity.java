@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile String state = "در حال بررسی دیتابیس…";
+    private volatile boolean databaseReady = false;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
     private void ensureDatabase() {
         File target = dbFile();
         if (target.exists() && validateDatabase(target)) {
+            databaseReady = true;
             state = "پایگاه داده محلی آماده است.";
             return;
         }
@@ -65,6 +67,7 @@ public class MainActivity extends Activity {
             if (!validateDatabase(temp)) throw new Exception("ساختار دیتابیس معتبر نیست.");
             if (target.exists()) target.delete();
             if (!temp.renameTo(target)) throw new Exception("نصب دیتابیس ناموفق بود.");
+            databaseReady = true;
             state = "دیتابیس خودرو با موفقیت نصب شد.";
         } catch (Exception e) {
             temp.delete();
@@ -97,7 +100,7 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface public String status() {
             JSONObject o = new JSONObject();
-            try { o.put("database_installed", dbFile().exists() && validateDatabase(dbFile())); o.put("message", state); }
+            try { o.put("database_installed", databaseReady); o.put("message", state); }
             catch (Exception ignored) {}
             return o.toString();
         }
