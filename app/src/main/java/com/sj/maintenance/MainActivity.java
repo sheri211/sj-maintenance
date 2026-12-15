@@ -403,10 +403,16 @@ public class MainActivity extends Activity {
             return o.toString();
         }
         @JavascriptInterface public String dataManifest() {
+            JSONObject manifest = new JSONObject();
             try (InputStream in=getAssets().open("data/manifest.json"); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
                 byte[] buffer=new byte[8192]; int n; while((n=in.read(buffer))!=-1) out.write(buffer,0,n);
-                return new String(out.toByteArray(),"UTF-8");
-            } catch(Exception e) { return "{}"; }
+                manifest = new JSONObject(new String(out.toByteArray(),"UTF-8"));
+            } catch(Exception ignored) {}
+            try (InputStream in=getAssets().open("data/epa-manifest.json"); java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()) {
+                byte[] buffer=new byte[8192]; int n; while((n=in.read(buffer))!=-1) out.write(buffer,0,n);
+                manifest.put("epa",new JSONObject(new String(out.toByteArray(),"UTF-8")));
+            } catch(Exception ignored) {}
+            return manifest.toString();
         }
 
         @JavascriptInterface public String search(String query) {
