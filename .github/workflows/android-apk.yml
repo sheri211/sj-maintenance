@@ -1,0 +1,46 @@
+name: Build SJ Maintenance APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/**'
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+      - 'settings.gradle'
+      - 'build.gradle'
+      - 'app/build.gradle'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare Android assets
+        run: |
+          mkdir -p app/src/main/assets
+          cp app/index.html app/src/main/assets/index.html
+          cp app/styles.css app/src/main/assets/styles.css
+          cp app/app.js app/src/main/assets/app.js
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sj-maintenance-android-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
