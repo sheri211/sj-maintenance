@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "project": "SJ Maintenance",
+  "policy": "No source data is distributable until its license, attribution, scope and integrity are verified.",
+  "sources": [
+    {
+      "id": "vehiclesdb",
+      "name": "VehiclesDB open vehicle taxonomy",
+      "url": "https://github.com/vehiclesdb/vehiclesdb",
+      "artifact": "https://raw.githubusercontent.com/vehiclesdb/vehiclesdb/main/dist/catalog.sqlite",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "status": "approved_for_attributed_taxonomy_ingestion",
+      "scope": ["make", "model", "vehicle_kind", "market_evidence", "popularity"],
+      "limitations": ["Not a complete engine/trim specification database", "Model year and market evidence may be incomplete"],
+      "attribution": "Vehicle data by VehiclesDB (vehiclesdb.com)",
+      "update_policy": "Monthly versioned releases; pin exact release and SHA-256"
+    },
+    {
+      "id": "obdex",
+      "name": "OBDex generic OBD-II database",
+      "url": "https://github.com/foerbsnavi/OBDex",
+      "artifact": "https://foerbsnavi.github.io/OBDex/generic.min.json",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "status": "approved_for_attributed_provenance_preserving_ingestion",
+      "scope": ["generic_SAE_J2012_DTC", "causes", "symptoms", "PIDs", "source_links"],
+      "limitations": ["Generic OBD-II only; manufacturer-specific definitions require separate sources", "Descriptions are diagnostic guidance, not a confirmed fault"],
+      "attribution": "OBDex — https://github.com/foerbsnavi/OBDex",
+      "update_policy": "Pin commit and hash; validate schema and source URLs before publishing"
+    },
+    {
+      "id": "nhtsa_vpic",
+      "name": "NHTSA vPIC",
+      "url": "https://vpic.nhtsa.dot.gov/",
+      "artifact": "https://vpic.nhtsa.dot.gov/api/",
+      "license": "US government public data; verify endpoint-specific terms",
+      "license_url": "https://www.nhtsa.gov/",
+      "status": "approved_for_us_market_lookup_with_scope_label",
+      "scope": ["VIN_decode", "manufacturer", "vehicle_attributes"],
+      "limitations": ["Primarily vehicles intended for US sale/import", "Not universal global VIN coverage"],
+      "attribution": "NHTSA vPIC",
+      "update_policy": "API with rate limits; cache only within source terms"
+    },
+    {
+      "id": "nhtsa_safety",
+      "name": "NHTSA recalls, complaints and investigations",
+      "url": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+      "artifact": "https://api.nhtsa.gov/",
+      "license": "US government public data; verify endpoint-specific terms",
+      "license_url": "https://www.nhtsa.gov/",
+      "status": "approved_for_us_market_safety_data",
+      "scope": ["recalls", "consumer_complaints", "investigations"],
+      "limitations": ["US market only; complaint is not a confirmed defect finding"],
+      "attribution": "National Highway Traffic Safety Administration",
+      "update_policy": "Use official API/datasets; preserve campaign and ODI identifiers"
+    },
+    {
+      "id": "vehicle_makes_models_odbl",
+      "name": "vehicle-makes-models SQLite catalog",
+      "url": "https://github.com/gor3a/vehicle-makes-models",
+      "artifact": "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/main/data/vehicles.sqlite",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "status": "existing_separate_database_legal_review_required_before_merge",
+      "scope": ["makes", "models", "generations", "engine_variants", "raw_engine_specs"],
+      "limitations": ["Not OEM service data or guaranteed VIN fitment", "Share-alike obligations apply to adapted database"],
+      "attribution": "vehicle-makes-models; upstream source named by project: autoevolution.com",
+      "update_policy": "Pin upstream commit and database SHA-256; validate schema and ODbL notices"
+    },
+    {
+      "id": "obdb",
+      "name": "OBD Database community",
+      "url": "https://github.com/obdb",
+      "license": "Project-specific; contact maintainers before shipping",
+      "license_url": "https://github.com/obdb",
+      "status": "permission_required_before_product_distribution",
+      "scope": ["vehicle_specific_PIDs", "diagnostic_parameters", "manufacturer_data"],
+      "limitations": ["Repository explicitly asks products shipping OBDB data to contact maintainers"],
+      "attribution": "OBDb / Clutch Engineering",
+      "update_policy": "Import only after written permission and pinned dataset revision"
+    },
+    {
+      "id": "epa_fueleconomy",
+      "name": "US EPA / DOE FuelEconomy.gov",
+      "url": "https://www.fueleconomy.gov/feg/download.shtml",
+      "license": "US government work; confirm dataset-specific notice",
+      "license_url": "https://www.energy.gov/web-policies",
+      "status": "candidate_for_us_configuration_specs",
+      "scope": ["fuel_economy", "fuel_type", "model_year", "vehicle_configuration"],
+      "limitations": ["US market configurations; not a universal technical specification source"],
+      "attribution": "US EPA / US Department of Energy",
+      "update_policy": "Version every annual catalog snapshot"
+    },
+    {
+      "id": "all_data",
+      "name": "ALLDATA Repair",
+      "url": "https://www.alldata.com/us/en/repair",
+      "license": "Commercial subscription; redistribution rights not established",
+      "license_url": "https://www.alldata.com/",
+      "status": "commercial_license_or_distribution_agreement_required",
+      "scope": ["OEM_repair_information", "wiring_diagrams", "TSB", "DTC"],
+      "limitations": ["Subscription access does not imply right to bundle or redistribute"],
+      "attribution": "Per contract",
+      "update_policy": "Only via authorized integration or redistribution contract"
+    }
+  ]
+}
