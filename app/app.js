@@ -240,8 +240,27 @@ $("downloadBackupBtn").onclick=()=>{
  try{
   const text=createCoreBackupText();
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
-  downloadJsonFile("sj-maintenance-backup-"+stamp+".json",text);
-  $("backupStatus").textContent="فایل پشتیبان JSON برای دانلود آماده شد. آن را خارج از گوشی و در محل امن نگه دار.";
+  const filename="sj-maintenance-backup-"+stamp+".json";
+  if(window.SJBridge&&SJBridge.saveCoreBackupFile){
+   window.SJCoreBackupResult=raw=>{
+    $("downloadBackupBtn").disabled=false;
+    try{
+     const result=JSON.parse(raw);
+     $("backupStatus").textContent=result.ok
+      ?"فایل پشتیبان در محل انتخاب‌شده ذخیره شد؛ آن را در محل امن دیگری هم نگه دار."
+      :(result.cancelled?"ذخیره فایل لغو شد.":("ذخیره فایل ناموفق بود: "+(result.message||"خطای نامشخص")));
+    }catch(err){$("backupStatus").textContent="پاسخ ذخیره فایل قابل‌خواندن نیست: "+err.message}
+   };
+   $("downloadBackupBtn").disabled=true;
+   if(!SJBridge.saveCoreBackupFile(filename,text,"SJCoreBackupResult")){
+    $("downloadBackupBtn").disabled=false;
+    throw Error("Android نتوانست پنجره انتخاب محل ذخیره را باز کند.");
+   }
+   $("backupStatus").textContent="محل ذخیره فایل را در پنجره Android انتخاب کن…";
+  }else{
+   downloadJsonFile(filename,text);
+   $("backupStatus").textContent="فایل پشتیبان JSON برای دانلود آماده شد. آن را خارج از دستگاه و در محل امن نگه دار.";
+  }
  }catch(err){$("backupStatus").textContent="ساخت فایل پشتیبان ناموفق بود: "+err.message}
 };
 $("copyBackup").onclick=()=>{const t=$("backupText").value||createCoreBackupText();$("backupText").value=t;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
