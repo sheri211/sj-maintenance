@@ -11,7 +11,8 @@ class CoreBackupTests(unittest.TestCase):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         self.assertIn('id="downloadBackupBtn"', html)
         self.assertIn('$("downloadBackupBtn").onclick=', js)
-        self.assertIn('downloadJsonFile("sj-maintenance-backup-"+stamp+".json",text)', js)
+        self.assertIn('SJBridge.saveCoreBackupFile(filename,text,"SJCoreBackupResult")', js)
+        self.assertIn("downloadJsonFile(filename,text)", js)
 
     def test_import_has_file_limit_schema_and_per_record_validation(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
