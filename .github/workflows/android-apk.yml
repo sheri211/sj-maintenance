@@ -45,12 +45,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare stable development signing key
-        shell: bash
-        run: |
-          echo '__KEY_B64__' | base64 --decode > "$RUNNER_TEMP/sj-maintenance-dev.p12"
-          echo "SJ_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/sj-maintenance-dev.p12" >> "$GITHUB_ENV"
-          keytool -list -keystore "$RUNNER_TEMP/sj-maintenance-dev.p12" -storepass sj-dev-only-2026 -alias sj-maintenance-dev >/dev/null
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sj-maintenance-debug-signing-v1
       - name: Prepare Android assets
         run: |
           mkdir -p app/src/main/assets
