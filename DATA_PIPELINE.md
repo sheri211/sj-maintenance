@@ -16,6 +16,12 @@ Build a multi-source, offline-capable automotive reference for cars and light/he
 ## Source acquisition register
 See `data/sources.json`. Every imported record must retain source ID, source URL, original identifier, retrieval date, license, attribution, market, applicable model years and validation status.
 
+## Runtime vehicle-technical SQLite snapshot
+
+The additional `vehicle-makes-models` SQLite database is separate from the CC-BY VehiclesDB taxonomy and CC0 OBDex bundle because its data is licensed under ODbL 1.0. The Android client fetches the database from an immutable upstream commit, not the moving `main` branch. The currently pinned snapshot is commit `ad1d97654d7ac50b393bfeafad3b8b21f5f15657`, Git blob SHA-1 `e31efa50fa87f27c52a4f1b359cf9c4350f17a09`, exact size 60,080,128 bytes. Upstream documents 216 makes, 3,640 models, 8,102 generations and 31,520 engine variants for this snapshot.
+
+Before replacing the local database, Android streams the download to a temporary file, verifies the Git object hash and exact byte count, runs SQLite integrity validation, checks all expected tables and enforces minimum hierarchy row counts. The existing valid database is retained during replacement and can be restored if the candidate cannot be installed. The upstream commit, Git blob hash, size and advertised counts are recorded in `data/sources.json`. This is a pinned, network-downloaded ODbL dataset, not part of the small APK asset bundle. It remains separate from the other license families until the ODbL obligations and any product distribution requirements are legally reviewed.
+
 ## First offline ingestion implemented in the Android build
 
 The scripts `scripts/build_open_data_bundle.py` and `scripts/build_epa_bundle.py` download/convert the approved open datasets. VehiclesDB and OBDex are pinned to immutable commits; the official EPA all-years CSV is versioned per build by archive SHA-256 and retrieval time. The pipeline validates source shape, minimum record counts, unique EPA IDs and SQLite integrity, then writes separate databases and manifests into `app/src/main/assets/data/`. The Android bridge searches both the existing generation/engine catalogue and the VehiclesDB make/model taxonomy, and queries the offline OBDex DTC database. Android CI regenerates these assets before packaging; they are not manually copied into the Git repository.
