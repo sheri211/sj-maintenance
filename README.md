@@ -14,30 +14,48 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - Technical document library with user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
 - Supabase email sign-up/sign-in and manual per-user cloud backup/restore client.
 - Supabase SQL migration with Row Level Security policies.
-- Separate signed-release workflow gated by owner-provided Android signing secrets.
+- Separate owner-key-signed release workflow and a debug workflow that uses the same owner key when configured.
 
 ## Android installation and update behavior
 
 - Stable Android application ID: `com.sj.maintenance`.
-- Debug APKs use the Android debug keystore at `~/.android/debug.keystore`; GitHub Actions now restores this file from a fixed cache key before building, so successful future CI runs reuse the same certificate.
-- Earlier CI runs used a fresh runner-generated debug key on each run. Android can reject a newer APK as a conflicting package when its signature differs from the already installed copy.
-- **One-time migration:** before installing the first APK built with the persistent CI debug key, export/back up your app data and uninstall the old SJ Maintenance debug build. Android does not allow an APK signed by a different certificate to replace the installed package. Uninstalling removes private local app data. After this one-time migration, later successful CI debug builds should update normally using the cached certificate.
-- Do not uninstall if you need local records and have not exported/backed them up. Use the in-app backup/export first.
-- If the GitHub Actions cache is ever deleted or invalidated, the next debug build may create a new key and require another one-time reinstall. Production releases use a separate owner-controlled private keystore and cannot update a debug-signed install.
+- **The debug APK workflow no longer relies on GitHub Actions cache for signing keys.** It uses the owner's private signing keystore from GitHub Actions secrets when those secrets are configured.
+- The four required repository secrets are `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. The same key signs debug and release APKs, allowing compatible updates between these builds when the version code increases.
+- When the secrets are absent, CI deliberately falls back to Android's runner-generated debug key so compilation and fresh-install testing can still run. Such an APK is **not update-safe**; the artifact contains `signing-info.txt` and explicitly marks `stable_owner_signing=false`.
+- If an installed SJ Maintenance app was signed with a different certificate, Android will reject an update. Export a backup first, then perform a one-time uninstall/install migration. Do not uninstall while important local records remain unbacked-up.
+- A release-signed APK and a debug APK built without the owner key are different signing identities and cannot update each other. Do not mix them on the same installation.
+
+### Create and configure the signing key (one time)
+
+Run these commands in Windows PowerShell. Choose a strong keystore password and key password and keep them private.
+
+```powershell
+keytool -genkeypair -v -keystore "$env:USERPROFILE\sj-maintenance-release.jks" -alias sj-maintenance -keyalg RSA -keysize 4096 -validity 10000
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\sj-maintenance-release.jks")) | Set-Clipboard
+```
+
+In GitHub, open **Settings → Secrets and variables → Actions → New repository secret** and add:
+
+1. `ANDROID_KEYSTORE_BASE64` — paste the Base64 value copied by PowerShell.
+2. `ANDROID_KEYSTORE_PASSWORD` — the keystore password.
+3. `ANDROID_KEY_ALIAS` — `sj-maintenance`.
+4. `ANDROID_KEY_PASSWORD` — the key password.
+
+Never commit the JKS file or its passwords. Keep a separate encrypted backup of the JKS file; losing it can prevent future updates from being signed with the same application identity.
 
 ## Important coverage boundaries
 
 ### VIN and technical specifications
 NHTSA vPIC is primarily a U.S. market manufacturer-reported decoding source. It does not guarantee complete decoding for every country, model, trim, engine or VIN. Recall lookup by make/model/year is not VIN-specific recall eligibility confirmation. Confirm recalls and build configuration with the vehicle manufacturer or relevant national authority.
 
+### Vehicle taxonomy and repair data
+The bundled VehiclesDB taxonomy contains make/model indexing, not complete per-generation engine/transmission specifications. It must not be interpreted as a complete parts, workshop or service database. No proprietary OEM service manual, wiring diagram, parts catalog, torque table or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
+
+### Generic diagnostic data and OBD-II
+The offline OBDex bundle contains generic OBD-II DTC/PID reference data. It does not claim complete manufacturer-specific fault coverage. The implemented adapter path is Bluetooth Classic RFCOMM/SPP for already-paired ELM327-compatible devices. It reads a small set of generic OBD-II live PIDs. BLE GATT adapters, USB/J2534, CAN-FD, DoIP, UDS manufacturer-specific diagnostics, ABS/SRS/TCM coding, bidirectional tests and ECU programming are not implemented. ELM327 clones vary; successful Bluetooth connection does not guarantee valid ECU communication.
+
 ### Fuel economy data
-The EPA section is sourced from the official FuelEconomy.gov all-years CSV. It represents U.S.-market configurations and standardized test estimates, not real-world fuel consumption. It is not an OEM repair database and does not establish exact vehicle fitment outside its recorded configuration. Source archive and SQLite SHA-256 digests and retrieval timestamp are recorded. Third-party photographs and separately licensed media are not bundled.
-
-### Repair data, wiring and exploded diagrams
-No proprietary OEM service manual, wiring diagram, parts catalog or exploded-view image is bundled. The technical library accepts user-owned or properly licensed material and records its source/rights. A complete multi-brand repair corpus requires licensed supplier agreements or documented open datasets, plus vehicle/market applicability validation.
-
-### OBD-II
-The implemented adapter path is Bluetooth Classic RFCOMM/SPP for already-paired ELM327-compatible devices. It reads a small set of generic OBD-II live PIDs. BLE GATT adapters, USB/J2534, CAN-FD, DoIP, UDS manufacturer-specific diagnostics, ABS/SRS/TCM coding, bidirectional tests and ECU programming are not implemented. ELM327 clones vary; successful Bluetooth connection does not guarantee valid ECU communication.
+The EPA section is sourced from the official FuelEconomy.gov all-years CSV. It represents U.S.-market configurations and standardized test estimates, not real-world fuel consumption. It is not an OEM repair database and does not establish exact vehicle fitment outside its recorded configuration. If the official endpoint is unavailable during a build, the app labels this catalog unavailable rather than substituting unverified or stale data.
 
 ### Cloud accounts
 The client supports Supabase email authentication and manual backup/restore. The owner must create a Supabase project and apply `backend/supabase/migrations/001_sj_user_backups.sql`. No cloud tenant is provisioned in this repository. Do not put a Supabase service-role key in the mobile app.
@@ -45,24 +63,13 @@ The client supports Supabase email authentication and manual backup/restore. The
 ### Security
 Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. Android backup is disabled. A device reset or app uninstall can remove local data, so keep an exported backup.
 
-## Signed Android release
-
-A production-signed release requires the owner to create and protect their own upload keystore and configure these GitHub Actions repository secrets:
-
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
-
-Never commit the production keystore or passwords. Losing the keystore can prevent future updates from being signed with the same app identity.
-
-## Build and test
+## Build and verification
 
 - Debug APK: [Android APK workflow](https://github.com/sheri211/sj-maintenance/actions/workflows/android-apk.yml)
 - Signed release: [Release workflow](https://github.com/sheri211/sj-maintenance/actions/workflows/android-release.yml)
 - Python tests: `py -m unittest discover -s tests -v`
 
-A successful Gradle build verifies compilation and packaging, not physical-device compatibility. Test on a real device and with the exact ELM327 adapter model before production deployment.
+A successful Gradle build verifies compilation and packaging, not physical-device compatibility. Test on a real device and with the exact ELM327 adapter model before production deployment. Every APK artifact includes a signing manifest with its certificate SHA-256 and APK SHA-256; check `stable_owner_signing` before installing over an existing copy.
 
 ## Offline public data bundle
 
