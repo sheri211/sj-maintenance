@@ -564,13 +564,91 @@ public class MainActivity extends Activity {
                 while (c.moveToNext()) {
                     JSONObject row = new JSONObject(); row.put("make", c.getString(0)); row.put("model", c.getString(1));
                     row.put("year_start", c.isNull(2) ? JSONObject.NULL : c.getString(2)); row.put("year_end", c.isNull(3) ? JSONObject.NULL : c.getString(3));
-                    row.put("generations", c.getInt(4)); row.put("engines", c.getInt(5)); items.put(row);
+                    row.put("generations", c.getInt(4)); row.put("engines", c.getInt(5));
+                    row.put("source", "vehicle-makes-models · ODbL-1.0");
+                    items.put(row);
                 }
             } catch (Exception e) { state = "خطای جست‌وجو: " + e.getMessage(); }
             finally { if (c != null) c.close(); if (db != null) db.close(); }
             appendVehiclesTaxonomy(query, items);
             return items.toString();
         }
+        @JavascriptInterface public String vehicleDetails(String make, String model) {
+            JSONArray results = new JSONArray();
+            if (!databaseReady || make == null || model == null || make.trim().isEmpty() || model.trim().isEmpty()) return results.toString();
+            SQLiteDatabase db = null; Cursor c = null;
+            try {
+                db = SQLiteDatabase.openDatabase(dbFile().getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                String sql = "SELECT mo.year_start,mo.year_end,g.name,g.year_start,g.year_end,g.body_type," +
+                    "e.id,e.label,e.fuel_type,e.cylinders,e.displacement_cc,e.power_hp,e.torque_nm,e.transmission,e.drivetrain," +
+                    "e.zero_to_hundred_s,e.top_speed_kmh,e.fuel_economy_combined_l100,e.length_mm,e.width_mm,e.height_mm,e.wheelbase_mm,e.curb_weight_kg " +
+                    "FROM makes m JOIN models mo ON mo.make_id=m.id " +
+                    "LEFT JOIN generations g ON g.model_id=mo.id " +
+                    "LEFT JOIN engines e ON e.generation_id=g.id " +
+                    "WHERE m.name = ? COLLATE NOCASE AND mo.name = ? COLLATE NOCASE " +
+                    "ORDER BY COALESCE(g.year_start,mo.year_start) DESC,e.power_hp DESC,e.label LIMIT 200";
+                c = db.rawQuery(sql, new String[]{make.trim(), model.trim()});
+                while (c.moveToNext()) {
+                    JSONObject row = new JSONObject();
+                    row.put("model_year_start", c.isNull(0) ? JSONObject.NULL : c.getString(0));
+                    row.put("model_year_end", c.isNull(1) ? JSONObject.NULL : c.getString(1));
+                    row.put("generation", c.isNull(2) ? JSONObject.NULL : c.getString(2));
+                    row.put("generation_year_start", c.isNull(3) ? JSONObject.NULL : c.getString(3));
+                    row.put("generation_year_end", c.isNull(4) ? JSONObject.NULL : c.getString(4));
+                    row.put("body_type", c.isNull(5) ? JSONObject.NULL : c.getString(5));
+                    row.put("engine_id", c.isNull(6) ? JSONObject.NULL : c.getLong(6));
+                    row.put("engine_label", c.isNull(7) ? JSONObject.NULL : c.getString(7));
+                    row.put("fuel_type", c.isNull(8) ? JSONObject.NULL : c.getString(8));
+                    row.put("cylinders", c.isNull(9) ? JSONObject.NULL : c.getDouble(9));
+                    row.put("displacement_cc", c.isNull(10) ? JSONObject.NULL : c.getDouble(10));
+                    row.put("power_hp", c.isNull(11) ? JSONObject.NULL : c.getDouble(11));
+                    row.put("torque_nm", c.isNull(12) ? JSONObject.NULL : c.getDouble(12));
+                    row.put("transmission", c.isNull(13) ? JSONObject.NULL : c.getString(13));
+                    row.put("drivetrain", c.isNull(14) ? JSONObject.NULL : c.getString(14));
+                    row.put("zero_to_hundred_s", c.isNull(15) ? JSONObject.NULL : c.getDouble(15));
+                    row.put("top_speed_kmh", c.isNull(16) ? JSONObject.NULL : c.getDouble(16));
+                    row.put("fuel_economy_combined_l100", c.isNull(17) ? JSONObject.NULL : c.getDouble(17));
+                    row.put("length_mm", c.isNull(18) ? JSONObject.NULL : c.getDouble(18));
+                    row.put("width_mm", c.isNull(19) ? JSONObject.NULL : c.getDouble(19));
+                    row.put("height_mm", c.isNull(20) ? JSONObject.NULL : c.getDouble(20));
+                    row.put("wheelbase_mm", c.isNull(21) ? JSONObject.NULL : c.getDouble(21));
+                    row.put("curb_weight_kg", c.isNull(22) ? JSONObject.NULL : c.getDouble(22));
+                    row.put("source", "vehicle-makes-models · ODbL-1.0");
+                    row.put("source_attribution", "vehicle-makes-models; upstream source named by project: autoevolution.com");
+                    results.put(row);
+                }
+            } catch (Exception e) {
+                state = "خطای دریافت نسل و موتور: " + e.getMessage();
+            } finally {
+                if (c != null) c.close();
+                if (db != null) db.close();
+            }
+            return results.toString();
+        }
+
+        @JavascriptInterface public String vehicleEngineSpecs(String engineIdText) {
+            JSONArray results = new JSONArray();
+            if (!databaseReady || engineIdText == null || !engineIdText.matches("[0-9]{1,12}")) return results.toString();
+            SQLiteDatabase db = null; Cursor c = null;
+            try {
+                db = SQLiteDatabase.openDatabase(dbFile().getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY);
+                c = db.rawQuery("SELECT key,value FROM engine_specs WHERE engine_id=? ORDER BY key LIMIT 120",
+                    new String[]{engineIdText});
+                while (c.moveToNext()) {
+                    JSONObject row = new JSONObject();
+                    row.put("key", c.getString(0));
+                    row.put("value", c.isNull(1) ? JSONObject.NULL : c.getString(1));
+                    results.put(row);
+                }
+            } catch (Exception e) {
+                state = "خطای دریافت مشخصات تکمیلی موتور: " + e.getMessage();
+            } finally {
+                if (c != null) c.close();
+                if (db != null) db.close();
+            }
+            return results.toString();
+        }
+
         @JavascriptInterface public String searchEpa(String query) {
             JSONArray results = new JSONArray();
             if (!epaDatabaseReady || query == null || query.trim().length() < 2) return results.toString();
