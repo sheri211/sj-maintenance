@@ -36,6 +36,26 @@ $("exportBtn").onclick=()=>{$("backupText").value=JSON.stringify({schema:"sj-mai
 $("copyBackup").onclick=()=>{const t=$("backupText").value;if(!t)return;if(window.SJBridge){SJBridge.copyBackup(t);$("backupStatus").textContent="متن پشتیبان در کلیپ‌بورد کپی شد."}else navigator.clipboard.writeText(t).then(()=>$("backupStatus").textContent="کپی شد.").catch(()=>$("backupStatus").textContent="متن را دستی کپی کن.")};
 $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=JSON.parse(await f.text());if(b.schema!=="sj-maintenance-backup"||!b.data||!Array.isArray(b.data.vehicles)||!Array.isArray(b.data.services)||!Array.isArray(b.data.reminders))throw Error("ساختار فایل پشتیبان معتبر نیست.");if(!confirm("اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟"))return;data=b.data;save();$("backupStatus").textContent="بازیابی با موفقیت انجام شد."}catch(err){$("backupStatus").textContent="خطا: "+err.message}e.target.value=""};
 
+function dtcJson(value){try{return JSON.parse(value||"[]")}catch{return []}}
+function renderDtcRows(rows){
+ if(!rows.length){$("dtcResults").innerHTML=empty("برای این عبارت کدی پیدا نشد.");return}
+ $("dtcResults").innerHTML=rows.map(r=>{
+  const causes=dtcJson(r.causes).map(x=>"<li>"+esc((x.label&&x.label.en)||x.id||"")+" <span class=\"muted\">("+esc(x.likelihood||"")+")</span></li>").join("");
+  const symptoms=dtcJson(r.symptoms).map(x=>"<li>"+esc(x.en||"")+"</li>").join("");
+  const sources=dtcJson(r.sources).filter(x=>/^https:\/\//i.test(x)).map(x=>"<li><a href=\""+esc(x)+"\" target=\"_blank\" rel=\"noopener noreferrer\">"+esc(x)+"</a></li>").join("");
+  const comps=dtcJson(r.components).map(esc).join(" · ");
+  return "<article class=\"item\"><div class=\"item-head\"><h3>"+esc(r.code)+" · "+esc(r.title_en)+"</h3><span class=\"muted\">"+esc(r.reviewed||"")+"</span></div><p>"+esc(r.description_en)+"</p><p><b>اجزای مرتبط:</b> "+comps+"</p><details><summary>علت‌های محتمل و علائم</summary><ul>"+causes+symptoms+"</ul></details><details><summary>منابع اصلی</summary><ul>"+sources+"</ul></details><p class=\"muted\">OBDex · CC0-1.0 · داده عمومی OBD-II؛ پیش از تعویض قطعه، تست‌های تشخیصی و اطلاعات سازنده را بررسی کنید.</p></article>";
+ }).join("");
+}
+$("dtcForm").onsubmit=e=>{
+ e.preventDefault();const q=$("dtcQuery").value.trim();
+ if(q.length<2){$("dtcStatus").textContent="حداقل دو نویسه وارد کنید.";return}
+ if(!window.SJBridge||!SJBridge.searchDtc){$("dtcStatus").textContent="جست‌وجوی بانک آفلاین فقط در نسخه Android دارای دیتابیس فعال است.";return}
+ $("dtcStatus").textContent="در حال جست‌وجو در بانک آفلاین…";
+ try{const rows=JSON.parse(SJBridge.searchDtc(q));renderDtcRows(rows);$("dtcStatus").textContent=rows.length+" نتیجه از بانک عمومی OBDex."}
+ catch(err){$("dtcStatus").textContent="خطا در جست‌وجوی دیتابیس: "+err.message}
+};
+
 function showJson(obj){return '<pre class="raw">'+esc(JSON.stringify(obj,null,2))+'</pre>'}
 window.SJVinResult=function(raw){let r;try{r=JSON.parse(raw)}catch(e){$("vinStatus").textContent="پاسخ سرویس قابل‌خواندن نیست.";return}if(!r.ok){$("vinStatus").textContent="خطا: "+(r.error||"نامشخص");return}const v=r.decoded||{};const fields=[["سازنده",v.Make],["مدل",v.Model],["سال مدل",v.ModelYear],["تیپ",v.Trim],["نوع بدنه",v.BodyClass],["موتور",v.EngineModel],["حجم موتور (لیتر)",v.DisplacementL],["سیلندر",v.EngineCylinders],["سوخت",v.FuelTypePrimary],["کشور سازنده",v.PlantCountry],["گیربکس",v.TransmissionStyle]];$("vinResult").innerHTML='<article class="item"><h3>'+esc((v.ModelYear||"")+" "+(v.Make||"")+" "+(v.Model||""))+'</h3>'+fields.filter(x=>x[1]).map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join("")+'</article><article class="item"><h3>فراخوان‌های ایمنی NHTSA</h3>'+showJson(r.recalls||r.recallLookupError||"داده‌ای برنگشت.")+'</article><article class="item"><p>'+esc(r.disclaimer||"")+'</p></article>';$("vinStatus").textContent="رمزگشایی انجام شد؛ جزئیات به‌دست‌آمده را با مشخصات بازار و برچسب خودرو تطبیق دهید."};
 $("vinForm").onsubmit=e=>{e.preventDefault();const vin=new FormData(e.target).get("vin").trim().toUpperCase();$("vinStatus").textContent="در حال ارتباط با NHTSA…";$("vinResult").innerHTML="";if(window.SJBridge){SJBridge.decodeVin(vin,"SJVinResult")}else{$("vinStatus").textContent="رمزگشایی VIN در نسخه وب سرور فعال نیست؛ از APK اندروید استفاده کنید."}};
