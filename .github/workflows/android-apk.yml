@@ -103,8 +103,8 @@ jobs:
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           {
             echo "application_id=com.sj.maintenance"
-            echo "version_name=1.4.0"
-            echo "version_code=5"
+            echo "version_name=1.4.1"
+            echo "version_code=6"
             echo "stable_owner_signing=$STABLE_SIGNING"
             echo "signing_certificate_sha256=$CERT_SHA256"
             echo "apk_sha256=$APK_SHA256"
