@@ -20,6 +20,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.ValueCallback;
 import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -66,6 +67,8 @@ public class MainActivity extends Activity {
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
     private static final int REQUEST_SAVE_CORE_BACKUP = 741;
+    private static final int REQUEST_OPEN_APP_FILE = 742;
+    private ValueCallback<Uri[]> pendingFileChooserCallback;
     private String pendingCoreBackupFilename;
     private String pendingCoreBackupContent;
     private String pendingCoreBackupCallback;
@@ -83,7 +86,30 @@ public class MainActivity extends Activity {
                 return routeNavigation(request == null || request.getUrl() == null ? null : request.getUrl().toString());
             }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback,
+                    FileChooserParams fileChooserParams) {
+                if (pendingFileChooserCallback != null) pendingFileChooserCallback.onReceiveValue(null);
+                pendingFileChooserCallback = filePathCallback;
+                try {
+                    Intent intent;
+                    if (fileChooserParams != null) {
+                        intent = fileChooserParams.createIntent();
+                    } else {
+                        intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("*/*");
+                    }
+                    startActivityForResult(intent, REQUEST_OPEN_APP_FILE);
+                    return true;
+                } catch (Exception e) {
+                    pendingFileChooserCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "بازکردن فایل ناموفق بود: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "SJBridge");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
@@ -880,6 +906,22 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent resultData) {
         super.onActivityResult(requestCode, resultCode, resultData);
+        if (requestCode == REQUEST_OPEN_APP_FILE) {
+            ValueCallback<Uri[]> fileCallback = pendingFileChooserCallback;
+            pendingFileChooserCallback = null;
+            if (fileCallback != null) {
+                Uri[] selected = null;
+                if (resultCode == RESULT_OK) {
+                    try {
+                        selected = WebChromeClient.FileChooserParams.parseResult(resultCode, resultData);
+                    } catch (Exception ignored) {
+                        selected = null;
+                    }
+                }
+                fileCallback.onReceiveValue(selected);
+            }
+            return;
+        }
         if (requestCode != REQUEST_SAVE_CORE_BACKUP) return;
 
         String callbackName = pendingCoreBackupCallback;
@@ -916,5 +958,14 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
-    @Override protected void onDestroy() { try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){} executor.shutdownNow(); dataExecutor.shutdownNow(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){}
+        if (pendingFileChooserCallback != null) {
+            pendingFileChooserCallback.onReceiveValue(null);
+            pendingFileChooserCallback = null;
+        }
+        executor.shutdownNow();
+        dataExecutor.shutdownNow();
+        super.onDestroy();
+    }
 }
