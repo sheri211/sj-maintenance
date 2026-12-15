@@ -51,7 +51,79 @@ $("epaForm").onsubmit=e=>{
   $("epaStatus").textContent=rows.length+" پیکربندی از بانک رسمی بازار آمریکا.";
  }catch(err){$("epaStatus").textContent="خطا در جست‌وجوی EPA: "+err.message}
 };
-async function search(){const q=$("query").value.trim();if(q.length<2){catalogStatus("حداقل دو نویسه وارد کن.");return}catalogStatus("در حال جست‌وجو…");try{let items;if(window.SJBridge){items=JSON.parse(SJBridge.search(q))}else{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"Search failed");items=d.items} $("items").innerHTML=items.length?items.map(x=>{const years=x.year_start||x.year_end?"سال: "+(x.year_start||"—")+" تا "+(x.year_end||"—"):"بازه سال در این منبع ثبت نشده";const depth=Number(x.generations||0)||Number(x.engines||0)?"نسل: "+esc(x.generations||0)+" · گونه موتور: "+esc(x.engines||0):"اطلاعات نسل و موتور در منبع مکمل موجود نیست";return '<article class="item"><h3>'+esc(x.make)+' · '+esc(x.model)+'</h3><p>'+esc(years)+'</p><p>'+depth+'</p><p class="muted">منبع: '+esc(x.source||"vehicle-makes-models")+' · '+esc(x.vehicle_kind||"car")+' · '+esc(x.body_type||"بدنه نامشخص")+'</p></article>'}).join(""):empty("نتیجه‌ای پیدا نشد.");catalogStatus("جست‌وجو در کاتالوگ‌های محلی و آفلاین انجام شد.")}catch(e){catalogStatus(e.message)}}
+async function search(){
+ const q=$("query").value.trim();
+ if(q.length<2){catalogStatus("حداقل دو نویسه وارد کن.");return}
+ catalogStatus("در حال جست‌وجو…");
+ try{
+  let items;
+  if(window.SJBridge){items=JSON.parse(SJBridge.search(q))}
+  else{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"Search failed");items=d.items}
+  $("items").innerHTML=items.length?items.map(x=>{
+   const years=x.year_start||x.year_end?"سال: "+(x.year_start||"—")+" تا "+(x.year_end||"—"):"بازه سال در این منبع ثبت نشده";
+   const depth=Number(x.generations||0)||Number(x.engines||0)?"نسل: "+esc(x.generations||0)+" · گونه موتور: "+esc(x.engines||0):"اطلاعات نسل و موتور در منبع مکمل موجود نیست";
+   const detailButton=window.SJBridge&&x.source==="vehicle-makes-models · ODbL-1.0"?'<button class="ghost" type="button" data-vehicle-detail data-make="'+esc(x.make)+'" data-model="'+esc(x.model)+'">مشاهده نسل‌ها و مشخصات موتور</button>':"";
+   return '<article class="item"><h3>'+esc(x.make)+' · '+esc(x.model)+'</h3><p>'+esc(years)+'</p><p>'+depth+'</p><p class="muted">منبع: '+esc(x.source||"vehicle-makes-models")+' · '+esc(x.vehicle_kind||"car")+' · '+esc(x.body_type||"بدنه نامشخص")+'</p>'+detailButton+'</article>';
+  }).join(""):empty("نتیجه‌ای پیدا نشد.");
+  $("vehicleDetails").classList.add("hidden");
+  catalogStatus("جست‌وجو در کاتالوگ‌های محلی و آفلاین انجام شد.");
+ }catch(e){catalogStatus(e.message)}
+}
+function vehicleSpecText(value,unit="",digits=1){
+ if(value===null||value===undefined||value==="")return "";
+ const rendered=typeof value==="number"?epaNumber(value,digits):esc(value);
+ return rendered+(unit?" "+unit:"");
+}
+function renderVehicleDetailRows(rows){
+ if(!rows.length){$("vehicleDetailItems").innerHTML=empty("برای این مدل در دیتابیس فنی رکورد نسل یا موتور پیدا نشد.");return}
+ $("vehicleDetailItems").innerHTML=rows.map((r,index)=>{
+  const generation=r.generation||"نسل ثبت‌نشده";
+  const years=(r.generation_year_start||r.model_year_start||"—")+" تا "+(r.generation_year_end||r.model_year_end||"—");
+  const engine=r.engine_label||"گونه موتور در این رکورد ثبت نشده است";
+  const fields=[
+   ["نوع سوخت",r.fuel_type,""],["سیلندر",r.cylinders,"",0],["حجم موتور",r.displacement_cc,"cc",0],
+   ["قدرت",r.power_hp,"hp",0],["گشتاور",r.torque_nm,"Nm",0],["گیربکس",r.transmission,""],
+   ["محرک",r.drivetrain,""],["شتاب ۰ تا ۱۰۰",r.zero_to_hundred_s,"s",1],
+   ["حداکثر سرعت",r.top_speed_kmh,"km/h",0],["مصرف ترکیبی ثبت‌شده",r.fuel_economy_combined_l100,"L/100km",1],
+   ["طول",r.length_mm,"mm",0],["عرض",r.width_mm,"mm",0],["ارتفاع",r.height_mm,"mm",0],
+   ["فاصله محوری",r.wheelbase_mm,"mm",0],["وزن خالص",r.curb_weight_kg,"kg",0]
+  ].filter(x=>x[1]!==null&&x[1]!==undefined&&x[1]!=="");
+  const specHtml=fields.map(x=>'<p><b>'+esc(x[0])+':</b> '+vehicleSpecText(x[1],x[2],x[3]===undefined?1:x[3])+'</p>').join("");
+  const engineButton=r.engine_id!==null&&r.engine_id!==undefined?'<button class="ghost" type="button" data-engine-specs="'+esc(r.engine_id)+'">مشاهده مشخصات خام تکمیلی این موتور</button><div id="engineSpecs'+esc(r.engine_id)+'"></div>':"";
+  return '<article class="item"><div class="item-head"><h3>'+esc(generation)+'</h3><span class="muted">'+esc(years)+'</span></div><h3>'+esc(engine)+'</h3>'+specHtml+engineButton+'<p class="muted">منبع رکورد: '+esc(r.source||"vehicle-makes-models · ODbL-1.0")+' · '+esc(r.source_attribution||"")+'</p></article>';
+ }).join("");
+}
+async function openVehicleDetails(make,model){
+ $("vehicleDetailTitle").textContent=make+" · "+model;
+ $("vehicleDetailStatus").textContent="در حال خواندن نسل‌ها و گونه‌های موتور از دیتابیس محلی…";
+ $("vehicleDetailItems").innerHTML="";
+ $("vehicleDetails").classList.remove("hidden");
+ $("vehicleDetails").scrollIntoView({behavior:"smooth",block:"start"});
+ try{
+  if(!window.SJBridge||!SJBridge.vehicleDetails)throw Error("جزئیات نسل و موتور فقط در نسخه Android دارای دیتابیس فنی در دسترس است.");
+  const rows=JSON.parse(SJBridge.vehicleDetails(make,model));
+  renderVehicleDetailRows(rows);
+  $("vehicleDetailStatus").textContent=rows.length+" رکورد نسل/پیکربندی از دیتابیس محلی؛ حداکثر ۲۰۰ رکورد برای هر مدل نمایش داده می‌شود.";
+ }catch(err){$("vehicleDetailStatus").textContent="دریافت جزئیات ناموفق بود: "+err.message}
+}
+async function loadVehicleEngineSpecs(engineId,button){
+ const target=$("engineSpecs"+engineId);if(!target)return;
+ if(target.dataset.loaded==="true"){target.classList.toggle("hidden");return}
+ button.disabled=true;button.textContent="در حال دریافت…";
+ try{
+  const rows=JSON.parse(SJBridge.vehicleEngineSpecs(String(engineId)));
+  target.innerHTML=rows.length?'<div class="panel"><h3>مشخصات خام منبع برای موتور '+esc(engineId)+'</h3>'+rows.map(r=>'<p><b>'+esc(r.key)+':</b> '+esc(r.value??"—")+'</p>').join("")+'</div>':empty("مشخصه تکمیلی برای این موتور در جدول منبع ثبت نشده است.");
+  target.dataset.loaded="true";
+  button.textContent="پنهان‌کردن مشخصات تکمیلی";
+ }catch(err){target.textContent="خواندن مشخصات تکمیلی ناموفق بود: "+err.message;button.disabled=false;button.textContent="تلاش دوباره"}
+}
+document.addEventListener("click",async e=>{
+ const detail=e.target.closest("[data-vehicle-detail]");
+ if(detail){await openVehicleDetails(detail.dataset.make,detail.dataset.model);return}
+ const specs=e.target.closest("[data-engine-specs]");
+ if(specs){await loadVehicleEngineSpecs(specs.dataset.engineSpecs,specs)}
+});
+$("closeVehicleDetails").onclick=()=>{$("vehicleDetails").classList.add("hidden")};
 $("search").onclick=search;$("query").onkeydown=e=>{if(e.key==="Enter")search()};
 function dbHealth(){
  try{
