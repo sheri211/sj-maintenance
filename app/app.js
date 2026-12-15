@@ -57,6 +57,22 @@ $("dtcForm").onsubmit=e=>{
  catch(err){$("dtcStatus").textContent="خطا در جست‌وجوی دیتابیس: "+err.message}
 };
 
+function renderPidRows(rows){
+ if(!rows.length){$("pidResults").innerHTML=empty("پارامتری پیدا نشد.");return}
+ $("pidResults").innerHTML=rows.map(r=>{
+  const sources=dtcJson(r.sources).filter(x=>/^https:\/\//i.test(x)).map(x=>"<a href=\""+esc(x)+"\" target=\"_blank\" rel=\"noopener noreferrer\">منبع</a>").join(" · ");
+  const range=Array.isArray(r.range)?r.range.join(" تا "):"ثبت نشده";
+  return "<article class=\"item\"><div class=\"item-head\"><h3>Mode "+esc(r.mode)+" · PID "+esc(r.pid)+" · "+esc(r.name_en)+"</h3><span class=\"muted\">"+esc(r.unit||"بدون واحد")+"</span></div><p>"+esc(r.name_de||"")+"</p><p>طول پاسخ: "+esc(r.bytes||"—")+" بایت · فرمول: "+esc(r.formula||"تعریف نشده")+" · بازه: "+esc(range)+"</p><p>"+sources+"</p></article>";
+ }).join("");
+}
+$("pidForm").onsubmit=e=>{
+ e.preventDefault();const q=$("pidQuery").value.trim();
+ if(q.length<1){$("pidStatus").textContent="کد یا نام پارامتر را وارد کنید.";return}
+ if(!window.SJBridge||!SJBridge.searchPid){$("pidStatus").textContent="این جست‌وجو در نسخه Android دارای دیتابیس آفلاین فعال است.";return}
+ try{const state=JSON.parse(SJBridge.status());if(!state.diagnostic_database_installed){$("pidStatus").textContent="بانک فنی هنوز نصب نشده است.";return}const rows=JSON.parse(SJBridge.searchPid(q));renderPidRows(rows);$("pidStatus").textContent=rows.length+" پارامتر در بانک آفلاین."}
+ catch(err){$("pidStatus").textContent="خطا: "+err.message}
+};
+
 function showJson(obj){return '<pre class="raw">'+esc(JSON.stringify(obj,null,2))+'</pre>'}
 window.SJVinResult=function(raw){let r;try{r=JSON.parse(raw)}catch(e){$("vinStatus").textContent="پاسخ سرویس قابل‌خواندن نیست.";return}if(!r.ok){$("vinStatus").textContent="خطا: "+(r.error||"نامشخص");return}const v=r.decoded||{};const fields=[["سازنده",v.Make],["مدل",v.Model],["سال مدل",v.ModelYear],["تیپ",v.Trim],["نوع بدنه",v.BodyClass],["موتور",v.EngineModel],["حجم موتور (لیتر)",v.DisplacementL],["سیلندر",v.EngineCylinders],["سوخت",v.FuelTypePrimary],["کشور سازنده",v.PlantCountry],["گیربکس",v.TransmissionStyle]];$("vinResult").innerHTML='<article class="item"><h3>'+esc((v.ModelYear||"")+" "+(v.Make||"")+" "+(v.Model||""))+'</h3>'+fields.filter(x=>x[1]).map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join("")+'</article><article class="item"><h3>فراخوان‌های ایمنی NHTSA</h3>'+showJson(r.recalls||r.recallLookupError||"داده‌ای برنگشت.")+'</article><article class="item"><p>'+esc(r.disclaimer||"")+'</p></article>';$("vinStatus").textContent="رمزگشایی انجام شد؛ جزئیات به‌دست‌آمده را با مشخصات بازار و برچسب خودرو تطبیق دهید."};
 $("vinForm").onsubmit=e=>{e.preventDefault();const vin=new FormData(e.target).get("vin").trim().toUpperCase();$("vinStatus").textContent="در حال ارتباط با NHTSA…";$("vinResult").innerHTML="";if(window.SJBridge){SJBridge.decodeVin(vin,"SJVinResult")}else{$("vinStatus").textContent="رمزگشایی VIN در نسخه وب سرور فعال نیست؛ از APK اندروید استفاده کنید."}};
