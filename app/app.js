@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);let language="fa";
 const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[]};
-function load(){try{return {...emptyData,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch{return {...emptyData}}}
-let data=load();function save(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
+function load(){try{if(window.SJBridge){const secure=JSON.parse(SJBridge.secureLoad());if(!secure.ok)throw Error(secure.error||"Secure storage unavailable");if(secure.data)return {...emptyData,...JSON.parse(secure.data)};const legacy=JSON.parse(localStorage.getItem(KEY)||"{}");if(Object.keys(legacy).length){SJBridge.secureSave(JSON.stringify(legacy));localStorage.removeItem(KEY)}return {...emptyData,...legacy}}return {...emptyData,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){console.error("Storage load failed",e);return {...emptyData}}}
+let data=load();function save(){const serialized=JSON.stringify(data);if(window.SJBridge){if(!SJBridge.secureSave(serialized)){alert("ذخیره‌سازی امن انجام نشد؛ اطلاعات ذخیره نشده است.");return}}else localStorage.setItem(KEY,serialized);renderAll()}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n){return Number(n||0).toLocaleString(language==="fa"?"fa-IR":"en-US")}
