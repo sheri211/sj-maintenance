@@ -1,0 +1,62 @@
+# SJ Maintenance — verified vehicle data programme
+
+## Objective
+Build a multi-source, offline-capable automotive reference for cars and light/heavy vehicles, with traceable specifications, diagnostics, service information, parts and illustrations. Completeness is measured by coverage at the **make + model + generation + model year + market + engine/trim** level, not by the number of files downloaded.
+
+## Data domains
+1. Vehicle identity: make, model, generation, model year, market, body, trim, engine code, displacement, fuel, transmission, drivetrain, VIN decoding.
+2. Technical specifications: dimensions, capacities, fluids, service intervals, torque values, tyre/brake specifications, emissions and electrical ratings.
+3. Diagnostics: generic and manufacturer DTCs, freeze-frame fields, supported PIDs, scaling/formulas, ECU/module addresses, test prerequisites.
+4. Repair: symptom trees, test plans, removal/installation, safety notes, tools, torque sequences, TSBs and known fixes.
+5. Electrical: connector pinouts, fuse/relay assignments, wiring diagrams, network topology and grounding points.
+6. Parts: OEM/aftermarket numbers, supersessions, vehicle fitment, exploded views and component naming.
+7. Media: component photographs, licensed diagrams, 3D assets and animations.
+8. Safety: recalls, campaigns, technical investigations and market-specific notices.
+
+## Source acquisition register
+See `data/sources.json`. Every imported record must retain source ID, source URL, original identifier, retrieval date, license, attribution, market, applicable model years and validation status.
+
+## Sources eligible for first ingestion
+- **VehiclesDB** — open make/model taxonomy under CC BY 4.0. Use its versioned `dist/catalog.sqlite` or `dist/vehicles.min.json`; preserve required attribution and upstream notices. It is a model catalogue, not a complete engine/repair database.
+- **OBDex** — generic OBD-II DTC and PID data under CC0-1.0 for data. Keep the upstream data and code licenses distinct. Store its per-record source links and reviewed date.
+- **NHTSA vPIC / recalls / complaints / investigations** — public US-market VIN, safety and complaint data. Do not present US results as global coverage.
+- **EPA / fueleconomy.gov** — US-market fuel-economy and powertrain records; preserve model-year and configuration identifiers.
+- **Existing vehicle-makes-models** — retain as a separate ODbL 1.0 database until legal review approves any combined derivative. Its upstream source attribution and share-alike obligations must travel with the database.
+- **National open registers** — ingest only after the country-specific license and prescribed attribution are pinned. Germany KBA, UK DfT/DVLA, Netherlands RDW, Finland Traficom and other registers have different schemas and terms.
+
+## Sources requiring permission or paid redistribution rights
+- OEM workshop manuals, service procedures, wiring diagrams, connector views, torque tables, technical service bulletins and factory parts illustrations.
+- ALLDATA, Autodata, HaynesPro, TecRMI and comparable commercial repair-data services. A technician subscription is not automatically a right to copy content into SJ Maintenance or redistribute it to app users.
+- OBDb manufacturer-specific PID definitions: contact the project before shipping commercial products, as its repository explicitly requests this.
+- OEM portals and dealer EPCs: authentication or public visibility does not grant redistribution rights.
+
+## Media policy
+- Do not scrape images from search engines or copy OEM diagrams without a license.
+- Prefer CC0, public-domain or CC BY assets with retained author, source URL, license version and attribution. Keep CC BY-SA assets in a separately licensed asset collection; do not silently merge their terms into other databases.
+- Every image must be linked to an exact vehicle/part context or explicitly marked generic. A generic illustration must never be shown as an exact vehicle-specific exploded view.
+- Record image hash, dimensions, source page, author, license, retrieval date and model applicability.
+
+## Data model and non-negotiable quality gates
+- Stable canonical vehicle ID; never use display names as primary keys.
+- Fitment key: make_id + model_id + generation_id + model_year range + market + engine/trim.
+- Store units in SI internally; preserve original units and conversion method.
+- Torque values must identify fastener/location, unit, tightening stage, angle, reuse rule and exact engine/vehicle applicability.
+- Fluid capacities must distinguish dry fill, service refill, filter change and system capacity.
+- A DTC definition is not a diagnosis. Show causes as hypotheses and require measured tests before repair recommendations.
+- No inferred OEM torque, pinout, fluid capacity, wiring color or safety procedure.
+- Keep source records separate where licenses are incompatible. In particular, do not merge ODbL and CC BY datasets into one derived database without a legal review.
+- Automated checks: schema validation, duplicate detection, foreign-key checks, source URL checks, license checks, hash manifest, unit checks and sample human review.
+- Failed or unknown license = excluded from distributable APK. Unknown technical applicability = clearly flagged, not shown as confirmed.
+
+## Delivery sequence
+1. Establish canonical vehicle taxonomy and a reproducible source manifest.
+2. Bundle open, redistributable vehicle taxonomy and generic diagnostic data with version + SHA-256.
+3. Add national safety/recall datasets with market filters and update cadence.
+4. Add OEM/aftermarket specifications and repair data only under redistribution agreements.
+5. Add parts fitment and exploded views with exact part/vehicle provenance.
+6. Build a scheduled update pipeline that downloads to staging, validates, diffs, then publishes signed manifests.
+7. Connect the Android app to the local indexes and expose coverage/provenance in every technical record.
+8. Test offline installation, update rollback, search accuracy, Android device behavior and license notices.
+
+## Release rule
+A green CI build means code compiled. It does not mean data completeness, repair correctness, legal clearance, hardware compatibility or production readiness. Publish a data release only when its manifest, hashes, source notices and validation report are attached.
