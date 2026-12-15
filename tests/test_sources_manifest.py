@@ -1,0 +1,34 @@
+import json
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SourceManifestTests(unittest.TestCase):
+    def test_source_registry_is_valid_and_provenanced(self):
+        manifest = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema_version"], 1)
+        self.assertGreaterEqual(len(manifest["sources"]), 7)
+        ids = set()
+        for source in manifest["sources"]:
+            self.assertTrue(source["id"])
+            self.assertNotIn(source["id"], ids)
+            ids.add(source["id"])
+            self.assertTrue(source["url"].startswith("https://"))
+            self.assertTrue(source["license"])
+            self.assertTrue(source["status"])
+            self.assertTrue(source["limitations"])
+
+    def test_incompatible_database_licenses_are_kept_separate(self):
+        manifest = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+        by_id = {item["id"]: item for item in manifest["sources"]}
+        self.assertEqual(by_id["vehiclesdb"]["license"], "CC-BY-4.0")
+        self.assertEqual(by_id["obdex"]["license"], "CC0-1.0")
+        self.assertEqual(by_id["vehicle_makes_models_odbl"]["license"], "ODbL-1.0")
+        self.assertIn("separate_database", by_id["vehicle_makes_models_odbl"]["status"])
+
+
+if __name__ == "__main__":
+    unittest.main()
