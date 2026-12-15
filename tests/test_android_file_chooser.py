@@ -19,7 +19,7 @@ class AndroidFileChooserTests(unittest.TestCase):
     def test_file_chooser_returns_selected_uris_to_webview_and_cleans_up(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
         self.assertIn("fileCallback.onReceiveValue(selected)", java)
-        self.assertIn("fileCallback.onReceiveValue(null)", java)
+        self.assertIn("filePathCallback.onReceiveValue(null)", java)
         self.assertIn("pendingFileChooserCallback.onReceiveValue(null)", java)
         self.assertIn("pendingFileChooserCallback = null", java)
 
