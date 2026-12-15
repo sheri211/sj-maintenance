@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private volatile String state = "در حال بررسی دیتابیس…";
     private volatile boolean databaseReady = false;
     private volatile boolean dtcDatabaseReady = false;
+    private volatile JSONObject vehicleTaxonomyCache;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
 
@@ -160,6 +161,45 @@ public class MainActivity extends Activity {
             if (connection != null) connection.disconnect();
             refreshWeb();
         }
+    }
+
+    private JSONObject getVehicleTaxonomy() throws Exception {
+        if (vehicleTaxonomyCache != null) return vehicleTaxonomyCache;
+        synchronized (this) {
+            if (vehicleTaxonomyCache == null) {
+                try (InputStream in = getAssets().open("data/vehicles.min.json"); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[32768]; int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    vehicleTaxonomyCache = new JSONObject(new String(out.toByteArray(), "UTF-8"));
+                }
+            }
+        }
+        return vehicleTaxonomyCache;
+    }
+
+    private void appendVehiclesTaxonomy(String query, JSONArray items) {
+        try {
+            JSONObject root = getVehicleTaxonomy();
+            JSONArray makes = root.optJSONArray("makes"), models = root.optJSONArray("models");
+            if (makes == null || models == null) return;
+            java.util.HashMap<String,String> names = new java.util.HashMap<>();
+            for (int i=0; i<makes.length(); i++) { JSONArray m=makes.optJSONArray(i); if(m!=null && m.length()>=2) names.put(m.optString(0),m.optString(1)); }
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            for (int i=0; i<items.length(); i++) { JSONObject r=items.optJSONObject(i); if(r!=null) seen.add((r.optString("make")+"|"+r.optString("model")).toLowerCase(java.util.Locale.ROOT)); }
+            String q=query.trim().toLowerCase(java.util.Locale.ROOT); int added=0;
+            for (int i=0; i<models.length() && added<100; i++) {
+                JSONArray m=models.optJSONArray(i); if(m==null || m.length()<4) continue;
+                String make=names.get(m.optString(0)); String model=m.optString(2);
+                if(make==null || model.isEmpty()) continue;
+                if(!make.toLowerCase(java.util.Locale.ROOT).contains(q) && !model.toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+                if(!seen.add((make+"|"+model).toLowerCase(java.util.Locale.ROOT))) continue;
+                JSONObject row=new JSONObject(); row.put("make",make); row.put("model",model);
+                row.put("year_start",JSONObject.NULL); row.put("year_end",JSONObject.NULL);
+                row.put("generations",0); row.put("engines",0); row.put("source","VehiclesDB");
+                row.put("vehicle_kind",m.optString(3)); row.put("body_type",m.isNull(4) ? JSONObject.NULL : m.optString(4));
+                items.put(row); added++;
+            }
+        } catch (Exception e) { state = "کاتالوگ جهانی خودرو در دسترس نیست: " + e.getMessage(); }
     }
 
     private File dtcDbFile() { return new File(getFilesDir(), "obdex.sqlite"); }
@@ -342,6 +382,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { state = "خطای جست‌وجو: " + e.getMessage(); }
             finally { if (c != null) c.close(); if (db != null) db.close(); }
+            appendVehiclesTaxonomy(query, items);
             return items.toString();
         }
         @JavascriptInterface public String searchDtc(String query) {
