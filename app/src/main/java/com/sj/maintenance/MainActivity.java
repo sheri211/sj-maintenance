@@ -66,12 +66,12 @@ public class MainActivity extends Activity {
     private volatile JSONObject vehicleTaxonomyCache;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
-    private static final int REQUEST_SAVE_CORE_BACKUP = 741;
+    private static final int REQUEST_SAVE_JSON_BACKUP = 741;
     private static final int REQUEST_OPEN_APP_FILE = 742;
     private ValueCallback<Uri[]> pendingFileChooserCallback;
-    private String pendingCoreBackupFilename;
-    private String pendingCoreBackupContent;
-    private String pendingCoreBackupCallback;
+    private String pendingJsonBackupFilename;
+    private String pendingJsonBackupContent;
+    private String pendingJsonBackupCallback;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -643,31 +643,31 @@ public class MainActivity extends Activity {
             try { writeEncryptedData(content == null ? "" : content); return true; }
             catch(Exception e) { state="ذخیره امن ناموفق: "+e.getMessage(); return false; }
         }
-        @JavascriptInterface public boolean saveCoreBackupFile(String filename, String content, String callbackName) {
+        @JavascriptInterface public boolean saveJsonBackupFile(String filename, String content, String callbackName) {
             if (filename == null || !filename.matches("[A-Za-z0-9._-]{1,100}\\.json")) return false;
-            if (content == null || content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 10 * 1024 * 1024) return false;
+            if (content == null || content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 60 * 1024 * 1024) return false;
             if (callbackName == null || !Pattern.matches("[A-Za-z_$][A-Za-z0-9_$]{0,60}", callbackName)) return false;
             synchronized (MainActivity.this) {
-                if (pendingCoreBackupContent != null) return false;
-                pendingCoreBackupFilename = filename;
-                pendingCoreBackupContent = content;
-                pendingCoreBackupCallback = callbackName;
+                if (pendingJsonBackupContent != null) return false;
+                pendingJsonBackupFilename = filename;
+                pendingJsonBackupContent = content;
+                pendingJsonBackupCallback = callbackName;
             }
             runOnUiThread(() -> {
                 try {
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("application/json");
-                    intent.putExtra(Intent.EXTRA_TITLE, pendingCoreBackupFilename);
-                    startActivityForResult(intent, REQUEST_SAVE_CORE_BACKUP);
+                    intent.putExtra(Intent.EXTRA_TITLE, pendingJsonBackupFilename);
+                    startActivityForResult(intent, REQUEST_SAVE_JSON_BACKUP);
                 } catch (Exception e) {
                     JSONObject response = new JSONObject();
                     resultPut(response, "ok", false);
                     resultPut(response, "message", "بازکردن محل ذخیره فایل ناموفق بود: " + e.getMessage());
-                    String callback = pendingCoreBackupCallback;
-                    pendingCoreBackupFilename = null;
-                    pendingCoreBackupContent = null;
-                    pendingCoreBackupCallback = null;
+                    String callback = pendingJsonBackupCallback;
+                    pendingJsonBackupFilename = null;
+                    pendingJsonBackupContent = null;
+                    pendingJsonBackupCallback = null;
                     callback(callback, response);
                 }
             });
@@ -922,10 +922,10 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        if (requestCode != REQUEST_SAVE_CORE_BACKUP) return;
+        if (requestCode != REQUEST_SAVE_JSON_BACKUP) return;
 
-        String callbackName = pendingCoreBackupCallback;
-        String content = pendingCoreBackupContent;
+        String callbackName = pendingJsonBackupCallback;
+        String content = pendingJsonBackupContent;
         JSONObject response = new JSONObject();
         try {
             if (resultCode != RESULT_OK || resultData == null || resultData.getData() == null) {
@@ -950,9 +950,9 @@ public class MainActivity extends Activity {
             resultPut(response, "ok", false);
             resultPut(response, "message", "ذخیره فایل پشتیبان ناموفق بود: " + e.getMessage());
         } finally {
-            pendingCoreBackupFilename = null;
-            pendingCoreBackupContent = null;
-            pendingCoreBackupCallback = null;
+            pendingJsonBackupFilename = null;
+            pendingJsonBackupContent = null;
+            pendingJsonBackupCallback = null;
         }
         callback(callbackName, response);
     }
