@@ -19,7 +19,7 @@ class SecureStorageRecoveryTests(unittest.TestCase):
         self.assertLess(js.index(migration_guard), js.index(removal))
         self.assertIn("secureStorageFatal", js)
         self.assertIn("if(window.SJBridge)secureStorageFatal=true", js)
-        self.assertIn("برای جلوگیری از بازنویسی اطلاعات قبلی", js)
+        self.assertIn("ذخیره‌سازی امن انجام نشد؛ تغییر ذخیره‌نشده کنار گذاشته شد و نسخه قبلی اطلاعات حفظ شد", js)
         self.assertIn("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد", js)
 
     def test_logout_removes_both_active_and_recovery_session_files(self):
