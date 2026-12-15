@@ -6,6 +6,7 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 
 - Garage, service history, reminders and dashboard.
 - Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.
+- Runtime vehicle-technical SQLite snapshot pinned to an immutable upstream commit; exact Git blob SHA-1, file size, SQLite integrity and minimum hierarchy counts are checked before install. This ODbL dataset remains separate from the CC-BY and CC0 bundles.
 - Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
 - Bluetooth Classic SPP connection to paired ELM327 adapters.
