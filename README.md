@@ -2,7 +2,7 @@
 
 Android-first, local-first vehicle maintenance and diagnostics workspace.
 
-**Current development build:** 1.4.2 (`versionCode 7`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+**Current development build:** 1.4.3 (`versionCode 8`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
 
 ## Implemented in this branch
 
