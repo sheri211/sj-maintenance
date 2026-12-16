@@ -75,7 +75,7 @@ A release must not be called production-ready until every applicable gate passes
 - Release notes and known issues are published.
 - Staged rollout and rollback are ready.
 
-## Current 1.4.4 build evidence
+## Historical 1.4.4 build evidence
 
 The repository's Android debug workflow for build #247 completed successfully. The downloaded artifact was inspected:
 - Application ID: `com.sj.maintenance`.
@@ -86,3 +86,32 @@ The repository's Android debug workflow for build #247 completed successfully. T
 - `stable_owner_signing=false`.
 
 This is a successful development build, not a production-signed release. Do not install it over an installation signed by another key. Owner-controlled keystore setup and signature verification are required before update-safe production distribution.
+
+
+## Current 1.4.5 development build evidence
+
+The Android debug workflow Build #281 completed successfully:
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49903280531
+- Artifact ID: `17049340441`.
+- Application ID: `com.sj.maintenance`.
+- Version: `1.4.5`.
+- Version code: `10`.
+- APK SHA-256: `cbaeb198bfde7fa5cfbc046eb70d560f060008a6c9c08b9c95e4f734626f7404`.
+- Signing certificate SHA-256: `a118e0066427ad6e585d379ceed4e96e42a9de1725bc00b5419cb350c9e6d133`.
+- `stable_owner_signing=false`; the APK is signed with a runner-generated Android Debug certificate.
+
+The certificate is verified as an APK signature, but it is not the owner's persistent release identity. Do not treat this artifact as update-safe over an installation signed with another key. Owner-controlled keystore secrets and a release-signed build remain required.
+
+## Current web PWA evidence
+
+- Workflow #8: https://github.com/sheri211/sj-maintenance/actions/runs/49903595897
+- Artifact ID: `17049085186`.
+- Archive SHA-256: `1920b471c071da5e0b7dc58666f897a85c29f2720e765eadc59099b49e016a1c`.
+- PWA manifest, app-shell Service Worker, JavaScript syntax, ZIP assembly and upload passed CI.
+- This is a browser-local/offline app shell, not a production cloud app or native VCI client.
+
+## Current backend schema evidence
+
+- PostgreSQL workflow #24: https://github.com/sheri211/sj-maintenance/actions/runs/49903595910
+- PostgreSQL 16 executed migrations 001 and 002, reapplied migration 002, ran static policy tests and passed two-user tenant isolation/billing-boundary/diagnostic-history tests.
+- This is CI validation only. Production Supabase deployment, API routes, live user authentication, cloud sync and payment webhooks are not complete.
