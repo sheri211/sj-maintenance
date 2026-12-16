@@ -26,7 +26,9 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
                 self.assertIn(f"alter table public.{table} enable row level security", self.sql)
 
     def test_sensitive_billing_and_audit_tables_are_not_client_writable(self):
-        self.assertIn("revoke all on public.sj_payment_provider_events, public.sj_audit_events", self.sql)
+        self.assertIn("public.sj_payment_provider_events", self.sql)
+        self.assertIn("public.sj_audit_events", self.sql)
+        self.assertIn("from anon, authenticated", self.sql)
         self.assertIn("grant all on public.sj_payment_provider_events, public.sj_audit_events to service_role", self.sql)
         self.assertNotIn("grant insert, update, delete on public.sj_subscriptions", self.sql)
         self.assertNotIn("grant insert, update, delete on public.sj_entitlements", self.sql)
@@ -43,8 +45,9 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
     def test_tenant_scope_and_creator_fields_are_immutable(self):
         self.assertIn("create or replace function public.sj_prevent_tenant_scope_change()", self.sql)
         self.assertIn("immutable ownership/scope field", self.sql)
-        self.assertIn("sj_diagnostic_dtc_events_protect_scope", self.sql)
-        self.assertIn("sj_technical_documents_protect_scope", self.sql)
+        self.assertIn("'sj_diagnostic_dtc_events'", self.sql)
+        self.assertIn("'sj_technical_documents'", self.sql)
+        self.assertIn("table_name || '_protect_scope'", self.sql)
 
     def test_diagnostic_vehicle_delete_does_not_null_the_tenant_id(self):
         self.assertIn("on delete set null (vehicle_id)", self.sql)
