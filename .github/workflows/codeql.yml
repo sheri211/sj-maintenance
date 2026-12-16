@@ -1,0 +1,68 @@
+name: CodeQL Security Analysis
+
+on:
+  push:
+    branches: [main, feature/deep-vehicle-systems]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '31 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ 'javascript-typescript', 'java-kotlin', 'python' ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+      - name: Set up Java for Android Gradle analysis
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up project Gradle version
+        if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Prepare Android assets for CodeQL
+        if: matrix.language == 'java-kotlin'
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets app/src/main/res/mipmap-nodpi
+          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.webp
+          cp app/src/main/res/mipmap-nodpi/ic_launcher.webp app/src/main/assets/icon.webp
+          cp app/index.html app/src/main/assets/index.html
+          cp app/styles.css app/src/main/assets/styles.css
+          cp app/app.js app/src/main/assets/app.js
+          cp app/icon.svg app/src/main/assets/icon.svg
+      - name: Build Android project for CodeQL
+        if: matrix.language == 'java-kotlin'
+        run: gradle --no-daemon clean assembleDebug
+      - name: Autobuild
+        if: matrix.language != 'java-kotlin'
+        uses: github/codeql-action/autobuild@v3
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

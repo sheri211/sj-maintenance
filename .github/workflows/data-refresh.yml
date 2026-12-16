@@ -1,0 +1,47 @@
+name: Refresh verified open vehicle data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 1 * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install data builder dependency
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
+      - name: Refresh immutable upstream pins
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/refresh_data_source_pins.py
+      - name: Download and validate candidate datasets
+        run: python scripts/build_open_data_bundle.py
+      - name: Build current EPA candidate dataset (skip only on official endpoint outage)
+        run: python scripts/build_epa_bundle.py --allow-unavailable
+      - name: Run source manifest tests
+        run: python -m unittest discover -s tests -v
+      - name: Remove generated APK assets from source workspace
+        run: rm -rf app/src/main/assets/data
+      - name: Open data refresh pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/monthly-open-data-refresh
+          delete-branch: true
+          commit-message: "chore(data): refresh verified open source pins"
+          title: "chore(data): monthly verified vehicle data refresh"
+          body: |
+            Automated monthly refresh of immutable upstream data revisions.
+
+            The workflow downloads and validates the candidate vehicle taxonomy and generic OBD-II dataset, checks source manifests and SQLite integrity, then opens this PR for review. It does not merge or publish data automatically.

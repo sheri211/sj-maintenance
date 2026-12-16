@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sj-maintenance.local/schemas/vehicle-technical-record.schema.json",
+  "title": "SJ Maintenance Vehicle Technical Record",
+  "description": "A provenance-first record. OEM-specific values must be tied to exact vehicle applicability and an approved source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "record_type",
+    "vehicle_applicability",
+    "source",
+    "verification",
+    "data"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "record_id": {
+      "type": "string",
+      "minLength": 6
+    },
+    "record_type": {
+      "enum": [
+        "engine_spec",
+        "transmission_spec",
+        "service_procedure",
+        "fluid_capacity",
+        "torque_spec",
+        "dtc_definition",
+        "wiring_diagram",
+        "connector_pinout",
+        "fuse_assignment",
+        "exploded_view",
+        "parts_fitment"
+      ]
+    },
+    "vehicle_applicability": {
+      "$ref": "#/$defs/applicability"
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "verification": {
+      "$ref": "#/$defs/verification"
+    },
+    "data": {
+      "type": "object",
+      "minProperties": 1
+    }
+  },
+  "$defs": {
+    "applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "make",
+        "model",
+        "model_year_start",
+        "market",
+        "fitment_status"
+      ],
+      "properties": {
+        "make": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "platform_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_year_start": {
+          "type": "integer",
+          "minimum": 1886
+        },
+        "model_year_end": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1886
+        },
+        "market": {
+          "type": "string",
+          "minLength": 2
+        },
+        "body_style": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "engine_family": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transmission_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "drivetrain": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vin_wmi": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          }
+        },
+        "production_date_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "production_date_to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "fitment_status": {
+          "enum": [
+            "exact_oem",
+            "manufacturer_bulletin",
+            "verified_secondary",
+            "partial_match",
+            "generic_reference",
+            "unverified"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_url",
+        "license_status",
+        "retrieved_at"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 2
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "document_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license_status": {
+          "enum": [
+            "redistribution_approved",
+            "licensed_private_access",
+            "metadata_only",
+            "permission_required",
+            "unknown"
+          ]
+        },
+        "license_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attribution": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retrieved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "content_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewed_at",
+        "review_method"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "verified",
+            "partially_verified",
+            "unverified",
+            "rejected"
+          ]
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "review_method": {
+          "enum": [
+            "oem_document",
+            "official_regulatory_source",
+            "two_independent_sources",
+            "expert_review",
+            "automated_structure_only",
+            "user_import"
+          ]
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

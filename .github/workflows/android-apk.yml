@@ -5,11 +5,21 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'scripts/**'
+      - 'data/**'
+      - 'tests/**'
+      - 'README.md'
+      - 'DATA_PIPELINE.md'
+      - 'DATA_SOURCES.md'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
       - 'settings.gradle'
       - 'build.gradle'
       - 'app/build.gradle'
+
+concurrency:
+  group: sj-maintenance-android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,9 +27,25 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate JavaScript syntax
+        run: node --check app/app.js
+      - name: Prepare pinned open vehicle and diagnostic datasets
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/validate_source_registry.py
+          python scripts/validate_oem_coverage.py
+          python scripts/validate_dtc_source_policy.py
+          python scripts/build_open_data_bundle.py
+          python scripts/build_epa_bundle.py --allow-unavailable
+          python -m unittest discover -s tests -v
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -29,18 +55,75 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Configure owner-controlled signing key
+        id: signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+            if [[ -n "$ANDROID_KEYSTORE_PASSWORD$ANDROID_KEY_ALIAS$ANDROID_KEY_PASSWORD" ]]; then
+              echo "Signing secrets are incomplete." >&2
+              exit 1
+            fi
+            echo "stable=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Owner signing secrets are not configured. This APK uses a runner-generated debug key and is not safe for updating an existing installation."
+            exit 0
+          fi
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          KEYSTORE_PATH="$RUNNER_TEMP/sj-maintenance-owner.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "stable=true" >> "$GITHUB_OUTPUT"
       - name: Prepare Android assets
         run: |
-          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/assets app/src/main/res/mipmap-nodpi
+          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.webp
+          cp app/src/main/res/mipmap-nodpi/ic_launcher.webp app/src/main/assets/icon.webp
           cp app/index.html app/src/main/assets/index.html
           cp app/styles.css app/src/main/assets/styles.css
           cp app/app.js app/src/main/assets/app.js
+          cp app/icon.svg app/src/main/assets/icon.svg
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Verify APK signature and write build manifest
+        shell: bash
+        env:
+          STABLE_SIGNING: ${{ steps.signing.outputs.stable }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee app/build/outputs/apk/debug/signing-verification.txt
+          CERT_SHA256="$(grep 'certificate SHA-256 digest:' app/build/outputs/apk/debug/signing-verification.txt | head -n 1 | awk '{print $NF}')"
+          test -n "$CERT_SHA256"
+          APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          {
+            echo "application_id=com.sj.maintenance"
+            echo "version_name=1.4.5"
+            echo "version_code=10"
+            echo "stable_owner_signing=$STABLE_SIGNING"
+            echo "signing_certificate_sha256=$CERT_SHA256"
+            echo "apk_sha256=$APK_SHA256"
+            if [[ "$STABLE_SIGNING" != "true" ]]; then
+              echo "install_warning=Runner-generated debug certificate; do not install over an existing SJ Maintenance package."
+            else
+              echo "install_warning=If the installed package uses a different signing certificate, back up data and perform a one-time uninstall before installing this build."
+            fi
+          } > app/build/outputs/apk/debug/signing-info.txt
+      - name: Upload APK and signing manifest
         uses: actions/upload-artifact@v4
         with:
           name: sj-maintenance-android-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/signing-info.txt
+            app/build/outputs/apk/debug/signing-verification.txt
           if-no-files-found: error
           retention-days: 30

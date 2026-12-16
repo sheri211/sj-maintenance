@@ -1,0 +1,48 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+JAVA = ROOT / "app" / "src" / "main" / "java" / "com" / "sj" / "maintenance" / "MainActivity.java"
+JS = ROOT / "app" / "app.js"
+HTML = ROOT / "app" / "index.html"
+README = ROOT / "README.md"
+
+
+class NhtsaComplaintsTests(unittest.TestCase):
+    def test_official_model_year_make_model_endpoint_is_used(self):
+        source = JAVA.read_text(encoding="utf-8")
+        self.assertIn("https://api.nhtsa.gov/complaints/complaintsByVehicle?make=", source)
+        self.assertIn("&modelYear=", source)
+        self.assertIn("lookupNhtsaComplaints(make, model, year)", source)
+
+    def test_response_is_bounded_and_does_not_copy_reported_vin(self):
+        source = JAVA.read_text(encoding="utf-8")
+        self.assertIn("Math.min(sourceRows.length(), 50)", source)
+        self.assertIn('"odiNumber", "manufacturer", "crash", "fire"', source)
+        self.assertIn('"numberOfInjuries"', source)
+        self.assertIn('"numberOfDeaths"', source)
+        helper = source.split("private JSONObject lookupNhtsaComplaints", 1)[1].split("private JSONObject decodeVinAndRecalls", 1)[0]
+        self.assertNotIn('"vin"', helper)
+
+    def test_ui_labels_complaints_as_reports_not_confirmed_faults(self):
+        source = JS.read_text(encoding="utf-8")
+        self.assertIn("renderNhtsaComplaints", source)
+        self.assertIn("rows.slice(0,8)", source)
+        self.assertIn("نمایش حداکثر ۸ نمونه", source)
+        self.assertIn("خرابی تأییدشده", source)
+        self.assertIn("r.complaintLookupError", source)
+
+    def test_vin_page_explains_us_market_scope(self):
+        html = HTML.read_text(encoding="utf-8")
+        self.assertIn("شکایت‌های ثبت‌شده", html)
+        self.assertIn("بازار ایالات متحده", html)
+
+    def test_documentation_discloses_non_vin_specific_complaint_scope(self):
+        readme = README.read_text(encoding="utf-8")
+        self.assertIn("NHTSA ODI consumer complaints", readme)
+        self.assertIn("not confirmed defects", readme)
+
+
+if __name__ == "__main__":
+    unittest.main()

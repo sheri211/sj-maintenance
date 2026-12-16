@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "project": "SJ Maintenance",
+  "policy": "No source data is distributable until its license, attribution, scope and integrity are verified.",
+  "sources": [
+    {
+      "id": "vehiclesdb",
+      "name": "VehiclesDB open vehicle taxonomy",
+      "url": "https://github.com/vehiclesdb/vehiclesdb",
+      "artifact": "https://raw.githubusercontent.com/vehiclesdb/vehiclesdb/3014ec614bb8b3dc4f2937558c9cbff5044bdd5a/dist/vehicles.min.json",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "status": "approved_for_attributed_taxonomy_ingestion",
+      "scope": [
+        "make",
+        "model",
+        "vehicle_kind",
+        "market_evidence",
+        "popularity"
+      ],
+      "limitations": [
+        "Not a complete engine/trim specification database",
+        "Model year and market evidence may be incomplete"
+      ],
+      "attribution": "Vehicle data by VehiclesDB (vehiclesdb.com)",
+      "update_policy": "Pinned commit; validate the catalog schema and counts; retain required VehiclesDB and upstream attribution",
+      "commit": "3014ec614bb8b3dc4f2937558c9cbff5044bdd5a"
+    },
+    {
+      "id": "obdex",
+      "name": "OBDex generic OBD-II database",
+      "url": "https://github.com/foerbsnavi/OBDex",
+      "artifact": "https://github.com/foerbsnavi/OBDex/tree/9ba1ffa095f3140d9e21b985b322ddea3134bb60/data",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "status": "approved_for_attributed_provenance_preserving_ingestion",
+      "scope": [
+        "generic_SAE_J2012_DTC",
+        "causes",
+        "symptoms",
+        "PIDs",
+        "source_links"
+      ],
+      "limitations": [
+        "Generic OBD-II only; manufacturer-specific definitions require separate sources",
+        "Descriptions are diagnostic guidance, not a confirmed fault"
+      ],
+      "attribution": "OBDex — https://github.com/foerbsnavi/OBDex",
+      "update_policy": "Pinned commit; ingest all seven enriched DTC YAML families plus Mode 01 and Mode 09 PID YAML; preserve per-record source links and reviewed date",
+      "commit": "9ba1ffa095f3140d9e21b985b322ddea3134bb60"
+    },
+    {
+      "id": "nhtsa_vpic",
+      "name": "NHTSA vPIC",
+      "url": "https://vpic.nhtsa.dot.gov/",
+      "artifact": "https://vpic.nhtsa.dot.gov/api/",
+      "license": "US government public data; verify endpoint-specific terms",
+      "license_url": "https://www.nhtsa.gov/",
+      "status": "approved_for_us_market_lookup_with_scope_label",
+      "scope": [
+        "VIN_decode",
+        "manufacturer",
+        "vehicle_attributes"
+      ],
+      "limitations": [
+        "Primarily vehicles intended for US sale/import",
+        "Not universal global VIN coverage"
+      ],
+      "attribution": "NHTSA vPIC",
+      "update_policy": "API with rate limits; cache only within source terms"
+    },
+    {
+      "id": "nhtsa_safety",
+      "name": "NHTSA recalls, complaints and investigations",
+      "url": "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+      "artifact": "https://api.nhtsa.gov/",
+      "license": "US government public data; verify endpoint-specific terms",
+      "license_url": "https://www.nhtsa.gov/",
+      "status": "approved_for_us_market_safety_data",
+      "scope": [
+        "recalls",
+        "consumer_complaints",
+        "investigations"
+      ],
+      "limitations": [
+        "US market only; complaint is not a confirmed defect finding"
+      ],
+      "attribution": "National Highway Traffic Safety Administration",
+      "update_policy": "Use official API/datasets; preserve campaign and ODI identifiers"
+    },
+    {
+      "id": "vehicle_makes_models_odbl",
+      "name": "vehicle-makes-models SQLite catalog",
+      "url": "https://github.com/gor3a/vehicle-makes-models",
+      "artifact": "https://raw.githubusercontent.com/gor3a/vehicle-makes-models/ad1d97654d7ac50b393bfeafad3b8b21f5f15657/data/vehicles.sqlite",
+      "license": "ODbL-1.0",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "status": "existing_pinned_separate_database_odbl_legal_review_required_before_merge",
+      "scope": [
+        "makes",
+        "models",
+        "generations",
+        "engine_variants",
+        "raw_engine_specs"
+      ],
+      "limitations": [
+        "Not OEM service data or guaranteed VIN fitment",
+        "Share-alike obligations apply to adapted database",
+        "The Android client installs only this pinned snapshot after exact Git object SHA-1, file-size, SQLite integrity and minimum row-count checks; it is not merged into the CC-BY or CC0 databases."
+      ],
+      "attribution": "vehicle-makes-models; upstream source named by project: autoevolution.com",
+      "update_policy": "Pinned commit and Git blob SHA-1; verify exact byte length, SQLite integrity and minimum hierarchy counts before installation; retain the ODbL 1.0 license and attribution; keep separate from CC-BY/CC0 bundles pending legal review.",
+      "commit": "ad1d97654d7ac50b393bfeafad3b8b21f5f15657",
+      "git_blob_sha1": "e31efa50fa87f27c52a4f1b359cf9c4350f17a09",
+      "artifact_size_bytes": 60080128,
+      "dataset_counts": {
+        "makes": 216,
+        "models": 3640,
+        "generations": 8102,
+        "engines": 31520
+      }
+    },
+    {
+      "id": "obdb",
+      "name": "OBD Database community",
+      "url": "https://github.com/obdb",
+      "license": "Project-specific; contact maintainers before shipping",
+      "license_url": "https://github.com/obdb",
+      "status": "permission_required_before_product_distribution",
+      "scope": [
+        "vehicle_specific_PIDs",
+        "diagnostic_parameters",
+        "manufacturer_data"
+      ],
+      "limitations": [
+        "Repository explicitly asks products shipping OBDB data to contact maintainers"
+      ],
+      "attribution": "OBDb / Clutch Engineering",
+      "update_policy": "Import only after written permission and pinned dataset revision"
+    },
+    {
+      "id": "epa_fueleconomy",
+      "name": "US EPA / DOE FuelEconomy.gov",
+      "url": "https://www.fueleconomy.gov/feg/download.shtml",
+      "license": "FuelEconomy.gov website disclaimer permits reuse of government-sponsored documents/data unless otherwise noted and requests the credit line “Courtesy of FuelEconomy.gov, U.S. Dept. of Energy.” Third-party vehicle photographs are excluded.",
+      "license_url": "https://www.fueleconomy.gov/feg/disclaimer.shtml",
+      "status": "approved_for_attributed_us_market_data_ingestion_excluding_third_party_photographs",
+      "scope": [
+        "fuel_economy",
+        "fuel_type",
+        "model_year",
+        "vehicle_configuration"
+      ],
+      "limitations": [
+        "US-market configurations only; absence does not establish nonexistence in other markets",
+        "Fuel economy figures are standardized test estimates, not guaranteed real-world consumption",
+        "FuelEconomy.gov credit line must be retained; third-party vehicle photographs and separately licensed media are not included",
+        "Not OEM repair data, service intervals, torque specifications, wiring diagrams or universal VIN fitment"
+      ],
+      "attribution": "Courtesy of FuelEconomy.gov, U.S. Dept. of Energy",
+      "update_policy": "Download official all-years CSV archive during CI; retain source/archive and generated SQLite SHA-256, retrieval date, record count and model-year range; exclude photos and non-government third-party media"
+    },
+    {
+      "id": "all_data",
+      "name": "ALLDATA Repair",
+      "url": "https://www.alldata.com/us/en/repair",
+      "license": "Commercial subscription; redistribution rights not established",
+      "license_url": "https://www.alldata.com/",
+      "status": "commercial_license_or_distribution_agreement_required",
+      "scope": [
+        "OEM_repair_information",
+        "wiring_diagrams",
+        "TSB",
+        "DTC"
+      ],
+      "limitations": [
+        "Subscription access does not imply right to bundle or redistribute"
+      ],
+      "attribution": "Per contract",
+      "update_policy": "Only via authorized integration or redistribution contract"
+    },
+    {
+      "id": "mlit_japan_recalls",
+      "name": "Japan MLIT vehicle recalls",
+      "url": "https://www.mlit.go.jp/en/jidosha/vehicle_recall.html",
+      "license": "Japanese government public information; verify page-specific reuse terms before redistribution",
+      "license_url": "https://www.mlit.go.jp/en/",
+      "status": "candidate_for_japan_market_recall_index_after_rights_and_parser_review",
+      "scope": [
+        "Japan_market_recalls",
+        "make",
+        "model",
+        "manufacturer",
+        "recall_notice"
+      ],
+      "limitations": [
+        "Public notice index, not a universal VIN eligibility endpoint",
+        "MLIT warns that type/model search may include vehicles outside the actual VIN range; manufacturer confirmation is required"
+      ],
+      "attribution": "Japan Ministry of Land, Infrastructure, Transport and Tourism (MLIT)",
+      "update_policy": "Monthly review of official notices; preserve campaign date and manufacturer notice link"
+    },
+    {
+      "id": "kba_germany_vehicle_statistics",
+      "name": "Germany KBA vehicle statistics FZ 10",
+      "url": "https://www.kba.de/DE/Statistik/Produktkatalog/produkte/Fahrzeuge/fz10/fz10_gentab.html",
+      "license": "Datenlizenz Deutschland – Namensnennung – Version 2.0 (DL-DE/BY-2.0)",
+      "license_url": "https://www.govdata.de/dl-de/by-2-0",
+      "status": "candidate_for_german_market_registration_statistics",
+      "scope": [
+        "Germany_new_car_registrations",
+        "make",
+        "model_series",
+        "registration_statistics"
+      ],
+      "limitations": [
+        "Registration statistics are not a VIN-specific technical specification or repair source"
+      ],
+      "attribution": "Datenquelle: Kraftfahrt-Bundesamt (KBA), FZ 10; DL-DE/BY-2.0",
+      "update_policy": "Monthly release review; pin source file and retain prescribed attribution"
+    },
+    {
+      "id": "dvsa_uk_vehicle_recalls",
+      "name": "UK DVSA Vehicle Recalls Service",
+      "url": "https://documentation.vehicle-recalls.api.gov.uk/",
+      "license": "Access and data reuse terms require direct confirmation with DVSA",
+      "license_url": "https://www.gov.uk/government/organisations/driver-and-vehicle-standards-agency",
+      "status": "onboarding_and_authorisation_required_not_public_bulk_api",
+      "scope": [
+        "UK_vehicle_recall_records",
+        "VIN_lookup_via_authorised_service"
+      ],
+      "limitations": [
+        "The documented API is for manufacturers to create/update recall data; access requires DVSA onboarding, credentials and authorisation"
+      ],
+      "attribution": "Driver and Vehicle Standards Agency (DVSA), United Kingdom",
+      "update_policy": "Do not ingest until DVSA confirms read access and redistribution rights in writing"
+    },
+    {
+      "id": "mechanicdb",
+      "name": "MechanicDB full diagnostic and repair dataset",
+      "url": "https://mechanicdb.dataengineered.io/obd2-dtc-database",
+      "license": "ODbL-1.0 for the dataset; commercial purchase and full terms must be reviewed before use",
+      "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "status": "high_value_paid_candidate_purchase_and_redistribution_review_required",
+      "scope": [
+        "generic_and_oem_DTC",
+        "repair_procedure_rankings",
+        "fault_families",
+        "parts_mappings",
+        "difficulty",
+        "cost_estimates"
+      ],
+      "limitations": [
+        "Coverage is uneven by make and strongest on US-market brands",
+        "A database license does not by itself guarantee vehicle-specific repair accuracy",
+        "Keep this dataset separate under its own ODbL obligations"
+      ],
+      "attribution": "MechanicDB / DataEngineered, per dataset terms",
+      "update_policy": "Evaluate full OEM dataset purchase; pin version, verify ODbL terms and compare sample records against OEM documentation before ingestion"
+    },
+    {
+      "id": "wal33d_dtc",
+      "name": "Wal33D DTC Database",
+      "url": "https://github.com/Wal33D/dtc-database",
+      "license": "Repository declares MIT; upstream record provenance needs independent review",
+      "license_url": "https://github.com/Wal33D/dtc-database",
+      "status": "candidate_only_not_approved_for_verified_repair_guidance",
+      "scope": [
+        "generic_DTC",
+        "manufacturer_specific_DTC",
+        "brand_definitions"
+      ],
+      "limitations": [
+        "The upstream repository's own LEGAL.md states that the initial imported descriptions have undocumented collection provenance.",
+        "A public MIT license on the repository does not establish that every imported description was independently authored or cleared for redistribution.",
+        "The upstream project flags manufacturer tables as higher-risk and identifies a subset of Audi cause lists as possible copied repair text.",
+        "Do not bundle or present these definitions as OEM-verified; retain as a quarantined research lead pending source clarification and record-level validation."
+      ],
+      "attribution": "Wal33D/dtc-database",
+      "update_policy": "Do not ingest into the distributable app until record-level originating sources, rights for the underlying text/database, and independent vehicle-specific accuracy review are documented."
+    },
+    {
+      "id": "bmw_aos",
+      "name": "BMW Group Aftersales Online System (AOS)",
+      "url": "https://aos.bmwgroup.com/",
+      "license": "OEM-controlled technical information; subscription and contractual access; redistribution rights not granted by portal access",
+      "license_url": "https://aos.bmwgroup.com/conditions-of-use",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "BMW_ISTA_diagnostics",
+        "repair_instructions",
+        "technical_data",
+        "wiring_diagrams",
+        "AIR_parts_and_labour",
+        "service_bulletins"
+      ],
+      "limitations": [
+        "Access is account- and market-dependent; BMW directs users outside the US/Canada to the regional AOS portal",
+        "Paid or authorized access does not permit copying or bundling documents into SJ Maintenance without a separate redistribution grant"
+      ],
+      "attribution": "BMW Group AOS; document-specific attribution and terms apply",
+      "update_policy": "Use only an authorized account; retain document identifiers and revisions; ingest into distributable app only after written redistribution permission"
+    },
+    {
+      "id": "mercedes_xentry",
+      "name": "Mercedes-Benz B2B Connect / XENTRY workshop information",
+      "url": "https://b2bconnect.mercedes-benz.com/",
+      "license": "OEM-controlled workshop information; business authorization and product-specific access; redistribution rights not established",
+      "license_url": "https://www.mercedes-benz.com/",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "XENTRY_WIS_repair_information",
+        "wiring_diagrams",
+        "repair_instructions",
+        "XENTRY_TIPS",
+        "parts_information",
+        "operation_times"
+      ],
+      "limitations": [
+        "Access and available products depend on market, workshop eligibility and purchased authorizations",
+        "A workshop subscription is not a license to redistribute source documents or diagrams in a third-party app"
+      ],
+      "attribution": "Mercedes-Benz; exact source document attribution applies",
+      "update_policy": "Acquire access through official regional B2B Connect; obtain written data redistribution rights before ingestion"
+    },
+    {
+      "id": "audi_erwin",
+      "name": "Audi erWin official repair and workshop information",
+      "url": "https://erwin.audi.com/erwin/showHome.do",
+      "license": "OEM service information under time-based access terms; redistribution prohibited unless separately authorized",
+      "license_url": "https://audi.erwin-store.com/erwin/showTermsOfBusiness.do",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "VIN_vehicle_identification",
+        "workshop_manuals",
+        "current_flow_diagrams",
+        "maintenance_tables",
+        "repair_instructions",
+        "technical_product_information"
+      ],
+      "limitations": [
+        "Vehicle-specific information is selected using VIN and access entitlement",
+        "The legacy Audi erWin shop announces closure on 16 December 2026 and no new licenses from 15 December 2026; confirm the replacement platform before procurement",
+        "Online viewing or printing rights do not grant rights to publish copies in SJ Maintenance"
+      ],
+      "attribution": "AUDI AG / erWin; document-specific attribution and terms apply",
+      "update_policy": "Check official transition notices before purchasing; retain VIN applicability, document revision and license; do not redistribute without written permission"
+    },
+    {
+      "id": "porsche_pcss",
+      "name": "Porsche Central Service System (PCSS / TSI)",
+      "url": "https://pcss-tsi.porsche.com/landing/static/US/start",
+      "license": "OEM technical information; independent workshop registration and time-based subscriptions; additional accreditation may apply to security-relevant diagnostic data",
+      "license_url": "https://pcss-tsi.porsche.com/landing/static/assets/files/RO/general.html",
+      "status": "permission_required_oem_portal_no_redistribution_rights",
+      "scope": [
+        "workshop_literature",
+        "technical_service_information",
+        "repair_and_maintenance",
+        "parts_information",
+        "diagnostic_information",
+        "wiring_and_service_documents"
+      ],
+      "limitations": [
+        "Access is intended for eligible authorized businesses/independent workshops and is mostly fee-based",
+        "Security-relevant data and diagnostics may require additional accreditation and equipment",
+        "Subscription access does not grant redistribution rights for documents or diagrams"
+      ],
+      "attribution": "Dr. Ing. h.c. F. Porsche AG; document-specific attribution and terms apply",
+      "update_policy": "Register through the official PPN/PCSS process; purchase applicable access; secure a separate redistribution agreement before bundling data"
+    },
+    {
+      "id": "driveforge_vehicle_db",
+      "name": "DriveForge Labs vehicle-db manufacturer DTC candidate",
+      "url": "https://github.com/driveforgelabs/vehicle-db",
+      "artifact": "https://github.com/driveforgelabs/vehicle-db/tree/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/data/dtc",
+      "license": "Repository code/data are declared MIT; inherited DTC text originates from Wal33D/dtc-database and has an unresolved source-provenance gap.",
+      "license_url": "https://github.com/driveforgelabs/vehicle-db/blob/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/LEGAL.md",
+      "status": "quarantined_candidate_not_approved_for_distribution",
+      "scope": [
+        "generic_DTC",
+        "per_make_manufacturer_DTC",
+        "module_names"
+      ],
+      "limitations": [
+        "Pinned snapshot f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7 has 32 per-make TSV files plus generic data and module names.",
+        "The repository's LEGAL.md says the initial rows came from Wal33D/dtc-database@04c43d7 and the origin of those descriptions is undocumented.",
+        "The upstream legal notes identify manufacturer tables as higher risk and specifically flag some Audi cause-list text.",
+        "MIT licensing of the repository does not by itself resolve rights in the inherited third-party text or prove OEM correctness.",
+        "Not included in the SJ Maintenance APK; metadata/research only until provenance and redistribution clearance are resolved."
+      ],
+      "attribution": "DriveForge Labs vehicle-db; inherited upstream data identified as Wal33D/dtc-database@04c43d7",
+      "update_policy": "Pinned review snapshot only. Keep quarantined; require written upstream provenance/rights clarification and independent source/fitment review before any selected record can enter a redistributable bundle.",
+      "commit": "f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7"
+    },
+    {
+      "id": "sae_j2012_202509",
+      "name": "SAE J2012_202509 Diagnostic Trouble Code Definitions",
+      "url": "https://saemobilus.sae.org/standards/j2012_202509-diagnostic-trouble-code-definitions",
+      "license": "SAE proprietary paid standard; metadata reference only unless a separate license explicitly permits the intended use.",
+      "license_url": "https://saemobilus.sae.org/standards/j2012_202509-diagnostic-trouble-code-definitions",
+      "status": "metadata_only_paid_standard_not_for_data_bundle",
+      "scope": [
+        "standardized_DTC_definitions",
+        "manufacturer_reserved_DTC_ranges",
+        "standard_revision_metadata"
+      ],
+      "limitations": [
+        "The published product record identifies revision J2012_202509, revised 2025-09-01.",
+        "The standard document content is not included in SJ Maintenance.",
+        "Do not reproduce licensed standard text or tables without permission."
+      ],
+      "attribution": "SAE International, J2012_202509, Diagnostic Trouble Code Definitions, revised 2025-09-01.",
+      "update_policy": "Use as a reference to identify revision/scope only; obtain an appropriate SAE license before any extraction or redistribution."
+    }
+  ]
+}

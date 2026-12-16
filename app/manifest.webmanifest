@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "SJ Maintenance — Automotive Intelligence",
+  "short_name": "SJ Maintenance",
+  "description": "SJ vehicle records, maintenance, inspection and technical workspace.",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "categories": ["auto", "utilities", "productivity"],
+  "icons": [
+    {
+      "src": "./icon.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}
