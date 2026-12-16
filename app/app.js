@@ -59,7 +59,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n){return Number(n||0).toLocaleString(language==="fa"?"fa-IR":"en-US")}
 function empty(text){return '<div class="empty">'+text+'</div>'}
-function showPage(id){document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
+function showPage(id){if(id!=="obd")stopLiveDataMonitor("پایش زنده با خروج از صفحه دیاگ متوقف شد.");document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>$(b.dataset.cancel).classList.add("hidden"));
 function fillVehicleSelects(){document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{const old=s.value;s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+v.id+'">'+esc(v.make+' '+v.model+' '+(v.year||""))+'</option>').join("");if(data.vehicles.some(v=>v.id===old))s.value=old})}
@@ -365,11 +365,27 @@ window.SJVinResult=function(raw){
  $("vinStatus").textContent="رمزگشایی انجام شد؛ جزئیات را با مشخصات بازار و برچسب خودرو تطبیق دهید.";
 };
 $("vinForm").onsubmit=e=>{e.preventDefault();const vin=new FormData(e.target).get("vin").trim().toUpperCase();$("vinStatus").textContent="در حال ارتباط با NHTSA…";$("vinResult").innerHTML="";if(window.SJBridge){SJBridge.decodeVin(vin,"SJVinResult")}else{$("vinStatus").textContent="رمزگشایی VIN در نسخه وب سرور فعال نیست؛ از APK اندروید استفاده کنید."}};
-function obdCall(command){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);window.SJObdCommandResult=raw=>{clearTimeout(timer);try{const r=JSON.parse(raw);if(!r.ok)reject(Error(r.error||"OBD error"));else resolve(r.response||"")}catch(e){reject(e)}};SJBridge.sendObdCommand(command,"SJObdCommandResult")})}
-window.SJObdConnectionResult=function(raw){const r=JSON.parse(raw);$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok) $("obdStatus").textContent="متصل به "+(r.device||r.address)+" · "+r.state};
+let obdProtocolReady=false;
+let obdRequestQueue=Promise.resolve();
+let obdSnapshotInProgress=false;
+let liveDataRunning=false;
+let liveDataHistory=[];
+function obdCall(command){
+ const execute=()=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);
+  window.SJObdCommandResult=raw=>{clearTimeout(timer);try{const r=JSON.parse(raw);if(!r.ok)reject(Error(r.error||"OBD error"));else resolve(r.response||"")}catch(e){reject(e)}};
+  try{SJBridge.sendObdCommand(command,"SJObdCommandResult")}catch(e){clearTimeout(timer);reject(e)}
+ });
+ const task=obdRequestQueue.then(execute,execute);
+ obdRequestQueue=task.then(()=>undefined,()=>undefined);
+ return task;
+}
+function setLiveDataStatus(message){const el=$("liveDataStatus");if(el)el.textContent=message}
+function stopLiveDataMonitor(message){liveDataRunning=false;const start=$("startLiveData"),stop=$("stopLiveData");if(start)start.disabled=!obdProtocolReady;if(stop)stop.disabled=true;if(message)setLiveDataStatus(message)}
+window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;if(!obdProtocolReady)stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.")}catch(e){obdProtocolReady=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
 $("loadObdDevices").onclick=()=>{try{const r=JSON.parse(SJBridge.pairedBluetoothDevices());const s=$("obdDevices");s.innerHTML='<option value="">انتخاب آداپتور جفت‌شده</option>';if(r.error){$("obdStatus").textContent=r.error;return}(r.devices||[]).forEach(d=>{const o=document.createElement("option");o.value=d.address;o.textContent=(d.name||"Bluetooth device")+" · "+d.address;s.appendChild(o)});$("obdStatus").textContent=(r.devices||[]).length+" دستگاه جفت‌شده پیدا شد."}catch(e){$("obdStatus").textContent=e.message}};
 $("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
-$("disconnectObd").onclick=()=>{SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد."};
+$("disconnectObd").onclick=()=>{stopLiveDataMonitor("اتصال قطع شد.");obdProtocolReady=false;SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد."};
 
 function parseDtc(response){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const p=h.indexOf("43");if(p<0)return [];const data=h.slice(p+2);const out=[];for(let i=0;i+3<data.length;i+=4){const a=parseInt(data.slice(i,i+2),16),b=parseInt(data.slice(i+2,i+4),16);if(!Number.isFinite(a)||!Number.isFinite(b))break;if(a===0&&b===0)continue;const family=["P","C","B","U"][(a>>6)&3];out.push(family+((a>>4)&3).toString(16).toUpperCase()+(a&15).toString(16).toUpperCase()+(b>>4).toString(16).toUpperCase()+(b&15).toString(16).toUpperCase())}return out}
 $("readFreezeFrame").onclick=async()=>{
@@ -414,7 +430,91 @@ function parseFreezeFrameDtc(response){
  return prefix+((v.a>>4)&3).toString(16)+(v.a&15).toString(16)+(v.b>>4).toString(16)+(v.b&15).toString(16);
 }
 function pidValue(response,pid){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const marker="41"+pid;if(!h.includes(marker))return null;const p=h.indexOf(marker)+4;const a=parseInt(h.substr(p,2),16);if(!Number.isFinite(a))return null;const b=parseInt(h.substr(p+2,2),16);return {a,b:Number.isFinite(b)?b:0,raw:h}}
-$("readObd").onclick=async()=>{if(!window.SJBridge){$("obdStatus").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}$("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";const specs=[["010C","0C","rpm"],["010D","0D","speed"],["0105","05","coolant"],["0104","04","load"]];let raws=[];try{for(const [cmd,pid,key] of specs){const raw=await obdCall(cmd);raws.push(cmd+": "+raw);const v=pidValue(raw,pid);if(!v)continue;if(key==="rpm")$("pidRpm").textContent=String(Math.round((v.a*256+v.b)/4))+" rpm";if(key==="speed")$("pidSpeed").textContent=v.a+" km/h";if(key==="coolant")$("pidCoolant").textContent=(v.a-40)+" °C";if(key==="load")$("pidLoad").textContent=(v.a*100/255).toFixed(1)+" %"}$("obdRaw").textContent=raws.join("\\n");$("obdStatus").textContent="خواندن PIDها پایان یافت؛ نبود مقدار می‌تواند به معنی پشتیبانی‌نشدن PID توسط ECU باشد."}catch(e){$("obdStatus").textContent="خطا: "+e.message;$("obdRaw").textContent=raws.join("\\n")}};
+const livePidSpecs=[
+ {cmd:"010C",pid:"0C",key:"rpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
+ {cmd:"010D",pid:"0D",key:"speed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
+ {cmd:"0105",pid:"05",key:"coolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
+ {cmd:"0104",pid:"04",key:"load",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"}
+];
+function parseLivePidValue(response,pid,key){
+ const v=pidValue(response,pid);if(!v)return null;
+ if(key==="rpm")return Math.round((v.a*256+v.b)/4);
+ if(key==="speed")return v.a;
+ if(key==="coolant")return v.a-40;
+ if(key==="load")return v.a*100/255;
+ return null;
+}
+function updateLiveMetrics(values){
+ for(const spec of livePidSpecs){
+  const element=$(spec.key==="rpm"?"pidRpm":spec.key==="speed"?"pidSpeed":spec.key==="coolant"?"pidCoolant":"pidLoad");
+  const value=values[spec.key];
+  element.textContent=Number.isFinite(value)?spec.format(value):"پاسخ ندارد";
+ }
+}
+function renderLiveDataChart(){
+ const svg=$("liveDataChart");if(!svg)return;
+ const width=640,left=118,right=625,top=10,rowHeight=35;
+ const series=livePidSpecs.map((spec,index)=>{
+  const values=liveDataHistory.map(x=>x[spec.key]);
+  const points=[];let segment="";
+  values.forEach((value,i)=>{
+   if(!Number.isFinite(value)){if(segment){points.push(segment);segment=""}return}
+   const x=left+(values.length<=1?0:i*(right-left)/(values.length-1));
+   const min=spec.min===undefined?0:spec.min,max=spec.max;
+   const ratio=Math.max(0,Math.min(1,(value-min)/(max-min)));
+   const y=top+index*rowHeight+(rowHeight-7)*(1-ratio);
+   segment+=(segment?" L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+  });
+  if(segment)points.push(segment);
+  return '<text class="live-chart-label" x="6" y="'+(top+index*rowHeight+19)+'">'+esc(spec.label)+'</text>'+
+   '<line class="live-chart-grid" x1="'+left+'" y1="'+(top+index*rowHeight+rowHeight-4)+'" x2="'+right+'" y2="'+(top+index*rowHeight+rowHeight-4)+'"></line>'+
+   points.map(p=>'<path class="live-chart-line live-'+spec.key+'" d="'+p+'"></path>').join("");
+ }).join("");
+ svg.innerHTML=series;
+}
+async function readObdSnapshot(){
+ if(obdSnapshotInProgress)throw Error("یک چرخه خواندن داده در حال اجراست.");
+ obdSnapshotInProgress=true;
+ const values={},raws=[];
+ try{
+  for(const spec of livePidSpecs){
+   const raw=await obdCall(spec.cmd);raws.push(spec.cmd+": "+raw);
+   values[spec.key]=parseLivePidValue(raw,spec.pid,spec.key);
+  }
+  updateLiveMetrics(values);
+  $("obdRaw").textContent=raws.join("\\n");
+  const sample={time:Date.now(),...values};
+  liveDataHistory.push(sample);if(liveDataHistory.length>60)liveDataHistory.shift();
+  renderLiveDataChart();
+  const validCount=livePidSpecs.filter(spec=>Number.isFinite(values[spec.key])).length;
+  return {values,validCount};
+ }finally{obdSnapshotInProgress=false}
+}
+$("readObd").onclick=async()=>{
+ if(!window.SJBridge){$("obdStatus").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}
+ if(!obdProtocolReady){$("obdStatus").textContent="ابتدا آداپتور را متصل و آماده‌سازی آن را تأیید کنید.";return}
+ $("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";
+ try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از ۴ پارامتر پاسخ معتبر داشتند؛ محدوده پشتیبانی به ECU بستگی دارد."}
+ catch(e){$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
+};
+$("startLiveData").onclick=async()=>{
+ if(!window.SJBridge||!obdProtocolReady){setLiveDataStatus("اتصال ELM327 آماده نیست.");return}
+ if(liveDataRunning)return;
+ liveDataRunning=true;$("startLiveData").disabled=true;$("stopLiveData").disabled=false;
+ setLiveDataStatus("پایش زنده شروع شد؛ نمونه‌ها فقط در حافظه همین صفحه نگهداری می‌شوند.");
+ while(liveDataRunning){
+  try{
+   const result=await readObdSnapshot();
+   setLiveDataStatus(result.validCount+" از ۴ پارامتر · آخرین نمونه: "+new Date().toLocaleTimeString());
+  }catch(e){
+   setLiveDataStatus("پایش متوقف شد: "+e.message);liveDataRunning=false;break;
+  }
+  if(liveDataRunning)await new Promise(resolve=>setTimeout(resolve,1500));
+ }
+ $("startLiveData").disabled=!obdProtocolReady;$("stopLiveData").disabled=true;
+};
+$("stopLiveData").onclick=()=>stopLiveDataMonitor("پایش زنده متوقف شد.");
+
 
 
 let techDb=null,techItems=[],techObjectUrls=[];
