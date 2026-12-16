@@ -22,7 +22,8 @@ class NhtsaComplaintsTests(unittest.TestCase):
         self.assertIn('"odiNumber", "manufacturer", "crash", "fire"', source)
         self.assertIn('"numberOfInjuries"', source)
         self.assertIn('"numberOfDeaths"', source)
-        self.assertNotIn('"vin", "components", "summary"', source)
+        helper = source.split("private JSONObject lookupNhtsaComplaints", 1)[1].split("private JSONObject decodeVinAndRecalls", 1)[0]
+        self.assertNotIn('"vin"', helper)
 
     def test_ui_labels_complaints_as_reports_not_confirmed_faults(self):
         source = JS.read_text(encoding="utf-8")
