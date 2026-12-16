@@ -18,6 +18,19 @@ class AndroidExecutorIsolationTests(unittest.TestCase):
         self.assertIn("executor.shutdownNow();", java)
         self.assertIn("dataExecutor.shutdownNow();", java)
 
+    def test_obd_bridge_only_accepts_current_read_only_requests(self):
+        java = JAVA_PATH.read_text(encoding="utf-8")
+        self.assertIn('private volatile boolean obdReady = false;', java)
+        self.assertIn('normalized.matches("(?:03|0202|020C|020D|0205|0204)")', java)
+        self.assertIn('r.put("operationClass","read_only")', java)
+        self.assertIn('if (!obdReady)', java)
+
+    def test_obd_read_does_not_return_partial_response_as_success(self):
+        java = JAVA_PATH.read_text(encoding="utf-8")
+        self.assertIn('boolean promptReceived = false;', java)
+        self.assertIn('if (!promptReceived)', java)
+        self.assertIn('پاسخ آداپتور ناقص است', java)
+
     def test_obd_and_vin_work_remain_on_the_serial_command_executor(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
         self.assertIn("private void connectObd(String address, String callbackName)", java)
