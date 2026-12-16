@@ -2,7 +2,7 @@
 
 Android-first, local-first vehicle maintenance and diagnostics workspace.
 
-**Current development build:** 1.4.1 (`versionCode 6`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+**Current development build:** 1.4.2 (`versionCode 7`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
 
 ## Implemented in this branch
 
@@ -13,6 +13,7 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - Runtime vehicle-technical SQLite snapshot pinned to an immutable upstream commit; exact Git blob SHA-1, file size, SQLite integrity and minimum hierarchy counts are checked before install. This ODbL dataset remains separate from the CC-BY and CC0 bundles.
 - Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
+- VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the agency-reported total and up to eight sampled records, and bounds the response to 50 records/selected fields. Complaints are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
 - VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the total count and up to eight sampled records, and limits the response to 50 records/selected fields. Complaint reports are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
 - Bluetooth Classic SPP connection to paired ELM327 adapters.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
