@@ -21,7 +21,9 @@ class AndroidExecutorIsolationTests(unittest.TestCase):
     def test_obd_bridge_only_accepts_current_read_only_requests(self):
         java = JAVA_PATH.read_text(encoding="utf-8")
         self.assertIn('private volatile boolean obdReady = false;', java)
-        self.assertIn('normalized.matches("(?:03|0202|020C|020D|0205|0204)")', java)
+        self.assertIn('normalized.matches("(?:03|010C|010D|0105|0104|0202|020C|020D|0205|0204)")', java)
+        for pid in ("010C", "010D", "0105", "0104"):
+            self.assertIn(pid, java)
         self.assertIn('r.put("operationClass","read_only")', java)
         self.assertIn('if (!obdReady)', java)
 
