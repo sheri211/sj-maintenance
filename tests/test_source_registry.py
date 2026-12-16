@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.validate_source_registry import DEFAULT_REGISTRY, validate
+from scripts.validate_source_registry import DEFAULT_REGISTRY, is_approved_status, validate
 
 
 class SourceRegistryTests(unittest.TestCase):
@@ -32,6 +32,11 @@ class SourceRegistryTests(unittest.TestCase):
         doc = json.loads(json.dumps(self.document))
         doc["sources"][0]["license"] = ""
         self.assertTrue(any(".license is required" in e for e in validate(doc)))
+
+    def test_not_approved_candidates_are_not_counted_as_approved(self):
+        self.assertFalse(is_approved_status("candidate_only_not_approved_for_verified_repair_guidance"))
+        self.assertFalse(is_approved_status("quarantined_candidate_not_approved_for_distribution"))
+        self.assertTrue(is_approved_status("approved_for_attributed_taxonomy_ingestion"))
 
     def test_oem_portals_are_registered_without_claiming_redistribution_rights(self):
         by_id = {item["id"]: item for item in self.document["sources"]}
