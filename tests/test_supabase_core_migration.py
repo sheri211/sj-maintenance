@@ -35,9 +35,23 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
     def test_org_creation_is_atomic_and_role_functions_are_secured(self):
         self.assertIn("create or replace function public.sj_create_organization", self.sql)
         self.assertIn("security definer", self.sql)
-        self.assertIn("set search_path = public, pg_temp", self.sql)
+        self.assertIn("set search_path = pg_catalog, public, pg_temp", self.sql)
         self.assertIn("revoke all on function public.sj_create_organization(text) from public", self.sql)
         self.assertIn("grant execute on function public.sj_create_organization(text) to authenticated", self.sql)
+
+
+    def test_tenant_scope_and_creator_fields_are_immutable(self):
+        self.assertIn("create or replace function public.sj_prevent_tenant_scope_change()", self.sql)
+        self.assertIn("immutable ownership/scope field", self.sql)
+        self.assertIn("sj_diagnostic_dtc_events_protect_scope", self.sql)
+        self.assertIn("sj_technical_documents_protect_scope", self.sql)
+
+    def test_diagnostic_vehicle_delete_does_not_null_the_tenant_id(self):
+        self.assertIn("on delete set null (vehicle_id)", self.sql)
+
+    def test_provider_events_are_linked_to_orders_and_service_role_only(self):
+        self.assertIn("payment_order_id uuid references public.sj_payment_orders(id)", self.sql)
+        self.assertIn("grant all on public.sj_payment_provider_events, public.sj_audit_events to service_role", self.sql)
 
     def test_vehicle_identifiers_are_ciphertext_and_keyed_lookup_only(self):
         self.assertIn("vin_ciphertext bytea", self.sql)
