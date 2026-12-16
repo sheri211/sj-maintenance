@@ -39,7 +39,7 @@ class ObdLiveDataMonitorTests(unittest.TestCase):
         js = APP_JS.read_text(encoding="utf-8")
         self.assertIn("فقط در حافظه صفحه", html)
         start = js.index("async function readObdSnapshot()")
-        end = js.index('\\n$("readObd").onclick', start)
+        end = js.index('$("readObd").onclick', start)
         snapshot = js[start:end]
         self.assertNotIn("localStorage", snapshot)
         self.assertNotIn("fetch(", snapshot)
