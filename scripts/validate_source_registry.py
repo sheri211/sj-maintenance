@@ -13,6 +13,11 @@ REQUIRED = ("id", "name", "url", "license", "license_url", "status",
             "scope", "limitations", "attribution", "update_policy")
 
 
+def is_approved_status(status: object) -> bool:
+    """Only explicit approved statuses count; strings containing not_approved do not."""
+    return isinstance(status, str) and (status == "approved" or status.startswith("approved_"))
+
+
 def validate(document: object) -> list[str]:
     errors: list[str] = []
     if not isinstance(document, dict):
@@ -54,7 +59,7 @@ def validate(document: object) -> list[str]:
             errors.append(f"{where}.limitations must be a non-empty array")
         if not isinstance(source.get("status"), str) or not source["status"].strip():
             errors.append(f"{where}.status must be a non-empty string")
-        elif "approved" in source["status"].lower():
+        elif is_approved_status(source["status"].lower()):
             for key in ("attribution", "update_policy", "license", "limitations"):
                 if not isinstance(source.get(key), str if key != "limitations" else list):
                     errors.append(f"{where}: approved source requires valid {key}")
@@ -76,7 +81,7 @@ def main() -> int:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
     print(f"Source registry valid: {len(document['sources'])} sources; "
-          f"{sum('approved' in item.get('status', '').lower() for item in document['sources'])} approved-status entries.")
+          f"{sum(is_approved_status(item.get("status", "").lower()) for item in document["sources"])} approved-status entries.")
     return 0
 
 
