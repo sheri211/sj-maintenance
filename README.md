@@ -73,15 +73,15 @@ The client supports Supabase email authentication and manual backup/restore. The
 ### Security
 Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. Encrypted files are written to a synced temporary file and replaced while retaining a recoverable previous copy; recovery authenticates current and previous copies before deciding which to retain. Legacy WebView localStorage records are deleted only after a successful encrypted migration. If secure storage cannot be read, local writes and cloud restore are blocked; unsaved in-memory edits are rolled back when persistence fails. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. The technical library has its own export/restore path. Core and technical-library exports are plaintext JSON files after saving; protect the exported files and store them securely. Android backup is disabled. A device reset or app uninstall can remove local data, so keep exported backups.
 
-## Latest validation (Build #214)
+## Latest validation (Build #217)
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49820705000
-- Commit: `2b3521616c7c712915393c73969b21565620cb14`
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49821211218
+- Commit: `405cb7d2cc5c16bfc5e7d13cfa38d7004af2f38b`
 - **61 Python tests passed**, including five NHTSA complaints integration contract tests.
 - JavaScript syntax validation, source registry, OEM coverage and DTC quarantine gates passed.
 - Gradle debug APK build and APK signature verification passed.
-- Artifact ID: `17009909126`; archive SHA-256: `f3b0d69bd9d8a46b0adf2b75070a0663bd7f58cdf1609f242d4bba0b1e59f64`.
-- APK SHA-256: `a2babb107e2d0ee7da5e31557d759766ab39e011ca471fd5c5e1f5323cdc9198`.
+- Artifact ID: `17012560776`; archive SHA-256: `6d9fd796ee3c702ba7512852823b8e64308a8daaec5fb4d80edd6d3cde8bd3d3`.
+- APK SHA-256: `4825b54aa562adfee33751ea52ddabb7076c2de711fb5db942fb6bc23c9f82ae`.
 - Owner signing secrets remain unconfigured; the APK is runner-signed and not safe to install over an existing SJ Maintenance package.
 - EPA's official bulk endpoint returned HTTP 503; no stale EPA dataset was substituted.
 
