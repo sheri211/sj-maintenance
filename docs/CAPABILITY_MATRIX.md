@@ -16,7 +16,7 @@ This file is the source of truth for what the current repository actually does. 
 | Area | Current status | Important limitation |
 |---|---|---|
 | Android application | Implemented; CI build tested | Not a cross-platform release |
-| Web PWA app shell | Manifest, service worker and ZIP build workflow implemented | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
+| Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #8) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
 | Service history | Implemented | Local-first |
@@ -26,7 +26,7 @@ This file is the source of truth for what the current repository actually does. 
 | Engine/generation catalog | SQLite integration implemented | Source/license scope applies; coverage is not universal |
 | Generic OBD-II DTC/PID database | Offline data bundle implemented | Generic data, not full manufacturer-specific coverage |
 | ELM327 Bluetooth Classic | Implemented; read-only bridge allowlist and prompt-complete response handling CI-tested | Physical adapter/vehicle validation remains pending; generic bridge rejects clear-code and unknown commands |
-| OBD Mode 01 | Selected generic PIDs implemented | Not all PIDs or all ECUs |
+| OBD Mode 01 | Selected generic PIDs implemented; one-shot and page-local live telemetry monitor for RPM/speed/coolant/load is CI-tested | Only four generic PIDs; no manufacturer-specific or all-ECU coverage |
 | Mode 02 Freeze Frame | Selected generic values implemented | Not universal/manufacturer-specific freeze frame |
 | VIN | NHTSA vPIC integration implemented | U.S. market source scope and decoder limitations |
 | Recalls/complaints | NHTSA data integration implemented | Complaints are not confirmed defects; eligibility is not inferred |
@@ -37,6 +37,7 @@ This file is the source of truth for what the current repository actually does. 
 | Supabase core schema migration 002 | Executed in PostgreSQL 16 CI; static and two-user RLS tests pass | Not deployed to an owner-controlled Supabase project; no production API or payment backend |
 | OBD bridge safety allowlist | CI-tested read-only command allowlist and ELM prompt completion | Physical ELM327/vehicle validation remains pending |
 | Supabase client integration | Client setup and SQL migration exist | No owner-controlled production project provisioned by repository |
+| OpenAPI v1 contract | Versioned contract and YAML structural tests exist | Explicitly planned-contract-only; no production REST routes implemented |
 | Cloud account/backup | Partial client/schema foundation | Not a production backend or proven conflict-aware sync |
 | VIP subscription | Not implemented as production service | No production billing/entitlement system |
 | Payment gateway | Not integrated | Owner merchant onboarding required |
@@ -47,6 +48,7 @@ This file is the source of truth for what the current repository actually does. 
 | AI diagnostic assistant | Not implemented as validated product capability | Requires source-grounded retrieval and evaluation |
 | Workshop/Fleet/Marketplace | Not implemented as production modules | Planned |
 | Production security audit | Not completed | Independent review required |
+| Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #281) | Owner keystore and four protected GitHub Actions secrets required |
 
 ## Required capability record for future additions
 
