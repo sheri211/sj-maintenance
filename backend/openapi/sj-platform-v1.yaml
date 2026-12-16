@@ -1,0 +1,1100 @@
+openapi: 3.1.0
+info:
+  title: SJ Maintenance Platform API
+  version: 1.0.0
+  summary: Versioned contract for the future multi-platform SJ platform backend.
+  description: |
+    CONTRACT ONLY — this file defines the target API shape. The production API
+    server and these routes are not implemented or deployed yet. Do not direct
+    production clients to this contract until route-level implementation,
+    authorization, integration tests and deployment are complete.
+servers:
+  - url: https://api.example.invalid
+    description: Placeholder only; replace after owner-controlled production deployment.
+x-sj-implementation-status: planned-contract-only
+x-sj-security-baseline:
+  - Authorization is validated server-side on every request.
+  - Organization and vehicle access is tenant-scoped.
+  - User and organization identifiers are never trusted from client claims alone.
+  - Payment entitlements are written only after verified provider events.
+  - Diagnostic write/programming operations are not exposed by this generic API.
+tags:
+  - name: Identity
+  - name: Organizations
+  - name: Vehicles
+  - name: Maintenance
+  - name: Diagnostics
+  - name: Technical Library
+  - name: Devices
+  - name: Billing
+security:
+  - bearerAuth: []
+paths:
+  /v1/me:
+    get:
+      tags: [Identity]
+      operationId: getCurrentUser
+      summary: Get the authenticated profile and basic account context.
+      responses:
+        '200':
+          description: Current account profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/organizations:
+    get:
+      tags: [Organizations]
+      operationId: listOrganizations
+      summary: List organizations for which the authenticated user has membership.
+      responses:
+        '200':
+          description: Organizations visible to this user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Organization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Organizations]
+      operationId: createOrganization
+      summary: Create an organization and atomically assign the caller as owner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+      responses:
+        '201':
+          description: Organization created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /v1/organizations/{organizationId}/members:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags: [Organizations]
+      operationId: listOrganizationMembers
+      summary: List members visible to the caller.
+      responses:
+        '200':
+          description: Organization members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizationMember'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Organizations]
+      operationId: inviteOrganizationMember
+      summary: Invite a user; owner/admin authorization and invite verification required.
+      description: Planned. Membership mutation RPC and invitation flow are not yet implemented.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  type: string
+                  enum: [admin, technician, fleet_manager, viewer]
+      responses:
+        '202':
+          description: Invitation accepted for delivery.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/vehicles:
+    get:
+      tags: [Vehicles]
+      operationId: listVehicles
+      summary: List vehicles in an organization the caller can access.
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdQuery'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Vehicle page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiclePage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Vehicles]
+      operationId: createVehicle
+      summary: Create a vehicle record in an authorized organization.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCreate'
+      responses:
+        '201':
+          description: Vehicle created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/vehicles/{vehicleId}:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      tags: [Vehicles]
+      operationId: getVehicle
+      summary: Get a vehicle the caller is authorized to access.
+      responses:
+        '200':
+          description: Vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Vehicles]
+      operationId: updateVehicle
+      summary: Update allowed descriptive vehicle fields.
+      description: Organization, creator and primary identity fields require audited workflows and cannot be changed here.
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/VehiclePatch'
+      responses:
+        '200':
+          description: Updated vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vehicle'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags: [Vehicles]
+      operationId: archiveVehicle
+      summary: Soft-delete a vehicle record after authorization.
+      responses:
+        '204':
+          description: Vehicle archived.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/vehicles/{vehicleId}/service-records:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      tags: [Maintenance]
+      operationId: listServiceRecords
+      summary: List service records for an authorized vehicle.
+      responses:
+        '200':
+          description: Service records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServiceRecord'
+    post:
+      tags: [Maintenance]
+      operationId: createServiceRecord
+      summary: Create a maintenance or repair record.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRecordCreate'
+      responses:
+        '201':
+          description: Record created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/vehicles/{vehicleId}/inspections:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      tags: [Maintenance]
+      operationId: listInspections
+      summary: List user-entered vehicle condition inspections.
+      responses:
+        '200':
+          description: Inspection records.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Inspection'
+    post:
+      tags: [Maintenance]
+      operationId: createInspection
+      summary: Save a user-entered inspection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionCreate'
+      responses:
+        '201':
+          description: Inspection created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inspection'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/diagnostic-sessions:
+    get:
+      tags: [Diagnostics]
+      operationId: listDiagnosticSessions
+      summary: List authorized diagnostic session metadata.
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdQuery'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Diagnostic sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DiagnosticSession'
+    post:
+      tags: [Diagnostics]
+      operationId: createDiagnosticSession
+      summary: Create a record for a diagnostic session.
+      description: This endpoint stores session metadata and read-only findings. It is not a remote ECU command endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnosticSessionCreate'
+      responses:
+        '201':
+          description: Session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticSession'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/diagnostic-sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Diagnostics]
+      operationId: getDiagnosticSession
+      summary: Get a diagnostic session.
+      responses:
+        '200':
+          description: Diagnostic session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticSession'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/diagnostic-sessions/{sessionId}/dtc-events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [Diagnostics]
+      operationId: listDtcEvents
+      summary: List DTC observations for a session.
+      responses:
+        '200':
+          description: DTC events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DtcEvent'
+    post:
+      tags: [Diagnostics]
+      operationId: recordDtcEvents
+      summary: Store DTC observations received from a local diagnostic session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/DtcEventCreate'
+      responses:
+        '201':
+          description: Observations recorded.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /v1/technical-documents:
+    get:
+      tags: [Technical Library]
+      operationId: listTechnicalDocuments
+      summary: List documents available to the caller, filtered by rights and ownership.
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdQuery'
+      responses:
+        '200':
+          description: Technical document metadata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TechnicalDocument'
+    post:
+      tags: [Technical Library]
+      operationId: registerTechnicalDocument
+      summary: Register metadata for a document uploaded through a signed object-storage URL.
+      description: Upload URL issuance, malware scanning and license checks must be implemented before this route is enabled.
+      responses:
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/devices:
+    get:
+      tags: [Devices]
+      operationId: listDevices
+      summary: List the caller's registered devices.
+      responses:
+        '200':
+          description: Registered devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Device'
+    post:
+      tags: [Devices]
+      operationId: registerDevice
+      summary: Register a client device.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [devicePublicId, platform]
+              properties:
+                devicePublicId:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                platform:
+                  type: string
+                  enum: [android, ios, windows, macos, linux, web]
+                label:
+                  type: string
+                  maxLength: 100
+      responses:
+        '201':
+          description: Device registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+  /v1/entitlements:
+    get:
+      tags: [Billing]
+      operationId: listEntitlements
+      summary: Read server-issued feature entitlements for the current user and active organizations.
+      responses:
+        '200':
+          description: Current entitlements. This route is read-only for clients.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Entitlement'
+  /v1/checkout-sessions:
+    post:
+      tags: [Billing]
+      operationId: createCheckoutSession
+      summary: Create a hosted checkout session for an available plan.
+      description: Planned. Provider onboarding, server-side order creation and signed webhooks are prerequisites. The client never grants VIP itself.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planKey, currency, successReturnUrl, cancelReturnUrl]
+              properties:
+                planKey:
+                  type: string
+                currency:
+                  type: string
+                  pattern: '^[A-Z]{3}$'
+                successReturnUrl:
+                  type: string
+                  format: uri
+                cancelReturnUrl:
+                  type: string
+                  format: uri
+      responses:
+        '201':
+          description: Hosted checkout created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId, checkoutUrl]
+                properties:
+                  orderId:
+                    type: string
+                    format: uuid
+                  checkoutUrl:
+                    type: string
+                    format: uri
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /v1/billing/orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Billing]
+      operationId: getBillingOrder
+      summary: Get the current user's payment order status.
+      responses:
+        '200':
+          description: Order status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOrder'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /internal/webhooks/payments/{provider}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Billing]
+      operationId: receivePaymentWebhook
+      security: []
+      summary: Provider webhook endpoint; validate provider signature, timestamp and replay/idempotency.
+      description: Planned internal server route. Never accept a client-supplied success flag as proof of payment.
+      responses:
+        '204':
+          description: Event verified and processed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid signature or stale/replayed event.
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VehicleId:
+      name: vehicleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OrganizationIdQuery:
+      name: organizationId
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 512
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  responses:
+    BadRequest:
+      description: Invalid request or incompatible vehicle configuration.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Authentication required.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated caller does not have the required resource permission.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource not found or not visible to the caller.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotImplemented:
+      description: Contract route is not yet implemented.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, traceId]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        traceId:
+          type: string
+    UserProfile:
+      type: object
+      required: [userId, locale]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        locale:
+          type: string
+    Organization:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+          enum: [owner, admin, technician, fleet_manager, viewer]
+    OrganizationMember:
+      type: object
+      required: [userId, role]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [owner, admin, technician, fleet_manager, viewer]
+        displayName:
+          type: string
+    Vehicle:
+      type: object
+      required: [id, organizationId, make, model, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        make:
+          type: string
+        model:
+          type: string
+        trim:
+          type: string
+        modelYear:
+          type: integer
+          minimum: 1886
+          maximum: 2200
+        market:
+          type: string
+        engineCode:
+          type: string
+        transmissionCode:
+          type: string
+        chassisCode:
+          type: string
+        odometerKm:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    VehicleCreate:
+      type: object
+      required: [organizationId, make, model]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        make:
+          type: string
+          minLength: 1
+          maxLength: 100
+        model:
+          type: string
+          minLength: 1
+          maxLength: 120
+        trim:
+          type: string
+        modelYear:
+          type: integer
+          minimum: 1886
+          maximum: 2200
+        market:
+          type: string
+        engineCode:
+          type: string
+        transmissionCode:
+          type: string
+        chassisCode:
+          type: string
+        vin:
+          type: string
+          minLength: 17
+          maxLength: 17
+          writeOnly: true
+          description: Encrypted before persistence; must never be logged or returned.
+    VehiclePatch:
+      type: object
+      minProperties: 1
+      properties:
+        trim:
+          type: string
+        modelYear:
+          type: integer
+        market:
+          type: string
+        engineCode:
+          type: string
+        transmissionCode:
+          type: string
+        odometerKm:
+          type: integer
+          minimum: 0
+    VehiclePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vehicle'
+        nextCursor:
+          type: string
+    ServiceRecord:
+      type: object
+      required: [id, vehicleId, serviceDate, serviceType]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        serviceDate:
+          type: string
+          format: date
+        serviceType:
+          type: string
+        description:
+          type: string
+        odometerKm:
+          type: integer
+          minimum: 0
+        amountMinor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+    ServiceRecordCreate:
+      type: object
+      required: [serviceDate, serviceType]
+      properties:
+        serviceDate:
+          type: string
+          format: date
+        serviceType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 10000
+        odometerKm:
+          type: integer
+          minimum: 0
+        amountMinor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+    Inspection:
+      type: object
+      required: [id, vehicleId, inspectedAt, checks]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        inspectedAt:
+          type: string
+          format: date-time
+        odometerKm:
+          type: integer
+          minimum: 0
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [not_checked, good, monitor, repair]
+        notes:
+          type: string
+    InspectionCreate:
+      type: object
+      required: [inspectedAt, checks]
+      properties:
+        inspectedAt:
+          type: string
+          format: date-time
+        odometerKm:
+          type: integer
+          minimum: 0
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [not_checked, good, monitor, repair]
+        notes:
+          type: string
+          maxLength: 10000
+    DiagnosticSession:
+      type: object
+      required: [id, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum: [created, running, completed, failed, cancelled]
+        platform:
+          type: string
+        appVersion:
+          type: string
+        adapterVendor:
+          type: string
+        adapterModel:
+          type: string
+        adapterFirmware:
+          type: string
+        transport:
+          type: string
+        protocol:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    DiagnosticSessionCreate:
+      type: object
+      required: [organizationId]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        platform:
+          type: string
+        appVersion:
+          type: string
+        adapterVendor:
+          type: string
+        adapterModel:
+          type: string
+        adapterFirmware:
+          type: string
+        transport:
+          type: string
+        protocol:
+          type: string
+    DtcEvent:
+      type: object
+      required: [id, code, observedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        moduleAddress:
+          type: string
+        moduleName:
+          type: string
+        status:
+          type: string
+        sourceClass:
+          type: string
+          enum: [generic, manufacturer, unknown]
+        description:
+          type: string
+        sourceId:
+          type: string
+        observedAt:
+          type: string
+          format: date-time
+    DtcEventCreate:
+      type: object
+      required: [code, sourceClass]
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 16
+        moduleAddress:
+          type: string
+        moduleName:
+          type: string
+        status:
+          type: string
+        sourceClass:
+          type: string
+          enum: [generic, manufacturer, unknown]
+        description:
+          type: string
+        sourceId:
+          type: string
+    TechnicalDocument:
+      type: object
+      required: [id, title, category, rightsStatus, sha256]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          type: string
+        sourceId:
+          type: string
+        rightsStatus:
+          type: string
+          enum: [unknown, personal_use_only, licensed_redistribution, public_domain, creative_commons, owner_created]
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    Device:
+      type: object
+      required: [id, devicePublicId, platform]
+      properties:
+        id:
+          type: string
+          format: uuid
+        devicePublicId:
+          type: string
+        platform:
+          type: string
+          enum: [android, ios, windows, macos, linux, web]
+        label:
+          type: string
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+    Entitlement:
+      type: object
+      required: [featureKey, startsAt]
+      readOnly: true
+      properties:
+        featureKey:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+    PaymentOrder:
+      type: object
+      required: [id, planKey, amountMinor, currency, status]
+      readOnly: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        planKey:
+          type: string
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        status:
+          type: string
+          enum: [created, pending, paid, failed, cancelled, refunded, disputed]
