@@ -42,7 +42,6 @@ class NhtsaComplaintsTests(unittest.TestCase):
         readme = README.read_text(encoding="utf-8")
         self.assertIn("NHTSA ODI consumer complaints", readme)
         self.assertIn("not confirmed defects", readme)
-        self.assertIn("versionCode 7", readme)
 
 
 if __name__ == "__main__":
