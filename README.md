@@ -140,3 +140,8 @@ These documents distinguish existing code from planned work. A capability must n
 - Existing implemented Mode 01 PID reads remain permitted: RPM, vehicle speed, coolant temperature and calculated engine load.
 - Backend migration 002 defines the initial multi-tenant core schema and is executed in PostgreSQL 16 CI with two-user RLS, billing-write denial and diagnostic-history retention checks. This is a schema test, not a deployed owner Supabase service.
 - The build remains a development/debug artifact unless owner-controlled signing secrets are configured.
+
+
+## Web PWA package
+
+The web build workflow creates an installable Progressive Web App package for supported browsers. It caches the application shell for offline reopening; user data remains in browser storage on that device. The PWA does not provide Android Bluetooth/VCI access, the native SQLite vehicle catalog, a production cloud API, or professional OEM diagnostics. Those capabilities remain platform/backend/hardware-dependent.
