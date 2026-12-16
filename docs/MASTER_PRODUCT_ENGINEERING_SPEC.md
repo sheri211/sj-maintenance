@@ -4,7 +4,7 @@
 **Brand:** SJ  
 **Positioning:** A Complete Automotive Intelligence Ecosystem  
 **Document status:** Baseline specification — implementation is staged and capability claims require evidence.  
-**Current code baseline:** Android 1.4.4 / versionCode 9 on `feature/deep-vehicle-systems`.
+**Current code baseline:** Android 1.4.5 / versionCode 10 on `feature/deep-vehicle-systems`.
 
 ## 1. Product vision
 
