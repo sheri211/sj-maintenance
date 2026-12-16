@@ -21,3 +21,19 @@ Do not place a service-role key in the mobile app. The service-role key bypasses
 ## Release gate
 
 Before enabling sync: verify sign-up, email confirmation settings, sign-in, token refresh, logout, RLS isolation using two test users, offline conflict handling, backup restore, and deletion. Never treat a successful HTTP response alone as proof that the correct account's data was synchronized.
+
+
+## Core multi-tenant schema (migration 002)
+
+`migrations/002_sj_core_platform.sql` adds the next-stage schema for profiles, organizations/memberships, vehicles, service records, reminders, inspections, diagnostic sessions/DTC events, technical-document metadata, devices and server-owned billing/entitlement records.
+
+Important boundaries:
+- This migration is not automatically deployed by GitHub and does not create a Supabase project.
+- Run it only in an owner-controlled staging project after reviewing the SQL.
+- Test with at least two users in separate organizations and verify RLS isolation before connecting production clients.
+- Payment provider events, subscriptions, entitlements and audit data must be written by a trusted backend/service role; app clients cannot grant themselves VIP.
+- VIN and plate values are represented as ciphertext plus an optional keyed HMAC lookup value. Never insert plaintext identifiers or use an unkeyed hash for VIN lookup.
+- Technical-document metadata does not grant copyright or redistribution permission.
+- The organization creation RPC creates the organization and its initial owner membership atomically.
+
+The migration has static repository tests. Static tests are not a substitute for executing the migration against a real Supabase/PostgreSQL staging project.
