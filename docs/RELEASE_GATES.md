@@ -115,3 +115,31 @@ The certificate is verified as an APK signature, but it is not the owner's persi
 - PostgreSQL workflow #24: https://github.com/sheri211/sj-maintenance/actions/runs/49903595910
 - PostgreSQL 16 executed migrations 001 and 002, reapplied migration 002, ran static policy tests and passed two-user tenant isolation/billing-boundary/diagnostic-history tests.
 - This is CI validation only. Production Supabase deployment, API routes, live user authentication, cloud sync and payment webhooks are not complete.
+
+
+## Latest Android development build — 1.4.5 / Build #287
+
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905069010
+- Artifact ID: `17048079816`.
+- SHA-256 of extracted APK: `ab73dfe8ceb350c279197b1c3338688fa906b728d2b6e03b210fda5337cbafd8`.
+- Signing certificate SHA-256: `3f4bb36a131fd0f7f6511ffccf0dddd29dffce339845d5e90ed1cecc523055de`.
+- `stable_owner_signing=false`; the build uses a runner-generated Debug signing certificate.
+- The APK includes the current WebView hardening and Content Security Policy. The app source file SHAs in Build #287 match those on the current development branch.
+
+## Latest PWA build — workflow #19
+
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905862668
+- Artifact ID: `17049211650`.
+- GitHub artifact digest: `sha256:ab70010974730a7c23cfd02605a0b7de554bf6839240393e19d6c89c96cff7d4`.
+- Extracted PWA ZIP SHA-256: `8519a8816def1577e79b8ad1988740e063ac5633b613d9e7e84fd5349616f69d`.
+
+## Latest backend integration — workflow #32
+
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905862620
+- PostgreSQL 16 migration application/re-application and RLS/billing-boundary/diagnostic-history tests completed successfully.
+
+## Security automation status
+
+- CodeQL workflow configured for Java/Kotlin, JavaScript/TypeScript and Python. Latest run #20 is pending/in progress; earlier Java/Kotlin analysis failures were due to missing generated Android assets and are not represented as a successful scan.
+- Dependabot weekly updates configured for Gradle and GitHub Actions.
+- Dependency Review is skipped until GitHub Dependency Graph is enabled and repository variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is configured.
