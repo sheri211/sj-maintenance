@@ -117,3 +117,17 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.js
 - Inspections are included in encrypted Android core-data persistence and core JSON/cloud backup. Legacy backups created before inspections remain importable; their inspection collection defaults to empty.
 - No generic or OEM inspection interval is inferred. This is a user-entered condition record, not an OEM service schedule or a substitute for professional inspection.
 - The launcher and web icon use the owner-uploaded image as one common 512 × 512 WebP source.
+
+
+## Product and engineering governance
+
+The long-term product scope and delivery gates are maintained in the repository:
+
+- [Master Product & Engineering Specification](docs/MASTER_PRODUCT_ENGINEERING_SPEC.md)
+- [Architecture Decision Records](docs/ARCHITECTURE_DECISIONS.md)
+- [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md)
+- [Capability Matrix — actual vs planned support](docs/CAPABILITY_MATRIX.md)
+- [Security Baseline](docs/SECURITY_BASELINE.md)
+- [Production Release Gates](docs/RELEASE_GATES.md)
+
+These documents distinguish existing code from planned work. A capability must not be advertised as supported until its specific platform, VCI, vehicle/ECU coverage and test evidence are recorded.
