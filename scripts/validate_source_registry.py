@@ -80,8 +80,11 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    print(f"Source registry valid: {len(document['sources'])} sources; "
-          f"{sum(is_approved_status(item.get("status", "").lower()) for item in document["sources"])} approved-status entries.")
+    approved_count = sum(
+        is_approved_status(str(item.get("status", "")).lower())
+        for item in document["sources"] if isinstance(item, dict)
+    )
+    print(f"Source registry valid: {len(document['sources'])} sources; {approved_count} approved-status entries.")
     return 0
 
 
