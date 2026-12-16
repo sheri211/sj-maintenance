@@ -44,3 +44,8 @@ The migration has static repository tests. Static tests are not a substitute for
 The repository workflow `.github/workflows/backend-integration.yml` runs migrations 001 and 002 against the PostgreSQL 16 service preinstalled on the GitHub-hosted Ubuntu runner. It executes a two-user test that verifies organization/vehicle isolation, denial of client-side entitlement/payment-event writes, and retention of diagnostic-session history when a vehicle row is deleted.
 
 A green workflow proves the migration and tested RLS behavior against PostgreSQL 16 in CI. It does not provision or deploy your Supabase project, configure production secrets, or replace a separate production-environment review.
+
+
+### Versioned API contract
+
+`openapi/sj-platform-v1.yaml` describes the planned v1 API domains for identity, organizations, vehicles, maintenance, diagnostic session metadata, documents, devices and billing. It is explicitly marked `planned-contract-only`: no production REST server routes should be assumed to exist. The contract test validates its structure and preserves the rule that diagnostic-session APIs store metadata/findings and never act as a remote ECU command channel.
