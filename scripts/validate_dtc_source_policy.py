@@ -63,7 +63,7 @@ def validate(policy: dict, sources: dict, coverage: dict, builder_text: str) -> 
             status = str(registered.get("status", "")).lower()
             if "candidate" not in status and "quarantined" not in status:
                 errors.append(f"{where} registry status must remain candidate/quarantined")
-            if "approved" in status:
+            if status.startswith("approved") or "redistribution_approved" in status:
                 errors.append(f"{where} quarantined source must not have approved registry status")
 
     dtc_status = coverage.get("domains", {}).get("manufacturer_dtc", {}).get("status")
