@@ -29,6 +29,7 @@ class NhtsaComplaintsTests(unittest.TestCase):
         source = JS.read_text(encoding="utf-8")
         self.assertIn("renderNhtsaComplaints", source)
         self.assertIn("rows.slice(0,8)", source)
+        self.assertIn("نمایش حداکثر ۸ نمونه", source)
         self.assertIn("خرابی تأییدشده", source)
         self.assertIn("r.complaintLookupError", source)
 
