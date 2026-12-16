@@ -20,7 +20,7 @@ create or replace function public.sj_prevent_tenant_scope_change()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public, pg_temp
-as $
+as $sj$
 declare
   old_row jsonb := to_jsonb(old);
   new_row jsonb := to_jsonb(new);
@@ -36,7 +36,7 @@ begin
   end loop;
   return new;
 end;
-$;
+$sj$;
 
 create table if not exists public.sj_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -593,7 +593,7 @@ $$;
 
 -- Tenant and creator identity are immutable after insertion. Use explicit transfer workflows
 -- in a future audited RPC rather than allowing ordinary row updates to move records.
-do $
+do $sj$
 declare
   table_name text;
 begin
@@ -607,7 +607,7 @@ begin
     execute format('create trigger %I before update on public.%I for each row execute function public.sj_prevent_tenant_scope_change()', table_name || '_protect_scope', table_name);
   end loop;
 end;
-$;
+$sj$;
 
 -- The legacy per-user backup remains available. New backups may include inspections as well.
 alter table public.sj_user_backups
