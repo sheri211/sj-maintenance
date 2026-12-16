@@ -348,8 +348,47 @@ $("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$(
 $("disconnectObd").onclick=()=>{SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد."};
 
 function parseDtc(response){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const p=h.indexOf("43");if(p<0)return [];const data=h.slice(p+2);const out=[];for(let i=0;i+3<data.length;i+=4){const a=parseInt(data.slice(i,i+2),16),b=parseInt(data.slice(i+2,i+4),16);if(!Number.isFinite(a)||!Number.isFinite(b))break;if(a===0&&b===0)continue;const family=["P","C","B","U"][(a>>6)&3];out.push(family+((a>>4)&3).toString(16).toUpperCase()+(a&15).toString(16).toUpperCase()+(b>>4).toString(16).toUpperCase()+(b&15).toString(16).toUpperCase())}return out}
+$("readFreezeFrame").onclick=async()=>{
+ if(!window.SJBridge){$("freezeFrameResult").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}
+ $("freezeFrameResult").textContent="در حال خواندن Freeze Frame با سرویس Mode 02…";
+ const specs=[["0202","02"],["020C","0C"],["020D","0D"],["0205","05"],["0204","04"]];
+ const rows=[],raws=[];
+ try{
+  for(const [cmd,pid] of specs){
+   try{
+    const raw=await obdCall(cmd);raws.push(cmd+": "+raw);
+    if(pid==="02"){const dtc=parseFreezeFrameDtc(raw);rows.push(["کد خطای ثبت‌شده در لحظه Freeze Frame",dtc||"در پاسخ معتبر نبود"])}
+    else{
+     const v=pidModeValue(raw,"42",pid);
+     if(!v){rows.push([({ "0C":"دور موتور","0D":"سرعت خودرو","05":"دمای مایع خنک‌کننده","04":"بار محاسبه‌شده موتور"})[pid],"پشتیبانی‌نشده یا پاسخ نامعتبر"]);continue}
+     const value=pid==="0C"?Math.round((v.a*256+v.b)/4)+" rpm":pid==="0D"?v.a+" km/h":pid==="05"?(v.a-40)+" °C":(v.a*100/255).toFixed(1)+" %";
+     rows.push([({"0C":"دور موتور","0D":"سرعت خودرو","05":"دمای مایع خنک‌کننده","04":"بار محاسبه‌شده موتور"})[pid],value]);
+    }
+   }catch(err){rows.push([cmd,"خطا/عدم پاسخ: "+err.message])}
+  }
+  $("freezeFrameResult").innerHTML='<article class="item"><h3>داده‌های Freeze Frame</h3>'+rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join('')+'<p class="muted">Freeze Frame snapshot ثبت‌شده توسط ECU است؛ ممکن است فقط یک فریم موجود باشد یا برخی PIDها پشتیبانی نشوند.</p></article>';
+  $("obdRaw").textContent=raws.join("\\n");
+ }catch(e){$("freezeFrameResult").textContent="خطا در خواندن Freeze Frame: "+e.message}
+};
 $("readDtc").onclick=async()=>{try{$("dtcResult").textContent="در حال خواندن کدهای خطای استاندارد…";const raw=await obdCall("03");const codes=parseDtc(raw);$("dtcResult").textContent=codes.length?"کدهای دریافتی ECU: "+codes.join(" · ")+" — برای شرح دقیق و کاربرد خودرویی، به منبع تعمیراتی همان مدل مراجعه کنید.":"ECU کد خطای استانداردی برنگرداند یا پاسخ قابل‌تفسیر نبود. پاسخ خام: "+raw}catch(e){$("dtcResult").textContent="خطا در خواندن DTC: "+e.message}};
 
+function pidModeValue(response,mode,pid){
+ const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();
+ const marker=mode+pid;
+ const p=h.indexOf(marker);
+ if(p<0)return null;
+ const a=parseInt(h.substr(p+4,2),16),b=parseInt(h.substr(p+6,2),16);
+ if(!Number.isFinite(a))return null;
+ return {a,b:Number.isFinite(b)?b:0,raw:h};
+}
+function parseFreezeFrameDtc(response){
+ const v=pidModeValue(response,"4202","02");
+ if(!v)return null;
+ const n=(v.a*256+v.b)&0x3fff;
+ if(!n)return null;
+ const prefix=["P","C","B","U"][(v.a>>6)&3];
+ return prefix+((v.a>>4)&3).toString(16)+(v.a&15).toString(16)+(v.b>>4).toString(16)+(v.b&15).toString(16);
+}
 function pidValue(response,pid){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const marker="41"+pid;if(!h.includes(marker))return null;const p=h.indexOf(marker)+4;const a=parseInt(h.substr(p,2),16);if(!Number.isFinite(a))return null;const b=parseInt(h.substr(p+2,2),16);return {a,b:Number.isFinite(b)?b:0,raw:h}}
 $("readObd").onclick=async()=>{if(!window.SJBridge){$("obdStatus").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}$("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";const specs=[["010C","0C","rpm"],["010D","0D","speed"],["0105","05","coolant"],["0104","04","load"]];let raws=[];try{for(const [cmd,pid,key] of specs){const raw=await obdCall(cmd);raws.push(cmd+": "+raw);const v=pidValue(raw,pid);if(!v)continue;if(key==="rpm")$("pidRpm").textContent=String(Math.round((v.a*256+v.b)/4))+" rpm";if(key==="speed")$("pidSpeed").textContent=v.a+" km/h";if(key==="coolant")$("pidCoolant").textContent=(v.a-40)+" °C";if(key==="load")$("pidLoad").textContent=(v.a*100/255).toFixed(1)+" %"}$("obdRaw").textContent=raws.join("\\n");$("obdStatus").textContent="خواندن PIDها پایان یافت؛ نبود مقدار می‌تواند به معنی پشتیبانی‌نشدن PID توسط ECU باشد."}catch(e){$("obdStatus").textContent="خطا: "+e.message;$("obdRaw").textContent=raws.join("\\n")}};
 
