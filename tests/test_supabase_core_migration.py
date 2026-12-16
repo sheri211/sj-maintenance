@@ -48,6 +48,8 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
         self.assertIn("'sj_diagnostic_dtc_events'", self.sql)
         self.assertIn("'sj_technical_documents'", self.sql)
         self.assertIn("table_name || '_protect_scope'", self.sql)
+        self.assertIn("as $sj$", self.sql)
+        self.assertIn("do $sj$", self.sql)
 
     def test_diagnostic_vehicle_delete_does_not_null_the_tenant_id(self):
         self.assertIn("on delete set null (vehicle_id)", self.sql)
