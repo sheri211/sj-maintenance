@@ -566,6 +566,38 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window." + name + " && window." + name + "(" + arg + ")", null); });
     }
 
+    private JSONObject lookupNhtsaComplaints(String make, String model, String year) throws Exception {
+        String url = "https://api.nhtsa.gov/complaints/complaintsByVehicle?make=" + URLEncoder.encode(make, "UTF-8") +
+            "&model=" + URLEncoder.encode(model, "UTF-8") + "&modelYear=" + URLEncoder.encode(year, "UTF-8");
+        JSONObject root = new JSONObject(httpGet(url));
+        JSONArray sourceRows = root.optJSONArray("results");
+        JSONArray rows = new JSONArray();
+        int total = root.optInt("count", sourceRows == null ? 0 : sourceRows.length());
+        if (sourceRows != null) {
+            int limit = Math.min(sourceRows.length(), 50);
+            String[] fields = {"odiNumber", "manufacturer", "crash", "fire", "numberOfInjuries",
+                "numberOfDeaths", "dateOfIncident", "dateComplaintFiled", "components", "summary"};
+            for (int i = 0; i < limit; i++) {
+                JSONObject source = sourceRows.optJSONObject(i);
+                if (source == null) continue;
+                JSONObject row = new JSONObject();
+                for (String field : fields) {
+                    Object value = source.opt(field);
+                    if (value != null && value != JSONObject.NULL) row.put(field, value);
+                }
+                rows.put(row);
+            }
+        }
+        JSONObject out = new JSONObject();
+        out.put("count", total);
+        out.put("returned", rows.length());
+        out.put("truncated", total > rows.length());
+        out.put("results", rows);
+        out.put("source", "NHTSA ODI Complaints");
+        out.put("scope", "US-market consumer complaints; reports are allegations, not confirmed defects.");
+        return out;
+    }
+
     private JSONObject decodeVinAndRecalls(String vin) throws Exception {
         if (vin == null) throw new Exception("VIN وارد نشده است.");
         String clean = vin.trim().toUpperCase();
@@ -584,6 +616,8 @@ public class MainActivity extends Activity {
                 "&model=" + URLEncoder.encode(model,"UTF-8") + "&modelYear=" + URLEncoder.encode(year,"UTF-8");
             try { out.put("recalls", new JSONObject(httpGet(recallUrl))); }
             catch (Exception e) { out.put("recallLookupError", e.getMessage()); }
+            try { out.put("complaints", lookupNhtsaComplaints(make, model, year)); }
+            catch (Exception e) { out.put("complaintLookupError", e.getMessage()); }
         } else out.put("recalls", JSONObject.NULL);
         out.put("disclaimer", "پوشش NHTSA عمدتاً بازار آمریکا است؛ نتیجه VIN جایگزین اطلاعات سازنده یا بررسی بازار/تیپ خودرو نیست.");
         return out;
