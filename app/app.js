@@ -382,7 +382,7 @@ function pidModeValue(response,mode,pid){
  return {a,b:Number.isFinite(b)?b:0,raw:h};
 }
 function parseFreezeFrameDtc(response){
- const v=pidModeValue(response,"4202","02");
+ const v=pidModeValue(response,"42","02");
  if(!v)return null;
  const n=(v.a*256+v.b)&0x3fff;
  if(!n)return null;
