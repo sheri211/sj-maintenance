@@ -39,6 +39,7 @@ create table if not exists public.sj_organization_members (
   role text not null default 'viewer',
   added_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
   primary key (organization_id, user_id),
   constraint sj_organization_members_role check (role in ('owner','admin','technician','fleet_manager','viewer'))
 );
@@ -220,7 +221,7 @@ create table if not exists public.sj_diagnostic_sessions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint sj_diagnostic_sessions_vehicle_org_fk foreign key (vehicle_id, organization_id)
-    references public.sj_vehicles(id, organization_id) on delete set null,
+    references public.sj_vehicles(id, organization_id) on delete set null (vehicle_id),
   constraint sj_diagnostic_sessions_status check (status in ('created','running','completed','failed','cancelled')),
   constraint sj_diagnostic_sessions_time_order check (ended_at is null or started_at is null or ended_at >= started_at),
   constraint sj_diagnostic_sessions_summary_object check (jsonb_typeof(summary) = 'object'),
@@ -309,6 +310,7 @@ create table if not exists public.sj_entitlements (
   expires_at timestamptz,
   revoked_at timestamptz,
   metadata jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(),
   constraint sj_entitlements_owner_required check (user_id is not null or organization_id is not null),
   constraint sj_entitlements_metadata_object check (jsonb_typeof(metadata) = 'object')
 );
@@ -399,7 +401,8 @@ revoke all on public.sj_profiles, public.sj_organizations, public.sj_organizatio
   from anon, authenticated;
 
 grant select, insert, update on public.sj_profiles to authenticated;
-grant select, update, delete on public.sj_organizations to authenticated;
+grant select, delete on public.sj_organizations to authenticated;
+grant update (name) on public.sj_organizations to authenticated;
 grant select on public.sj_organization_members to authenticated;
 grant select, insert, update, delete on public.sj_vehicles to authenticated;
 grant select, insert, update, delete on public.sj_service_records to authenticated;
@@ -446,32 +449,56 @@ create policy sj_vehicles_delete_admin on public.sj_vehicles for delete to authe
 -- Service records, reminders and inspections.
 drop policy if exists sj_services_select_member on public.sj_service_records;
 create policy sj_services_select_member on public.sj_service_records for select to authenticated using (public.sj_is_org_member(organization_id));
-drop policy if exists sj_services_write_operator on public.sj_service_records;
-create policy sj_services_write_operator on public.sj_service_records for all to authenticated
-  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+drop policy if exists sj_services_insert_operator on public.sj_service_records;
+create policy sj_services_insert_operator on public.sj_service_records for insert to authenticated
   with check (created_by = auth.uid() and public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_services_update_operator on public.sj_service_records;
+create policy sj_services_update_operator on public.sj_service_records for update to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+  with check (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_services_delete_operator on public.sj_service_records;
+create policy sj_services_delete_operator on public.sj_service_records for delete to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
 
 drop policy if exists sj_reminders_select_member on public.sj_maintenance_reminders;
 create policy sj_reminders_select_member on public.sj_maintenance_reminders for select to authenticated using (public.sj_is_org_member(organization_id));
-drop policy if exists sj_reminders_write_operator on public.sj_maintenance_reminders;
-create policy sj_reminders_write_operator on public.sj_maintenance_reminders for all to authenticated
-  using (public.sj_has_org_role(organization_id, array['owner','admin','technician','fleet_manager']))
+drop policy if exists sj_reminders_insert_operator on public.sj_maintenance_reminders;
+create policy sj_reminders_insert_operator on public.sj_maintenance_reminders for insert to authenticated
   with check (created_by = auth.uid() and public.sj_has_org_role(organization_id, array['owner','admin','technician','fleet_manager']));
+drop policy if exists sj_reminders_update_operator on public.sj_maintenance_reminders;
+create policy sj_reminders_update_operator on public.sj_maintenance_reminders for update to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician','fleet_manager']))
+  with check (public.sj_has_org_role(organization_id, array['owner','admin','technician','fleet_manager']));
+drop policy if exists sj_reminders_delete_operator on public.sj_maintenance_reminders;
+create policy sj_reminders_delete_operator on public.sj_maintenance_reminders for delete to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician','fleet_manager']));
 
 drop policy if exists sj_inspections_select_member on public.sj_vehicle_inspections;
 create policy sj_inspections_select_member on public.sj_vehicle_inspections for select to authenticated using (public.sj_is_org_member(organization_id));
-drop policy if exists sj_inspections_write_technician on public.sj_vehicle_inspections;
-create policy sj_inspections_write_technician on public.sj_vehicle_inspections for all to authenticated
-  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+drop policy if exists sj_inspections_insert_technician on public.sj_vehicle_inspections;
+create policy sj_inspections_insert_technician on public.sj_vehicle_inspections for insert to authenticated
   with check (created_by = auth.uid() and public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_inspections_update_technician on public.sj_vehicle_inspections;
+create policy sj_inspections_update_technician on public.sj_vehicle_inspections for update to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+  with check (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_inspections_delete_technician on public.sj_vehicle_inspections;
+create policy sj_inspections_delete_technician on public.sj_vehicle_inspections for delete to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
 
 -- Diagnostic sessions and DTC events.
 drop policy if exists sj_diag_sessions_select_member on public.sj_diagnostic_sessions;
 create policy sj_diag_sessions_select_member on public.sj_diagnostic_sessions for select to authenticated using (public.sj_is_org_member(organization_id));
-drop policy if exists sj_diag_sessions_write_operator on public.sj_diagnostic_sessions;
-create policy sj_diag_sessions_write_operator on public.sj_diagnostic_sessions for all to authenticated
-  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+drop policy if exists sj_diag_sessions_insert_operator on public.sj_diagnostic_sessions;
+create policy sj_diag_sessions_insert_operator on public.sj_diagnostic_sessions for insert to authenticated
   with check (created_by = auth.uid() and public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_diag_sessions_update_operator on public.sj_diagnostic_sessions;
+create policy sj_diag_sessions_update_operator on public.sj_diagnostic_sessions for update to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+  with check (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_diag_sessions_delete_operator on public.sj_diagnostic_sessions;
+create policy sj_diag_sessions_delete_operator on public.sj_diagnostic_sessions for delete to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
 
 drop policy if exists sj_dtc_select_member on public.sj_diagnostic_dtc_events;
 create policy sj_dtc_select_member on public.sj_diagnostic_dtc_events for select to authenticated using (public.sj_is_org_member(organization_id));
@@ -483,10 +510,16 @@ create policy sj_dtc_write_operator on public.sj_diagnostic_dtc_events for all t
 -- User/workshop technical documents are private metadata. This does not grant redistribution rights.
 drop policy if exists sj_technical_docs_select_member on public.sj_technical_documents;
 create policy sj_technical_docs_select_member on public.sj_technical_documents for select to authenticated using (public.sj_is_org_member(organization_id));
-drop policy if exists sj_technical_docs_write_operator on public.sj_technical_documents;
-create policy sj_technical_docs_write_operator on public.sj_technical_documents for all to authenticated
-  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+drop policy if exists sj_technical_docs_insert_operator on public.sj_technical_documents;
+create policy sj_technical_docs_insert_operator on public.sj_technical_documents for insert to authenticated
   with check (uploaded_by = auth.uid() and public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_technical_docs_update_operator on public.sj_technical_documents;
+create policy sj_technical_docs_update_operator on public.sj_technical_documents for update to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']))
+  with check (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
+drop policy if exists sj_technical_docs_delete_operator on public.sj_technical_documents;
+create policy sj_technical_docs_delete_operator on public.sj_technical_documents for delete to authenticated
+  using (public.sj_has_org_role(organization_id, array['owner','admin','technician']));
 
 -- A user can see/manage only their own registered devices in an organization they belong to.
 drop policy if exists sj_devices_select_own on public.sj_device_registrations;
@@ -497,7 +530,7 @@ create policy sj_devices_insert_own on public.sj_device_registrations for insert
   with check (user_id = auth.uid() and (organization_id is null or public.sj_is_org_member(organization_id)));
 drop policy if exists sj_devices_update_own on public.sj_device_registrations;
 create policy sj_devices_update_own on public.sj_device_registrations for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and (organization_id is null or public.sj_is_org_member(organization_id)));
 drop policy if exists sj_devices_delete_own on public.sj_device_registrations;
 create policy sj_devices_delete_own on public.sj_device_registrations for delete to authenticated using (user_id = auth.uid());
 
@@ -521,7 +554,7 @@ begin
   foreach table_name in array array[
     'sj_profiles','sj_organizations','sj_organization_members','sj_vehicles',
     'sj_service_records','sj_maintenance_reminders','sj_vehicle_inspections',
-    'sj_diagnostic_sessions','sj_diagnostic_dtc_events','sj_technical_documents',
+    'sj_diagnostic_sessions','sj_technical_documents',
     'sj_device_registrations','sj_subscriptions','sj_entitlements','sj_payment_orders'
   ]
   loop
