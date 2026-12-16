@@ -91,6 +91,6 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.js
 
 ## Visual identity
 
-- Launcher mark: restrained SJ ligature in near-black on warm porcelain, framed by a fine architectural border.
-- Palette: porcelain `#EEECE5`, ink `#171A19`, muted antique bronze `#9A8059`.
-- The Android launcher vector and web SVG share the same visual mark.
+- Official launcher artwork: the owner-approved glossy black rounded-square tile with the metallic silver SJ monogram, streamlined car silhouette, restrained red accent and `MAINTENANCE` wordmark. The supplied 512 × 512 WebP artwork is the single source used for both Android launcher and web favicon.
+- Android CI decodes the checked-in Base64 WebP into `mipmap-nodpi/ic_launcher.webp` and the WebView asset `icon.webp`; the Android manifest points both `icon` and `roundIcon` to that launcher resource.
+- The former warm-porcelain SJ vector is no longer the active launcher or browser icon.
