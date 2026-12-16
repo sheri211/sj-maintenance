@@ -27,7 +27,8 @@ class BrandAssetTests(unittest.TestCase):
 
     def test_readme_describes_the_approved_artwork(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("owner-approved glossy black rounded-square tile", readme)
+        self.assertIn("exact image supplied by the owner", readme)
+        self.assertIn("512 × 512 WebP", readme)
         self.assertNotIn("restrained SJ ligature in near-black on warm porcelain", readme)
 
 
