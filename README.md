@@ -2,7 +2,7 @@
 
 Android-first, local-first vehicle maintenance and diagnostics workspace.
 
-**Current development build:** 1.4.4 (`versionCode 9`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+**Current development build:** 1.4.5 (`versionCode 10`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
 
 ## Implemented in this branch
 
@@ -15,7 +15,7 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
 - VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the agency-reported total and up to eight sampled records, and bounds the response to 50 records/selected fields. Complaints are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
 - VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the total count and up to eight sampled records, and limits the response to 50 records/selected fields. Complaint reports are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
-- Bluetooth Classic SPP connection to paired ELM327 adapters.
+- Bluetooth Classic SPP connection to paired ELM327 adapters. The Android JavaScript bridge now accepts only the currently implemented read-only OBD requests (Mode 01 PIDs 0C/0D/05/04, selected Mode 02 freeze-frame PIDs and Mode 03 DTC read); it rejects clear-code and unknown commands, and treats missing ELM prompt completion as an error. This hardening is CI-tested but physical adapter/vehicle validation is still required.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
 - Standard OBD-II Mode 02 Freeze Frame reader requests the stored snapshot's triggering DTC (PID 02), engine RPM, vehicle speed, coolant temperature and calculated engine load. Unsupported or unavailable PIDs are reported explicitly; this is generic Mode 02 data, not manufacturer-specific extended freeze-frame coverage. Physical ELM327 validation is still pending.
 - AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
@@ -131,3 +131,12 @@ The long-term product scope and delivery gates are maintained in the repository:
 - [Production Release Gates](docs/RELEASE_GATES.md)
 
 These documents distinguish existing code from planned work. A capability must not be advertised as supported until its specific platform, VCI, vehicle/ECU coverage and test evidence are recorded.
+
+
+## Development build 1.4.5
+
+- Version code 10 hardens the ELM327 bridge with an explicit read-only command allowlist and rejects unimplemented/state-changing commands on the generic bridge.
+- ELM response handling requires the adapter prompt terminator before reporting command success; incomplete and empty responses are errors.
+- Existing implemented Mode 01 PID reads remain permitted: RPM, vehicle speed, coolant temperature and calculated engine load.
+- Backend migration 002 defines the initial multi-tenant core schema and is executed in PostgreSQL 16 CI with two-user RLS, billing-write denial and diagnostic-history retention checks. This is a schema test, not a deployed owner Supabase service.
+- The build remains a development/debug artifact unless owner-controlled signing secrets are configured.
