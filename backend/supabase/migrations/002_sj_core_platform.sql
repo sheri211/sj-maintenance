@@ -6,13 +6,37 @@ begin;
 create or replace function public.sj_touch_updated_at()
 returns trigger
 language plpgsql
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 begin
   new.updated_at = now();
   return new;
 end;
 $$;
+
+-- Prevent clients from moving an existing record between tenants or changing its creator.
+-- This is defense in depth in addition to row-level policies.
+create or replace function public.sj_prevent_tenant_scope_change()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+  old_row jsonb := to_jsonb(old);
+  new_row jsonb := to_jsonb(new);
+  protected_field text;
+begin
+  foreach protected_field in array array['id','organization_id','created_by','uploaded_by']
+  loop
+    if old_row ? protected_field
+       and new_row ? protected_field
+       and old_row -> protected_field is distinct from new_row -> protected_field then
+      raise exception 'immutable ownership/scope field: %', protected_field using errcode = '42501';
+    end if;
+  end loop;
+  return new;
+end;
+$;
 
 create table if not exists public.sj_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -49,7 +73,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (
     select 1
@@ -64,7 +88,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
   select exists (
     select 1
@@ -80,7 +104,7 @@ create or replace function public.sj_create_organization(organization_name text)
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   current_user_id uuid := auth.uid();
@@ -331,6 +355,7 @@ create table if not exists public.sj_payment_orders (
 
 create table if not exists public.sj_payment_provider_events (
   id uuid primary key default gen_random_uuid(),
+  payment_order_id uuid references public.sj_payment_orders(id) on delete set null,
   provider_key text not null,
   provider_event_id text not null,
   event_type text not null,
@@ -372,6 +397,8 @@ create index if not exists sj_devices_user_revoked_idx on public.sj_device_regis
 create index if not exists sj_subscriptions_user_status_idx on public.sj_subscriptions(user_id, status);
 create index if not exists sj_entitlements_user_feature_idx on public.sj_entitlements(user_id, feature_key, expires_at);
 create index if not exists sj_payment_orders_user_created_idx on public.sj_payment_orders(user_id, created_at desc);
+create unique index if not exists sj_subscriptions_provider_ref_unique on public.sj_subscriptions(provider_key, provider_subscription_ref) where provider_subscription_ref is not null;
+create index if not exists sj_payment_events_order_idx on public.sj_payment_provider_events(payment_order_id, received_at desc);
 
 -- Enable row-level security on every tenant/customer table.
 alter table public.sj_profiles enable row level security;
@@ -563,6 +590,24 @@ begin
   end loop;
 end;
 $$;
+
+-- Tenant and creator identity are immutable after insertion. Use explicit transfer workflows
+-- in a future audited RPC rather than allowing ordinary row updates to move records.
+do $
+declare
+  table_name text;
+begin
+  foreach table_name in array array[
+    'sj_vehicles','sj_service_records','sj_maintenance_reminders',
+    'sj_vehicle_inspections','sj_diagnostic_sessions',
+    'sj_diagnostic_dtc_events','sj_technical_documents'
+  ]
+  loop
+    execute format('drop trigger if exists %I on public.%I', table_name || '_protect_scope', table_name);
+    execute format('create trigger %I before update on public.%I for each row execute function public.sj_prevent_tenant_scope_change()', table_name || '_protect_scope', table_name);
+  end loop;
+end;
+$;
 
 -- The legacy per-user backup remains available. New backups may include inspections as well.
 alter table public.sj_user_backups
