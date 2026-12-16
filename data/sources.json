@@ -272,11 +272,13 @@
         "brand_definitions"
       ],
       "limitations": [
-        "Large record count does not prove OEM correctness",
-        "Published repository does not establish source citations for every definition"
+        "The upstream repository's own LEGAL.md states that the initial imported descriptions have undocumented collection provenance.",
+        "A public MIT license on the repository does not establish that every imported description was independently authored or cleared for redistribution.",
+        "The upstream project flags manufacturer tables as higher-risk and identifies a subset of Audi cause lists as possible copied repair text.",
+        "Do not bundle or present these definitions as OEM-verified; retain as a quarantined research lead pending source clarification and record-level validation."
       ],
       "attribution": "Wal33D/dtc-database",
-      "update_policy": "Cross-check every imported OEM-specific definition against primary manufacturer or regulatory documentation"
+      "update_policy": "Do not ingest into the distributable app until record-level originating sources, rights for the underlying text/database, and independent vehicle-specific accuracy review are documented."
     },
     {
       "id": "bmw_aos",
@@ -367,6 +369,50 @@
       ],
       "attribution": "Dr. Ing. h.c. F. Porsche AG; document-specific attribution and terms apply",
       "update_policy": "Register through the official PPN/PCSS process; purchase applicable access; secure a separate redistribution agreement before bundling data"
+    },
+    {
+      "id": "driveforge_vehicle_db",
+      "name": "DriveForge Labs vehicle-db manufacturer DTC candidate",
+      "url": "https://github.com/driveforgelabs/vehicle-db",
+      "artifact": "https://github.com/driveforgelabs/vehicle-db/tree/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/data/dtc",
+      "license": "Repository code/data are declared MIT; inherited DTC text originates from Wal33D/dtc-database and has an unresolved source-provenance gap.",
+      "license_url": "https://github.com/driveforgelabs/vehicle-db/blob/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/LEGAL.md",
+      "status": "quarantined_candidate_not_approved_for_distribution",
+      "scope": [
+        "generic_DTC",
+        "per_make_manufacturer_DTC",
+        "module_names"
+      ],
+      "limitations": [
+        "Pinned snapshot f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7 has 32 per-make TSV files plus generic data and module names.",
+        "The repository's LEGAL.md says the initial rows came from Wal33D/dtc-database@04c43d7 and the origin of those descriptions is undocumented.",
+        "The upstream legal notes identify manufacturer tables as higher risk and specifically flag some Audi cause-list text.",
+        "MIT licensing of the repository does not by itself resolve rights in the inherited third-party text or prove OEM correctness.",
+        "Not included in the SJ Maintenance APK; metadata/research only until provenance and redistribution clearance are resolved."
+      ],
+      "attribution": "DriveForge Labs vehicle-db; inherited upstream data identified as Wal33D/dtc-database@04c43d7",
+      "update_policy": "Pinned review snapshot only. Keep quarantined; require written upstream provenance/rights clarification and independent source/fitment review before any selected record can enter a redistributable bundle.",
+      "commit": "f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7"
+    },
+    {
+      "id": "sae_j2012_202509",
+      "name": "SAE J2012_202509 Diagnostic Trouble Code Definitions",
+      "url": "https://saemobilus.sae.org/standards/j2012_202509-diagnostic-trouble-code-definitions",
+      "license": "SAE proprietary paid standard; metadata reference only unless a separate license explicitly permits the intended use.",
+      "license_url": "https://saemobilus.sae.org/standards/j2012_202509-diagnostic-trouble-code-definitions",
+      "status": "metadata_only_paid_standard_not_for_data_bundle",
+      "scope": [
+        "standardized_DTC_definitions",
+        "manufacturer_reserved_DTC_ranges",
+        "standard_revision_metadata"
+      ],
+      "limitations": [
+        "The published product record identifies revision J2012_202509, revised 2025-09-01.",
+        "The standard document content is not included in SJ Maintenance.",
+        "Do not reproduce licensed standard text or tables without permission."
+      ],
+      "attribution": "SAE International, J2012_202509, Diagnostic Trouble Code Definitions, revised 2025-09-01.",
+      "update_policy": "Use as a reference to identify revision/scope only; obtain an appropriate SAE license before any extraction or redistribution."
     }
   ]
 }
