@@ -15,7 +15,8 @@ class AndroidWebViewSecurityTests(unittest.TestCase):
         self.assertIn("MIXED_CONTENT_NEVER_ALLOW", java)
         self.assertIn("setJavaScriptCanOpenWindowsAutomatically(false)", java)
         self.assertIn("setSupportMultipleWindows(false)", java)
-        self.assertIn("WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)", java)
+        self.assertIn("ApplicationInfo.FLAG_DEBUGGABLE", java)
+        self.assertIn("WebView.setWebContentsDebuggingEnabled(appIsDebuggable)", java)
 
     def test_webview_navigation_allows_only_local_assets_and_https_external_links(self):
         java = JAVA.read_text(encoding="utf-8")
