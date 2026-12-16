@@ -33,5 +33,9 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/001_sj_user_backups.sql
       - name: Apply SJ core multi-tenant migration
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
+      - name: Verify core migration can be safely re-applied
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
+      - name: Run static schema policy tests
+        run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
       - name: Verify tenant isolation, billing boundaries and diagnostic history
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_core_rls_integration.sql
