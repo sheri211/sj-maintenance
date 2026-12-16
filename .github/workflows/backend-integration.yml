@@ -22,11 +22,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install PostgreSQL 16 server and client
+      - name: Start preinstalled PostgreSQL 16
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-16 postgresql-client-16
-          sudo service postgresql start
+          psql --version
+          sudo systemctl start postgresql.service
           sudo -u postgres createdb sj_test
       - name: Bootstrap minimal Supabase auth roles for integration tests
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/bootstrap_supabase.sql
