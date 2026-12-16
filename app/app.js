@@ -321,7 +321,25 @@ $("pidForm").onsubmit=e=>{
 };
 
 function showJson(obj){return '<pre class="raw">'+esc(JSON.stringify(obj,null,2))+'</pre>'}
-window.SJVinResult=function(raw){let r;try{r=JSON.parse(raw)}catch(e){$("vinStatus").textContent="پاسخ سرویس قابل‌خواندن نیست.";return}if(!r.ok){$("vinStatus").textContent="خطا: "+(r.error||"نامشخص");return}const v=r.decoded||{};const fields=[["سازنده",v.Make],["مدل",v.Model],["سال مدل",v.ModelYear],["تیپ",v.Trim],["نوع بدنه",v.BodyClass],["موتور",v.EngineModel],["حجم موتور (لیتر)",v.DisplacementL],["سیلندر",v.EngineCylinders],["سوخت",v.FuelTypePrimary],["کشور سازنده",v.PlantCountry],["گیربکس",v.TransmissionStyle]];$("vinResult").innerHTML='<article class="item"><h3>'+esc((v.ModelYear||"")+" "+(v.Make||"")+" "+(v.Model||""))+'</h3>'+fields.filter(x=>x[1]).map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join("")+'</article><article class="item"><h3>فراخوان‌های ایمنی NHTSA</h3>'+showJson(r.recalls||r.recallLookupError||"داده‌ای برنگشت.")+'</article><article class="item"><p>'+esc(r.disclaimer||"")+'</p></article>';$("vinStatus").textContent="رمزگشایی انجام شد؛ جزئیات به‌دست‌آمده را با مشخصات بازار و برچسب خودرو تطبیق دهید."};
+function renderNhtsaComplaints(data,error){
+ if(error)return '<article class="item"><h3>گزارش شکایت مالکان NHTSA</h3><p>دریافت این بخش ناموفق بود: '+esc(error)+'</p></article>';
+ if(!data)return '<article class="item"><h3>گزارش شکایت مالکان NHTSA</h3><p>داده‌ای از سرویس دریافت نشد.</p></article>';
+ const rows=Array.isArray(data.results)?data.results:[];
+ const count=Number.isFinite(Number(data.count))?Number(data.count):rows.length;
+ const items=rows.slice(0,8).map(x=>{
+  const facts=[['گزارش ODI',x.odiNumber],['سازنده گزارش‌شده',x.manufacturer],['تاریخ ثبت',x.dateComplaintFiled],['تاریخ رخداد',x.dateOfIncident],['تصادف',x.crash],['آتش‌سوزی',x.fire],['آسیب‌دیدگان',x.numberOfInjuries],['فوتی‌ها',x.numberOfDeaths],['بخش خودرو',x.components]];
+  return '<div class="item"><div class="item-head"><h3>گزارش '+esc(x.odiNumber||'NHTSA ODI')+'</h3></div>'+facts.filter(y=>y[1]!==undefined&&y[1]!==null&&String(y[1])!=='').map(y=>'<p><b>'+esc(y[0])+':</b> '+esc(y[1])+'</p>').join('')+(x.summary?'<p>'+esc(String(x.summary).slice(0,700))+'</p>':'')+'</div>';
+ }).join('');
+ return '<article class="item"><h3>شکایت‌های ثبت‌شده مالکان (NHTSA ODI)</h3><p><b>'+count+'</b> گزارش در پایگاه برای ترکیب سال/برند/مدل انتخاب‌شده ثبت شده است. '+(data.truncated?'در این صفحه فقط بخشی از نتایج بازگردانده شده است.':'')+'</p><p class="muted">این آمار مخصوص بازار آمریکا است؛ شکایت‌ها گزارش کاربران‌اند و به‌تنهایی خرابی تأییدشده، نرخ خرابی یا فراخوان فعال این خودرو را اثبات نمی‌کنند.</p></article>'+(items||'<article class="item"><p>برای این ترکیب، گزارشی در پاسخ فعلی برنگشت؛ این به معنی نبود ایراد یا فراخوان در سایر منابع نیست.</p></article>');
+}
+window.SJVinResult=function(raw){
+ let r;try{r=JSON.parse(raw)}catch(e){$("vinStatus").textContent="پاسخ سرویس قابل‌خواندن نیست.";return}
+ if(!r.ok){$("vinStatus").textContent="خطا: "+(r.error||"نامشخص");return}
+ const v=r.decoded||{};
+ const fields=[["سازنده",v.Make],["مدل",v.Model],["سال مدل",v.ModelYear],["تیپ",v.Trim],["نوع بدنه",v.BodyClass],["موتور",v.EngineModel],["حجم موتور (لیتر)",v.DisplacementL],["سیلندر",v.EngineCylinders],["سوخت",v.FuelTypePrimary],["کشور سازنده",v.PlantCountry],["گیربکس",v.TransmissionStyle]];
+ $("vinResult").innerHTML='<article class="item"><h3>'+esc((v.ModelYear||"")+" "+(v.Make||"")+" "+(v.Model||""))+'</h3>'+fields.filter(x=>x[1]).map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join("")+'</article><article class="item"><h3>فراخوان‌های ایمنی NHTSA</h3>'+showJson(r.recalls||r.recallLookupError||"داده‌ای برنگشت.")+'</article>'+renderNhtsaComplaints(r.complaints,r.complaintLookupError)+'<article class="item"><p>'+esc(r.disclaimer||"")+'</p></article>';
+ $("vinStatus").textContent="رمزگشایی انجام شد؛ جزئیات را با مشخصات بازار و برچسب خودرو تطبیق دهید.";
+};
 $("vinForm").onsubmit=e=>{e.preventDefault();const vin=new FormData(e.target).get("vin").trim().toUpperCase();$("vinStatus").textContent="در حال ارتباط با NHTSA…";$("vinResult").innerHTML="";if(window.SJBridge){SJBridge.decodeVin(vin,"SJVinResult")}else{$("vinStatus").textContent="رمزگشایی VIN در نسخه وب سرور فعال نیست؛ از APK اندروید استفاده کنید."}};
 function obdCall(command){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);window.SJObdCommandResult=raw=>{clearTimeout(timer);try{const r=JSON.parse(raw);if(!r.ok)reject(Error(r.error||"OBD error"));else resolve(r.response||"")}catch(e){reject(e)}};SJBridge.sendObdCommand(command,"SJObdCommandResult")})}
 window.SJObdConnectionResult=function(raw){const r=JSON.parse(raw);$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok) $("obdStatus").textContent="متصل به "+(r.device||r.address)+" · "+r.state};
