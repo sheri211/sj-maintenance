@@ -154,3 +154,6 @@ The web build workflow creates an installable Progressive Web App package for su
 - Backend PostgreSQL integration workflow #24 passed migration application/re-application and two-user RLS/billing-boundary tests. This is not a deployed production Supabase service.
 - Web PWA workflow #8 passed manifest, service-worker, syntax and ZIP packaging checks. The ZIP package is browser-local and does not provide production cloud/API or native VCI functionality.
 - See [PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the current branch SHA, CI evidence, remaining work and owner-controlled dependencies.
+
+
+**Installation guide:** [Android APK and Web PWA installation](docs/INSTALLATION.md).
