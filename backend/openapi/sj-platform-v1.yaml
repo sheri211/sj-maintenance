@@ -921,9 +921,8 @@ components:
           type: string
           format: uuid
         vehicleId:
-          type: string
+          type: [string, "null"]
           format: uuid
-          nullable: true
         status:
           type: string
           enum: [created, running, completed, failed, cancelled]
@@ -945,9 +944,8 @@ components:
           type: string
           format: date-time
         endedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -1055,13 +1053,11 @@ components:
         label:
           type: string
         lastSeenAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         revokedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
     Entitlement:
       type: object
       required: [featureKey, startsAt]
@@ -1073,13 +1069,11 @@ components:
           type: string
           format: date-time
         expiresAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
         revokedAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
     PaymentOrder:
       type: object
       required: [id, planKey, amountMinor, currency, status]
