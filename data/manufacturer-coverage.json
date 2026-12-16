@@ -7,7 +7,7 @@
     "Audi",
     "Porsche"
   ],
-  "policy": "Coverage is tracked per model/generation/year/market/engine/transmission. No record is considered complete merely because a brand or model exists in the vehicle taxonomy.",
+  "policy": "Coverage is tracked per model/generation/year/market/engine/transmission. No record is considered complete merely because a brand or model exists in the vehicle taxonomy. Manufacturer-specific candidate repositories with unresolved source-chain evidence are quarantined and are not counted as ingested OEM coverage.",
   "domains": {
     "engine_transmission_specs": {
       "status": "not_yet_ingested",
