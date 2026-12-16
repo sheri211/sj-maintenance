@@ -3,7 +3,7 @@
 **Snapshot date:** 2026-12-17  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Current development branch:** `feature/deep-vehicle-systems`  
-**Development branch HEAD:** `f5065a29d7102e99ee2adee1be511d18ff67d238`  
+**Development branch HEAD:** `bef6c8921897184c3f30ab986aa168c148c8cbf2`  
 **Main branch:** `36854ef53e9c3820ef7633b1ac684b45a4f4a879` (unchanged)  
 **Pull Request:** #1 — open, Draft, not merged.
 
@@ -13,34 +13,34 @@
 
 | Deliverable | Version / run | Result | What the result proves |
 |---|---|---|---|
-| Android APK | 1.4.5 / versionCode 10 / Build #281 | Success | Android source validation, dataset and Python test gates, Gradle packaging and APK signature verification |
-| Web PWA | Workflow #8 | Success | JavaScript syntax, PWA manifest/offline-shell tests and installable ZIP assembly |
-| Backend schema | PostgreSQL workflow #24 | Success | Migrations 001 and 002 apply, migration 002 can be re-applied, static schema tests pass, and two-user RLS/billing/history integration tests pass |
+| Android APK | 1.4.5 / versionCode 10 / Build #287 | Success | Android source validation, dataset and Python test gates, Gradle packaging and APK signature verification |
+| Web PWA | Workflow #19 | Success | JavaScript syntax, PWA manifest/offline-shell tests and installable ZIP assembly |
+| Backend schema | PostgreSQL workflow #32 | Success | Migrations 001 and 002 apply, migration 002 can be re-applied, static schema tests pass, and two-user RLS/billing/history integration tests pass |
 
 ### Android artifact evidence
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49903280531
-- Artifact ID: `17049340441`.
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905069010
+- Artifact ID: `17048079816`.
 - Application ID: `com.sj.maintenance`.
 - Version: `1.4.5`.
 - Version code: `10`.
-- APK SHA-256: `cbaeb198bfde7fa5cfbc046eb70d560f060008a6c9c08b9c95e4f734626f7404`.
-- Signing certificate SHA-256: `a118e0066427ad6e585d379ceed4e96e42a9de1725bc00b5419cb350c9e6d133`.
+- APK SHA-256: `ab73dfe8ceb350c279197b1c3338688fa906b728d2b6e03b210fda5337cbafd8`.
+- Signing certificate SHA-256: `3f4bb36a131fd0f7f6511ffccf0dddd29dffce339845d5e90ed1cecc523055de`.
 - `stable_owner_signing=false`; the APK uses a runner-generated Android Debug certificate. It is not a production-signing identity and must not be assumed update-compatible with another installed package.
 
-The application source files used by Build #281 (`app/app.js`, `app/index.html`, `app/styles.css`, `app/build.gradle`, `MainActivity.java`, the shared icon source and the Android workflow) match the current development branch HEAD. Later commits in the same branch add documentation/API-contract and governance material, not different Android application source.
+The application source files used by Build #287 (`app/app.js`, `app/index.html`, `app/styles.css`, `app/build.gradle`, `MainActivity.java`, the shared icon source and the Android workflow) match the current development branch HEAD. Later commits in the same branch add documentation/API-contract and governance material, not different Android application source.
 
 ### Web PWA artifact evidence
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49903595897
-- Artifact ID: `17049085186`.
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905862668
+- Artifact ID: `17049211650`.
 - Workflow archive SHA-256: `1920b471c071da5e0b7dc58666f897a85c29f2720e765eadc59099b49e016a1c`.
 - The install package contains the application HTML/CSS/JavaScript, Web App Manifest, Service Worker and the owner's shared WebP icon.
 - It provides the browser-local/offline app shell on supported browsers over HTTPS/localhost. It is not a native desktop/mobile application and does not provide native VCI/Bluetooth access, a production cloud API or global synchronization.
 
 ### Backend PostgreSQL evidence
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49903595910
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49905862620
 - Migration 001 and the new multi-tenant migration 002 executed on PostgreSQL 16.
 - Migration 002 was applied a second time to check re-application/idempotency.
 - Static migration/policy tests passed.
@@ -103,3 +103,12 @@ These require accounts, credentials, approvals, hardware or legal agreements tha
 - The complete Super App is **not finished**.
 - Do not merge the Draft PR into `main`, call the product production-ready, or sell VIP professional diagnostic coverage until the applicable gates in `RELEASE_GATES.md` pass.
 - Do not uninstall an existing SJ app to test a Debug-signed APK unless the local data has been exported and safely checked.
+
+
+## Additional security and installation controls
+
+- Android WebView hardening and Content Security Policy are included in the 1.4.5 application source used by Build #287.
+- CodeQL is configured for Java/Kotlin, JavaScript/TypeScript and Python. The earlier Java/Kotlin scan failed because CodeQL's build step omitted Android asset generation; the current workflow now prepares the same assets and uses Gradle 8.9. Its latest run (#20) is in progress at the current branch snapshot, so no successful Java/Kotlin security result is claimed yet.
+- Dependabot is configured for Gradle and GitHub Actions weekly updates.
+- Dependency Review is intentionally skipped until repository Dependency Graph is enabled and the Actions variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is set. GitHub reported that Dependency Review is unsupported while Dependency Graph is disabled.
+- Installation instructions: [docs/INSTALLATION.md](INSTALLATION.md).
