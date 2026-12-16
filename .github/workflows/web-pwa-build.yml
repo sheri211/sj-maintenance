@@ -1,0 +1,53 @@
+name: Build SJ Maintenance Web PWA
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'tests/test_pwa_assets.py'
+      - '.github/workflows/web-pwa-build.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'tests/test_pwa_assets.py'
+      - '.github/workflows/web-pwa-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sj-maintenance-web-pwa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate JavaScript
+        run: node --check app/app.js
+      - name: Validate PWA manifest and offline shell
+        run: python -m unittest tests.test_pwa_assets -v
+      - name: Assemble web install package
+        run: |
+          set -euo pipefail
+          mkdir -p dist/sj-maintenance
+          cp app/index.html app/styles.css app/app.js app/manifest.webmanifest app/sw.js dist/sj-maintenance/
+          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > dist/sj-maintenance/icon.webp
+          file dist/sj-maintenance/icon.webp
+          test -s dist/sj-maintenance/icon.webp
+          cd dist
+          zip -qr SJ-Maintenance-Web-PWA.zip sj-maintenance
+      - name: Upload web PWA package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sj-maintenance-web-pwa
+          path: dist/SJ-Maintenance-Web-PWA.zip
+          if-no-files-found: error
+          retention-days: 30
