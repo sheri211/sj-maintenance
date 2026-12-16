@@ -1,0 +1,65 @@
+# SJ Maintenance — Capability Matrix
+
+This file is the source of truth for what the current repository actually does. Update it only with code references and test evidence.
+
+## Status definitions
+
+- **Implemented (code):** code path exists; does not imply real-world validation.
+- **CI-tested:** automated tests/build pass.
+- **Hardware-tested:** tested on named physical hardware/vehicle combination.
+- **Licensed:** commercial/legal rights verified for the relevant distribution.
+- **Released:** passed product release gates and is shipped as a supported capability.
+- **Planned / Not implemented:** target only.
+
+## Current development baseline
+
+| Area | Current status | Important limitation |
+|---|---|---|
+| Android application | Implemented; CI build tested | Not a cross-platform release |
+| Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
+| Vehicle records | Implemented | Current local model; not yet full global cloud domain |
+| Service history | Implemented | Local-first |
+| Reminders | Implemented | No verified OEM schedule engine |
+| Vehicle inspections | Implemented | User-entered condition log, not OEM-certified inspection |
+| Vehicle taxonomy | Integrated with pinned open datasets | Taxonomy is not full repair data or exact VIN fitment |
+| Engine/generation catalog | SQLite integration implemented | Source/license scope applies; coverage is not universal |
+| Generic OBD-II DTC/PID database | Offline data bundle implemented | Generic data, not full manufacturer-specific coverage |
+| ELM327 Bluetooth Classic | Code implemented | Physical adapter/vehicle validation remains pending in project notes |
+| OBD Mode 01 | Selected generic PIDs implemented | Not all PIDs or all ECUs |
+| Mode 02 Freeze Frame | Selected generic values implemented | Not universal/manufacturer-specific freeze frame |
+| VIN | NHTSA vPIC integration implemented | U.S. market source scope and decoder limitations |
+| Recalls/complaints | NHTSA data integration implemented | Complaints are not confirmed defects; eligibility is not inferred |
+| EPA configuration data | Offline U.S.-market bundle implemented | Not global fuel economy data |
+| Technical library | Local user-imported documents | Does not include a complete OEM manual corpus |
+| Core backup/restore | Implemented with validation | Must continue to test upgrades and restore across versions |
+| Android secure local storage | AES-GCM / Android Keystore path implemented | Requires ongoing threat review and recovery testing |
+| Supabase client integration | Client setup and SQL migration exist | No owner-controlled production project provisioned by repository |
+| Cloud account/backup | Partial client/schema foundation | Not a production backend or proven conflict-aware sync |
+| VIP subscription | Not implemented as production service | No production billing/entitlement system |
+| Payment gateway | Not integrated | Owner merchant onboarding required |
+| Professional UDS | Planned / partial not supported | No complete tested implementation |
+| CAN FD / DoIP / J2534 | Not supported as a released feature | Requires native adapters, compatible hardware and tests |
+| ECU programming/coding | Not supported as universal feature | Requires licensed OEM flows, VCI and recovery safety |
+| iOS / Desktop / Linux | Not implemented as production clients | Separate native/platform work required |
+| AI diagnostic assistant | Not implemented as validated product capability | Requires source-grounded retrieval and evaluation |
+| Workshop/Fleet/Marketplace | Not implemented as production modules | Planned |
+| Production security audit | Not completed | Independent review required |
+
+## Required capability record for future additions
+
+For each protocol/function, record:
+- Capability ID and version.
+- Operation risk: read-only / state-changing / security-authenticated / programming.
+- Platform and OS version.
+- Adapter manufacturer, model and firmware.
+- Transport and protocol version.
+- Vehicle make/model/year/market.
+- Engine, ECU hardware/software IDs.
+- Procedure and prerequisites.
+- Source and license.
+- Test fixture and test date.
+- Pass/fail evidence.
+- Known limitations.
+- Release channel and minimum app version.
+
+Never replace a limitation with a generic statement such as “supports all vehicles”.
