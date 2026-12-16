@@ -1,0 +1,56 @@
+name: Backend PostgreSQL integration
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'tests/test_supabase_core_migration.py'
+      - '.github/workflows/backend-integration.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'tests/test_supabase_core_migration.py'
+      - '.github/workflows/backend-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-migrations-and-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: sj_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sj_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: sj_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Bootstrap minimal Supabase auth roles for integration tests
+        run: psql --set ON_ERROR_STOP=1 --file backend/tests/bootstrap_supabase.sql
+      - name: Apply legacy per-user backup migration
+        run: psql --set ON_ERROR_STOP=1 --file backend/supabase/migrations/001_sj_user_backups.sql
+      - name: Apply SJ core multi-tenant migration
+        run: psql --set ON_ERROR_STOP=1 --file backend/supabase/migrations/002_sj_core_platform.sql
+      - name: Verify tenant isolation, billing boundaries and diagnostic history
+        run: psql --set ON_ERROR_STOP=1 --file backend/tests/sj_core_rls_integration.sql
