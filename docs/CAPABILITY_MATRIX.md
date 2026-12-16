@@ -16,6 +16,7 @@ This file is the source of truth for what the current repository actually does. 
 | Area | Current status | Important limitation |
 |---|---|---|
 | Android application | Implemented; CI build tested | Not a cross-platform release |
+| Web PWA app shell | Manifest, service worker and ZIP build workflow implemented | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
 | Service history | Implemented | Local-first |
