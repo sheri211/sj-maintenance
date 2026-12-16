@@ -143,3 +143,26 @@ The certificate is verified as an APK signature, but it is not the owner's persi
 - CodeQL workflow configured for Java/Kotlin, JavaScript/TypeScript and Python. Latest run #20 is pending/in progress; earlier Java/Kotlin analysis failures were due to missing generated Android assets and are not represented as a successful scan.
 - Dependabot weekly updates configured for Gradle and GitHub Actions.
 - Dependency Review is skipped until GitHub Dependency Graph is enabled and repository variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is configured.
+
+
+## Latest Android development build — 1.4.5 / Build #288
+
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49906440822
+- Artifact ID: `17048473076`.
+- SHA-256 of extracted APK: `e4b3b0feab1362e6d1aa20a0d9cca44b745209db460a4c55d6325ecdc382a1ec`.
+- Signing certificate SHA-256: `afdf67b7e80c9b4c21fdde298e9d2fa27ef94a45e33f06d701cc2a49a522d9c8`.
+- `stable_owner_signing=false`; runner-generated Debug signing is not a persistent owner release identity.
+- This build includes WebView file-origin restrictions, mixed-content blocking, release debugging controls and the application Content Security Policy.
+
+## Latest Web PWA — workflow #21
+
+- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49906449772
+- Artifact ID: `17050051792`.
+- GitHub artifact digest: `sha256:c6925995b2904b5b7a27b8a4f781a652bec6aff067c3b9356429d0ef4ee76ac7`.
+- Extracted PWA ZIP SHA-256: `1374a80d924f6f3ae877a677c8de238fbef5683a28731cace8c2c480dd1668f2`.
+
+## Latest backend and static security checks
+
+- PostgreSQL workflow #34: https://github.com/sheri211/sj-maintenance/actions/runs/49906449827 — migrations, idempotency, RLS and billing boundaries passed.
+- CodeQL #25: https://github.com/sheri211/sj-maintenance/actions/runs/49906449653 — Java/Kotlin, JavaScript/TypeScript and Python analysis completed successfully.
+- Dependency Review #8 was skipped because the repository Dependency Graph feature is not enabled; enable Dependency Graph and set `SJ_ENABLE_DEPENDENCY_REVIEW=true` to activate it.
