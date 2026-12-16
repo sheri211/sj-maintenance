@@ -15,8 +15,8 @@ This file is the source of truth for what the current repository actually does. 
 
 | Area | Current status | Important limitation |
 |---|---|---|
-| Android application | Implemented; CI build tested | Not a cross-platform release |
-| Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #8) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
+| Android application | Implemented; CI build #287 tested | Not a cross-platform release; current APK is Debug-signed, not owner-release-signed |
+| Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #19) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
 | Service history | Implemented | Local-first |
@@ -34,6 +34,7 @@ This file is the source of truth for what the current repository actually does. 
 | Technical library | Local user-imported documents | Does not include a complete OEM manual corpus |
 | Core backup/restore | Implemented with validation | Must continue to test upgrades and restore across versions |
 | Android secure local storage | AES-GCM / Android Keystore path implemented | Requires ongoing threat review and recovery testing |
+| Android WebView security | File-origin restrictions, no mixed content, no new windows, release debugging disabled, CSP; Build #287 passes | Requires continued threat review and device validation |
 | Supabase core schema migration 002 | Executed in PostgreSQL 16 CI; static and two-user RLS tests pass | Not deployed to an owner-controlled Supabase project; no production API or payment backend |
 | OBD bridge safety allowlist | CI-tested read-only command allowlist and ELM prompt completion | Physical ELM327/vehicle validation remains pending |
 | Supabase client integration | Client setup and SQL migration exist | No owner-controlled production project provisioned by repository |
@@ -47,6 +48,8 @@ This file is the source of truth for what the current repository actually does. 
 | iOS / Desktop / Linux | Not implemented as production clients | Separate native/platform work required |
 | AI diagnostic assistant | Not implemented as validated product capability | Requires source-grounded retrieval and evaluation |
 | Workshop/Fleet/Marketplace | Not implemented as production modules | Planned |
+| CodeQL static analysis | Workflows set up for Java/Kotlin, JavaScript/TypeScript and Python; latest run pending | Previous Java/Kotlin scan failed until Android asset preparation was added; latest result not yet verified |
+| Dependency Review | Workflow configured but skipped | GitHub Dependency Graph must be enabled and `SJ_ENABLE_DEPENDENCY_REVIEW=true` set |
 | Production security audit | Not completed | Independent review required |
 | Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #281) | Owner keystore and four protected GitHub Actions secrets required |
 
