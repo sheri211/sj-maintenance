@@ -347,6 +347,7 @@ document.addEventListener("click",async e=>{const id=e.target.dataset.deleteTech
 
 const TECH_BACKUP_SCHEMA="sj-maintenance-technical-library";
 const TECH_BACKUP_MAX_BYTES=40*1024*1024;
+const TECH_BACKUP_JSON_MAX_BYTES=60*1024*1024;
 function blobToBase64(blob){
  return new Promise((resolve,reject)=>{
   const reader=new FileReader();
@@ -389,6 +390,8 @@ $("exportTechBtn").onclick=async()=>{
   }
   const backup={schema:TECH_BACKUP_SCHEMA,version:1,createdAt:new Date().toISOString(),documentCount:documents.length,totalFileBytes:totalBytes,documents};
   const json=JSON.stringify(backup);
+  const jsonBytes=new Blob([json],{type:"application/json;charset=utf-8"}).size;
+  if(jsonBytes>TECH_BACKUP_JSON_MAX_BYTES)throw Error("حجم نسخه پشتیبان از سقف ۶۰ مگابایت بیشتر است؛ تعداد یا حجم فایل‌ها را کاهش بده و دوباره تلاش کن.");
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const filename="sj-technical-library-"+stamp+".json";
   const exportSuccess=documents.length+" مدرک و "+totalBytes.toLocaleString("fa-IR")+" بایت فایل در نسخه پشتیبان صادر شد. فایل دانلودشده را در محل امن نگه دار.";
