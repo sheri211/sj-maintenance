@@ -958,7 +958,7 @@ public class MainActivity extends Activity {
             executor.execute(() -> { JSONObject r = new JSONObject(); try {
                 if (!obdReady) throw new Exception("راه‌اندازی آداپتور تأیید نشده است؛ اتصال را دوباره بررسی کنید.");
                 String normalized = command == null ? "" : command.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
-                if (!normalized.matches("(?:03|0202|020C|020D|0205|0204)"))
+                if (!normalized.matches("(?:03|010C|010D|0105|0104|0202|020C|020D|0205|0204)"))
                     throw new Exception("این مسیر فقط فرمان‌های خواندنی استاندارد فعلی را می‌پذیرد.");
                 writeObd(normalized); String response = readObd(3500);
                 r.put("ok",true); r.put("command",normalized); r.put("operationClass","read_only"); r.put("response",response);
