@@ -17,7 +17,7 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
 - AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
 - Technical document library with user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
-- Separate technical-library JSON backup and restore, including imported PDF/image file contents, with a 40 MiB aggregate source-file limit; on Android the exported JSON uses the system Save As picker (up to 60 MiB encoded file), while browsers use the normal download path. This library backup is distinct from the vehicle/service-history and cloud record backups.
+- Separate technical-library JSON backup and restore, including imported PDF/image file contents, with a 40 MiB aggregate source-file limit. Before Android Save As or browser download, the final UTF-8 JSON payload is checked against the 60 MiB ceiling; oversize exports fail with a specific message. This library backup is distinct from the vehicle/service-history and cloud record backups.
 - Core vehicle/service/reminder backup supports a native Android Save As picker and a browser download fallback. Imported JSON is checked for file size, schema, per-record fields and duplicate IDs before it can replace local records; the 10 MiB export/import cap is enforced on both sides.
 - Android WebView file selection is wired to the native picker, so JSON restore and PDF/image imports can select files from the device's document providers.
 - Supabase email sign-up/sign-in and manual per-user cloud backup/restore client.
