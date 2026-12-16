@@ -14,9 +14,9 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 - Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
 - VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the agency-reported total and up to eight sampled records, and bounds the response to 50 records/selected fields. Complaints are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
-- VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the total count and up to eight sampled records, and limits the response to 50 records/selected fields. Complaint reports are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
 - Bluetooth Classic SPP connection to paired ELM327 adapters. The Android JavaScript bridge now accepts only the currently implemented read-only OBD requests (Mode 01 PIDs 0C/0D/05/04, selected Mode 02 freeze-frame PIDs and Mode 03 DTC read); it rejects clear-code and unknown commands, and treats missing ELM prompt completion as an error. This hardening is CI-tested but physical adapter/vehicle validation is still required.
 - Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
+- A sequential, page-local Live Data monitor for those four generic PIDs, with a 60-sample SVG trend, start/stop controls, a shared command queue and automatic stop on page exit/disconnect. Samples stay in page memory; no cloud history is claimed.
 - Standard OBD-II Mode 02 Freeze Frame reader requests the stored snapshot's triggering DTC (PID 02), engine RPM, vehicle speed, coolant temperature and calculated engine load. Unsupported or unavailable PIDs are reported explicitly; this is generic Mode 02 data, not manufacturer-specific extended freeze-frame coverage. Physical ELM327 validation is still pending.
 - AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
 - Technical document library with user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
@@ -74,7 +74,7 @@ The client supports Supabase email authentication and manual backup/restore. The
 ### Security
 Personal vehicle/service/reminder records are encrypted at rest on Android with AES-GCM and an Android Keystore key. Cloud refresh tokens are also encrypted. Encrypted files are written to a synced temporary file and replaced while retaining a recoverable previous copy; recovery authenticates current and previous copies before deciding which to retain. Legacy WebView localStorage records are deleted only after a successful encrypted migration. If secure storage cannot be read, local writes and cloud restore are blocked; unsaved in-memory edits are rolled back when persistence fails. The technical document library and non-secret Supabase project configuration are stored in the app's private WebView data area; they are not covered by the same encrypted record file. The technical library has its own export/restore path. Core and technical-library exports are plaintext JSON files after saving; protect the exported files and store them securely. Android backup is disabled. A device reset or app uninstall can remove local data, so keep exported backups.
 
-## Previous validation (Build #217)
+## Historical validation (Build #217)
 
 - Run: https://github.com/sheri211/sj-maintenance/actions/runs/49821211218
 - Commit: `405cb7d2cc5c16bfc5e7d13cfa38d7004af2f38b`
@@ -145,3 +145,12 @@ These documents distinguish existing code from planned work. A capability must n
 ## Web PWA package
 
 The web build workflow creates an installable Progressive Web App package for supported browsers. It caches the application shell for offline reopening; user data remains in browser storage on that device. The PWA does not provide Android Bluetooth/VCI access, the native SQLite vehicle catalog, a production cloud API, or professional OEM diagnostics. Those capabilities remain platform/backend/hardware-dependent.
+
+## Development build 1.4.5 — current verified snapshot
+
+- Version code 10 includes the ELM327 read-only bridge allowlist, prompt-complete response handling and the four-PID Live Data monitor.
+- Android Build #281 passed CI and produced a verified Debug APK. APK SHA-256: `cbaeb198bfde7fa5cfbc046eb70d560f060008a6c9c08b9c95e4f734626f7404`.
+- The build manifest reports `stable_owner_signing=false`. It is not safe to assume update compatibility with a previously installed package signed with another key.
+- Backend PostgreSQL integration workflow #24 passed migration application/re-application and two-user RLS/billing-boundary tests. This is not a deployed production Supabase service.
+- Web PWA workflow #8 passed manifest, service-worker, syntax and ZIP packaging checks. The ZIP package is browser-local and does not provide production cloud/API or native VCI functionality.
+- See [PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for the current branch SHA, CI evidence, remaining work and owner-controlled dependencies.
