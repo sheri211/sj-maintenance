@@ -149,7 +149,7 @@ The web build workflow creates an installable Progressive Web App package for su
 ## Development build 1.4.5 — current verified snapshot
 
 - Version code 10 includes the ELM327 read-only bridge allowlist, prompt-complete response handling and the four-PID Live Data monitor.
-- Android Build #281 passed CI and produced a verified Debug APK. APK SHA-256: `cbaeb198bfde7fa5cfbc046eb70d560f060008a6c9c08b9c95e4f734626f7404`.
+- Android Build #288 passed CI and produced a verified Debug APK. APK SHA-256: `e4b3b0feab1362e6d1aa20a0d9cca44b745209db460a4c55d6325ecdc382a1ec`.
 - The build manifest reports `stable_owner_signing=false`. It is not safe to assume update compatibility with a previously installed package signed with another key.
 - Backend PostgreSQL integration workflow #24 passed migration application/re-application and two-user RLS/billing-boundary tests. This is not a deployed production Supabase service.
 - Web PWA workflow #8 passed manifest, service-worker, syntax and ZIP packaging checks. The ZIP package is browser-local and does not provide production cloud/API or native VCI functionality.
@@ -157,3 +157,12 @@ The web build workflow creates an installable Progressive Web App package for su
 
 
 **Installation guide:** [Android APK and Web PWA installation](docs/INSTALLATION.md).
+
+
+## Latest security validation
+
+- Android WebView hardening and Content Security Policy are included in Build #288.
+- CodeQL workflow #25 passed for Java/Kotlin, JavaScript/TypeScript and Python: https://github.com/sheri211/sj-maintenance/actions/runs/49906449653
+- PostgreSQL integration workflow #34 passed: https://github.com/sheri211/sj-maintenance/actions/runs/49906449827
+- Dependency Review remains skipped until GitHub Dependency Graph is enabled and repository variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is set.
+- Installation instructions: [docs/INSTALLATION.md](docs/INSTALLATION.md).
