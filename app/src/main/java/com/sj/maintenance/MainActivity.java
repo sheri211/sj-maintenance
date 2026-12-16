@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
             connection.setReadTimeout(90000);
             connection.setInstanceFollowRedirects(true);
             connection.setUseCaches(false);
-            connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.4.3");
+            connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.4.4");
             connection.setRequestProperty("Accept", "application/octet-stream");
             connection.connect();
             if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
