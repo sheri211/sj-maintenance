@@ -24,7 +24,7 @@ This file is the source of truth for what the current repository actually does. 
 | Vehicle taxonomy | Integrated with pinned open datasets | Taxonomy is not full repair data or exact VIN fitment |
 | Engine/generation catalog | SQLite integration implemented | Source/license scope applies; coverage is not universal |
 | Generic OBD-II DTC/PID database | Offline data bundle implemented | Generic data, not full manufacturer-specific coverage |
-| ELM327 Bluetooth Classic | Code implemented | Physical adapter/vehicle validation remains pending in project notes |
+| ELM327 Bluetooth Classic | Implemented; read-only bridge allowlist and prompt-complete response handling CI-tested | Physical adapter/vehicle validation remains pending; generic bridge rejects clear-code and unknown commands |
 | OBD Mode 01 | Selected generic PIDs implemented | Not all PIDs or all ECUs |
 | Mode 02 Freeze Frame | Selected generic values implemented | Not universal/manufacturer-specific freeze frame |
 | VIN | NHTSA vPIC integration implemented | U.S. market source scope and decoder limitations |
@@ -33,6 +33,8 @@ This file is the source of truth for what the current repository actually does. 
 | Technical library | Local user-imported documents | Does not include a complete OEM manual corpus |
 | Core backup/restore | Implemented with validation | Must continue to test upgrades and restore across versions |
 | Android secure local storage | AES-GCM / Android Keystore path implemented | Requires ongoing threat review and recovery testing |
+| Supabase core schema migration 002 | Executed in PostgreSQL 16 CI; static and two-user RLS tests pass | Not deployed to an owner-controlled Supabase project; no production API or payment backend |
+| OBD bridge safety allowlist | CI-tested read-only command allowlist and ELM prompt completion | Physical ELM327/vehicle validation remains pending |
 | Supabase client integration | Client setup and SQL migration exist | No owner-controlled production project provisioned by repository |
 | Cloud account/backup | Partial client/schema foundation | Not a production backend or proven conflict-aware sync |
 | VIP subscription | Not implemented as production service | No production billing/entitlement system |
