@@ -36,7 +36,8 @@ class AndroidExecutorIsolationTests(unittest.TestCase):
         self.assertIn("private void connectObd(String address, String callbackName)", java)
         self.assertIn("executor.execute(() -> {", java)
         self.assertIn("decodeVinAndRecalls(vin)", java)
-        self.assertIn("writeObd(command.trim().toUpperCase())", java)
+        self.assertIn("writeObd(normalized)", java)
+        self.assertIn("normalized.matches(\"(?:03|0202|020C|020D|0205|0204)\")", java)
 
 
 if __name__ == "__main__":
