@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[]};
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[]};
 let secureMigrationPending=false,secureStorageFatal=false;
 function load(){
  try{
@@ -63,14 +63,26 @@ function showPage(id){document.querySelectorAll(".page").forEach(x=>x.classList.
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>$(b.dataset.cancel).classList.add("hidden"));
 function fillVehicleSelects(){document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{const old=s.value;s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+v.id+'">'+esc(v.make+' '+v.model+' '+(v.year||""))+'</option>').join("");if(data.vehicles.some(v=>v.id===old))s.value=old})}
+const inspectionLabels={brakes:"ترمزها",tires:"لاستیک‌ها",lights:"چراغ‌ها",fluids:"مایعات و روغن‌ها",leaks:"نشتی‌ها",battery:"باتری",steering:"فرمان و تعلیق",safety:"تجهیزات ایمنی"};
+const inspectionStates={not_checked:["بررسی نشده","inspection-unchecked"],good:["سالم","inspection-good"],monitor:["نیازمند پیگیری","inspection-monitor"],repair:["نیازمند اقدام","inspection-repair"]};
+function renderInspectionRecord(x){
+ const v=data.vehicles.find(row=>row.id===x.vehicleId);
+ const checks=Object.entries(x.checks||{}).filter(([key,state])=>inspectionLabels[key]&&inspectionStates[state]);
+ const flagged=checks.filter(([,state])=>state==="monitor"||state==="repair").length;
+ const summary=flagged?flagged+" مورد نیازمند رسیدگی":checks.length?"بدون مورد نیازمند رسیدگی در موارد ثبت‌شده":"چک‌لیست تکمیل نشده";
+ const pills=checks.map(([key,state])=>'<span class="inspection-pill '+inspectionStates[state][1]+'">'+esc(inspectionLabels[key])+": "+esc(inspectionStates[state][0])+'</span>').join("");
+ return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(x.date||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
+}
 function renderAll(){
  $("mVehicles").textContent=data.vehicles.length;$("mServices").textContent=data.services.length;$("mReminders").textContent=data.reminders.filter(x=>!x.done).length;
  $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0));
+ $("mInspections").textContent=data.inspections.length;
  $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>'<article class="item"><div class="item-head"><h3>'+esc(v.make)+' '+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+v.id+'">حذف</button></div><p>سال: '+esc(v.year||"—")+' · موتور: '+esc(v.engine||"—")+'</p><p>پلاک/شناسه: '+esc(v.plate||"—")+' · کیلومتر: '+money(v.odometer)+'</p></article>').join(""):empty("خودرویی ثبت نشده است.");
  $("serviceList").innerHTML=data.services.length?data.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const v=data.vehicles.find(x=>x.id===s.vehicleId);return '<article class="item"><div class="item-head"><h3>'+esc(s.type)+'</h3><button class="danger" data-delete-service="'+s.id+'">حذف</button></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · '+esc(s.date)+' · '+money(s.cost)+'</p><p>کیلومتر: '+esc(s.odometer||"—")+'</p><p>'+esc(s.notes||"بدون توضیحات")+'</p></article>'}).join(""):empty("سابقه‌ای ثبت نشده است.");
  $("reminderList").innerHTML=data.reminders.length?data.reminders.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(r=>{const v=data.vehicles.find(x=>x.id===r.vehicleId);return '<article class="item"><div class="item-head"><h3 class="'+(r.done?"done":"")+'">'+esc(r.title)+'</h3><div><button class="ghost" data-toggle-reminder="'+r.id+'">'+(r.done?"بازگشایی":"انجام شد")+'</button> <button class="danger" data-delete-reminder="'+r.id+'">حذف</button></div></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · تاریخ: '+esc(r.dueDate||"—")+' · کیلومتر: '+esc(r.dueKm||"—")+'</p></article>'}).join(""):empty("یادآوری وجود ندارد.");
- const recent=[...data.services.map(x=>({...x,kind:"service"})),...data.reminders.map(x=>({...x,kind:"reminder"}))].sort((a,b)=>(b.date||b.dueDate||"").localeCompare(a.date||a.dueDate||"")).slice(0,5);
- $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.title)+'</b><span>'+esc(x.date||x.dueDate||"")+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
+ $("inspectionList").innerHTML=data.inspections.length?data.inspections.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(renderInspectionRecord).join(""):empty("هنوز بازرسی‌ای ثبت نشده است.");
+ const recent=[...data.services.map(x=>({...x,kind:"service"})),...data.reminders.map(x=>({...x,kind:"reminder"})),...data.inspections.map(x=>({...x,kind:"inspection",title:"بازرسی خودرو"}))].sort((a,b)=>(b.date||b.dueDate||"").localeCompare(a.date||a.dueDate||"")).slice(0,5);
+ $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.kind==="inspection"?"بازرسی خودرو":x.title)+'</b><span>'+esc(x.date||x.dueDate||"")+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
  fillVehicleSelects();
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
@@ -79,7 +91,9 @@ $("addServiceBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک
 $("serviceForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get("vehicleId"))return;data.services.push({id:uid(),vehicleId:f.get("vehicleId"),date:f.get("date"),type:f.get("type"),odometer:f.get("odometer"),cost:f.get("cost"),notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
 $("addReminderBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("reminderForm").classList.remove("hidden")};
 $("reminderForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.reminders.push({id:uid(),vehicleId:f.get("vehicleId"),title:f.get("title"),dueDate:f.get("dueDate"),dueKm:f.get("dueKm"),done:false});e.target.reset();e.target.classList.add("hidden");save()};
-document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
+$("addInspectionBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return} $("inspectionForm").classList.remove("hidden");$("inspectionForm").scrollIntoView({behavior:"smooth",block:"center"})};
+$("inspectionForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const vehicleId=f.get("vehicleId");if(!vehicleId)return;const keys=Object.keys(inspectionLabels);const checks={};for(const key of keys){const value=f.get(key)||"not_checked";if(!Object.prototype.hasOwnProperty.call(inspectionStates,value)){alert("وضعیت یکی از موارد بازرسی معتبر نیست.");return}checks[key]=value}data.inspections.push({id:uid(),vehicleId,date:f.get("date"),odometer:f.get("odometer"),checks,notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
+document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);data.inspections=data.inspections.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.deleteInspection){data.inspections=data.inspections.filter(x=>x.id!==t.dataset.deleteInspection);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
 function catalogStatus(t){$("catalogStatus").textContent=t}
 
 function epaNumber(value, digits=1){return value===null||value===undefined||value===""?"—":Number(value).toLocaleString(language==="fa"?"fa-IR":"en-US",{maximumFractionDigits:digits})}
@@ -220,7 +234,9 @@ function createCoreBackupText(){
 }
 function validateCoreBackupData(value){
  if(!value||typeof value!=="object"||Array.isArray(value))throw Error("ساختار داده پشتیبان معتبر نیست.");
- for(const key of ["vehicles","services","reminders"]){
+ const keys=["vehicles","services","reminders","inspections"];
+ for(const key of keys){
+  if(key==="inspections"&&value[key]===undefined)continue;
   if(!Array.isArray(value[key]))throw Error("بخش "+key+" در پشتیبان وجود ندارد یا معتبر نیست.");
   if(value[key].length>100000)throw Error("تعداد رکوردهای "+key+" از حد مجاز بیشتر است.");
   const ids=new Set();
@@ -233,9 +249,17 @@ function validateCoreBackupData(value){
    if(key==="vehicles"&&(typeof row.make!=="string"||typeof row.model!=="string"))throw Error("برند یا مدل خودرو در رکورد "+(i+1)+" معتبر نیست.");
    if(key==="services"&&(typeof row.vehicleId!=="string"||typeof row.type!=="string"))throw Error("سابقه سرویس شماره "+(i+1)+" معتبر نیست.");
    if(key==="reminders"&&(typeof row.vehicleId!=="string"||typeof row.title!=="string"))throw Error("یادآور شماره "+(i+1)+" معتبر نیست.");
+   if(key==="inspections"){
+    if(typeof row.vehicleId!=="string"||!row.vehicleId.trim()||typeof row.date!=="string"||!row.date.trim())throw Error("بازرسی شماره "+(i+1)+" خودرو یا تاریخ معتبر ندارد.");
+    if(!row.checks||typeof row.checks!=="object"||Array.isArray(row.checks))throw Error("چک‌لیست بازرسی شماره "+(i+1)+" معتبر نیست.");
+    for(const [check,status] of Object.entries(row.checks)){
+     if(!Object.prototype.hasOwnProperty.call(inspectionLabels,check)||!Object.prototype.hasOwnProperty.call(inspectionStates,status))throw Error("وضعیت یک مورد در بازرسی شماره "+(i+1)+" معتبر نیست.");
+    }
+    if(row.notes!==undefined&&typeof row.notes!=="string")throw Error("یادداشت بازرسی شماره "+(i+1)+" معتبر نیست.");
+   }
   }
  }
- return {vehicles:value.vehicles,services:value.services,reminders:value.reminders};
+ return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[]};
 }
 $("exportBtn").onclick=()=>{try{$("backupText").value=createCoreBackupText();$("backupStatus").textContent="متن پشتیبان آماده شد؛ می‌توانی آن را کپی یا بررسی کنی."}catch(err){$("backupStatus").textContent="ساخت پشتیبان ناموفق: "+err.message}};
 $("downloadBackupBtn").onclick=()=>{
@@ -273,7 +297,7 @@ $("importFile").onchange=async e=>{
   const backup=JSON.parse(await file.text());
   if(backup.schema!==CORE_BACKUP_SCHEMA||backup.version!==1)throw Error("نسخه یا قالب فایل پشتیبان پشتیبانی نمی‌شود.");
   const candidate=validateCoreBackupData(backup.data);
-  const count=candidate.vehicles.length+candidate.services.length+candidate.reminders.length;
+  const count=candidate.vehicles.length+candidate.services.length+candidate.reminders.length+candidate.inspections.length;
   if(!confirm("اطلاعات فعلی با "+count+" رکورد موجود در فایل جایگزین شود؟ قبل از تأیید، از اطلاعات فعلی پشتیبان بگیر."))return;
   const previousData=data;
   data=candidate;
