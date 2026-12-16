@@ -13,6 +13,7 @@ class BrandAssetTests(unittest.TestCase):
         self.assertGreater(len(artwork), 1024)
         self.assertEqual(artwork[:4], b"RIFF")
         self.assertEqual(artwork[8:12], b"WEBP")
+        self.assertEqual(int.from_bytes(artwork[4:8], "little") + 8, len(artwork))
 
         workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
         manifest = (ROOT / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
