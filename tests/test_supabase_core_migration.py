@@ -1,0 +1,55 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "backend" / "supabase" / "migrations" / "002_sj_core_platform.sql"
+
+
+class SupabaseCoreMigrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
+
+    def test_core_tables_exist_and_enable_rls(self):
+        tables = [
+            "sj_profiles", "sj_organizations", "sj_organization_members",
+            "sj_vehicles", "sj_service_records", "sj_maintenance_reminders",
+            "sj_vehicle_inspections", "sj_diagnostic_sessions",
+            "sj_diagnostic_dtc_events", "sj_technical_documents",
+            "sj_device_registrations", "sj_subscriptions", "sj_entitlements",
+            "sj_payment_orders", "sj_payment_provider_events", "sj_audit_events",
+        ]
+        for table in tables:
+            with self.subTest(table=table):
+                self.assertIn(f"create table if not exists public.{table}", self.sql)
+                self.assertIn(f"alter table public.{table} enable row level security", self.sql)
+
+    def test_sensitive_billing_and_audit_tables_are_not_client_writable(self):
+        self.assertIn("revoke all on public.sj_payment_provider_events, public.sj_audit_events", self.sql)
+        self.assertIn("grant all on public.sj_payment_provider_events, public.sj_audit_events to service_role", self.sql)
+        self.assertNotIn("grant insert, update, delete on public.sj_subscriptions", self.sql)
+        self.assertNotIn("grant insert, update, delete on public.sj_entitlements", self.sql)
+        self.assertNotIn("grant insert, update, delete on public.sj_payment_orders", self.sql)
+
+    def test_org_creation_is_atomic_and_role_functions_are_secured(self):
+        self.assertIn("create or replace function public.sj_create_organization", self.sql)
+        self.assertIn("security definer", self.sql)
+        self.assertIn("set search_path = public, pg_temp", self.sql)
+        self.assertIn("revoke all on function public.sj_create_organization(text) from public", self.sql)
+        self.assertIn("grant execute on function public.sj_create_organization(text) to authenticated", self.sql)
+
+    def test_vehicle_identifiers_are_ciphertext_and_keyed_lookup_only(self):
+        self.assertIn("vin_ciphertext bytea", self.sql)
+        self.assertIn("vin_lookup_hmac bytea", self.sql)
+        self.assertIn("plate_ciphertext bytea", self.sql)
+        self.assertNotRegex(self.sql, r"\bvin\s+text\b")
+        self.assertNotRegex(self.sql, r"\blicense_plate\s+text\b")
+
+    def test_legacy_backup_default_is_extended_without_removing_old_rows(self):
+        self.assertIn("alter table public.sj_user_backups", self.sql)
+        self.assertIn('"inspections":[]', self.sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
