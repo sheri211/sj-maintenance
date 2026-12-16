@@ -21,8 +21,8 @@ class AndroidReleaseVersionTests(unittest.TestCase):
 
     def test_expected_development_version_is_1_4_1_code_6(self):
         gradle = (ROOT / "app" / "build.gradle").read_text(encoding="utf-8")
-        self.assertIn("versionName '1.4.1'", gradle)
-        self.assertIn("versionCode 6", gradle)
+        self.assertIn("versionName '1.4.2'", gradle)
+        self.assertIn("versionCode 7", gradle)
 
 
 if __name__ == "__main__":
