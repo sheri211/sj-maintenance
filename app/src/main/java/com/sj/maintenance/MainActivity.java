@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     private volatile JSONObject vehicleTaxonomyCache;
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
+    private volatile boolean obdReady = false;
     private static final int REQUEST_SAVE_JSON_BACKUP = 741;
     private static final int REQUEST_OPEN_APP_FILE = 742;
     private ValueCallback<Uri[]> pendingFileChooserCallback;
@@ -635,14 +636,27 @@ public class MainActivity extends Activity {
                 BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                 if (adapter == null) throw new Exception("این دستگاه Bluetooth ندارد.");
                 if (!adapter.isEnabled()) throw new Exception("بلوتوث گوشی خاموش است.");
+                obdReady = false;
                 BluetoothDevice device = adapter.getRemoteDevice(address);
                 BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
                 socket.connect();
                 BluetoothSocket old = obdSocket; if (old != null) try { old.close(); } catch (Exception ignored) {}
                 obdSocket = socket;
                 obdState = "متصل به " + device.getName();
-                try { writeObd("ATZ"); Thread.sleep(900); writeObd("ATE0"); readObd(1500); writeObd("ATL0"); readObd(1500); writeObd("ATS0"); readObd(1500); writeObd("ATH0"); readObd(1500); writeObd("ATSP0"); readObd(2500); } catch (Exception initError) { obdState = "اتصال برقرار شد؛ راه‌اندازی ELM327 نیازمند بررسی است: " + initError.getMessage(); }
-                result.put("ok", true); result.put("state", obdState); result.put("device", device.getName()); result.put("address", address);
+                try {
+                    writeObd("ATZ"); readObd(3000);
+                    writeObd("ATE0"); readObd(1500);
+                    writeObd("ATL0"); readObd(1500);
+                    writeObd("ATS0"); readObd(1500);
+                    writeObd("ATH0"); readObd(1500);
+                    writeObd("ATSP0"); readObd(2500);
+                    obdReady = true;
+                    obdState = "آداپتور ELM327 آماده دریافت فرمان‌های خواندنی است.";
+                } catch (Exception initError) {
+                    obdReady = false;
+                    obdState = "بلوتوث متصل است اما راه‌اندازی ELM327 تأیید نشد: " + initError.getMessage();
+                }
+                result.put("ok", true); result.put("protocolReady", obdReady); result.put("state", obdState); result.put("device", device.getName()); result.put("address", address);
             } catch (Exception e) {
                 obdState = "اتصال ناموفق: " + e.getMessage();
                 resultPut(result, "ok", false); resultPut(result, "state", obdState);
@@ -659,11 +673,23 @@ public class MainActivity extends Activity {
     private synchronized String readObd(long timeoutMs) throws Exception {
         BluetoothSocket s = obdSocket; if (s == null || !s.isConnected()) throw new Exception("آداپتور متصل نیست.");
         InputStream in = s.getInputStream(); StringBuilder b = new StringBuilder(); long end = System.currentTimeMillis() + timeoutMs;
+        boolean promptReceived = false;
         while (System.currentTimeMillis() < end) {
-            if (in.available() > 0) { int ch = in.read(); if (ch < 0) break; if (ch == '>') break; if (ch != '\r' && ch != '\n') b.append((char)ch); }
-            else Thread.sleep(30);
+            if (in.available() > 0) {
+                int ch = in.read();
+                if (ch < 0) break;
+                if (ch == '>') { promptReceived = true; break; }
+                if (ch != '\r' && ch != '\n') b.append((char)ch);
+            } else Thread.sleep(30);
         }
-        return b.toString().trim();
+        if (!promptReceived) {
+            throw new Exception(b.length() == 0
+                ? "مهلت دریافت پاسخ از آداپتور تمام شد."
+                : "پاسخ آداپتور ناقص است؛ نشانگر پایان پاسخ دریافت نشد.");
+        }
+        String response = b.toString().trim();
+        if (response.isEmpty()) throw new Exception("آداپتور پاسخ خالی برگرداند.");
+        return response;
     }
 
     public class Bridge {
@@ -930,12 +956,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void connectObdBluetooth(String address, String callbackName) { connectObd(address, callbackName); }
         @JavascriptInterface public void sendObdCommand(String command, String callbackName) {
             executor.execute(() -> { JSONObject r = new JSONObject(); try {
-                if (command == null || !command.matches("[A-Za-z0-9 ]{1,16}")) throw new Exception("فرمان نامعتبر است.");
-                writeObd(command.trim().toUpperCase()); String response = readObd(3500);
-                r.put("ok",true); r.put("command",command); r.put("response",response);
+                if (!obdReady) throw new Exception("راه‌اندازی آداپتور تأیید نشده است؛ اتصال را دوباره بررسی کنید.");
+                String normalized = command == null ? "" : command.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
+                if (!normalized.matches("(?:03|0202|020C|020D|0205|0204)"))
+                    throw new Exception("این مسیر فقط فرمان‌های خواندنی استاندارد فعلی را می‌پذیرد.");
+                writeObd(normalized); String response = readObd(3500);
+                r.put("ok",true); r.put("command",normalized); r.put("operationClass","read_only"); r.put("response",response);
             } catch(Exception e) { resultPut(r,"ok",false); resultPut(r,"error",e.getMessage()); } callback(callbackName,r); });
         }
-        @JavascriptInterface public void disconnectObd() { try { BluetoothSocket s=obdSocket; obdSocket=null; if(s!=null)s.close(); obdState="آداپتور قطع شد"; } catch(Exception e){obdState="خطا در قطع اتصال: "+e.getMessage();} }
+        @JavascriptInterface public void disconnectObd() { try { obdReady=false; BluetoothSocket s=obdSocket; obdSocket=null; if(s!=null)s.close(); obdState="آداپتور قطع شد"; } catch(Exception e){obdState="خطا در قطع اتصال: "+e.getMessage();} }
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent resultData) {
