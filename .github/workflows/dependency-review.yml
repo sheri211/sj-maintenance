@@ -20,6 +20,8 @@ permissions:
 
 jobs:
   dependency-review:
+    # Enable repository Dependency Graph first, then set this Actions variable to true.
+    if: vars.SJ_ENABLE_DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
