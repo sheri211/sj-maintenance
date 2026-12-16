@@ -34,7 +34,22 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
+      - name: Set up Java for Android Gradle analysis
+        if: matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up project Gradle version
+        if: matrix.language == 'java-kotlin'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build Android project for CodeQL
+        if: matrix.language == 'java-kotlin'
+        run: gradle --no-daemon clean assembleDebug
       - name: Autobuild
+        if: matrix.language != 'java-kotlin'
         uses: github/codeql-action/autobuild@v3
       - name: Analyze
         uses: github/codeql-action/analyze@v3
