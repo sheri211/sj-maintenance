@@ -80,7 +80,9 @@ jobs:
           echo "stable=true" >> "$GITHUB_OUTPUT"
       - name: Prepare Android assets
         run: |
-          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/assets app/src/main/res/mipmap-nodpi
+          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.webp
+          cp app/src/main/res/mipmap-nodpi/ic_launcher.webp app/src/main/assets/icon.webp
           cp app/index.html app/src/main/assets/index.html
           cp app/styles.css app/src/main/assets/styles.css
           cp app/app.js app/src/main/assets/app.js
