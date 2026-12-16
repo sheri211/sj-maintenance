@@ -15,7 +15,7 @@ This file is the source of truth for what the current repository actually does. 
 
 | Area | Current status | Important limitation |
 |---|---|---|
-| Android application | Implemented; CI build #287 tested | Not a cross-platform release; current APK is Debug-signed, not owner-release-signed |
+| Android application | Implemented; CI build #288 tested | Not a cross-platform release; current APK is Debug-signed, not owner-release-signed |
 | Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #19) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
@@ -48,10 +48,10 @@ This file is the source of truth for what the current repository actually does. 
 | iOS / Desktop / Linux | Not implemented as production clients | Separate native/platform work required |
 | AI diagnostic assistant | Not implemented as validated product capability | Requires source-grounded retrieval and evaluation |
 | Workshop/Fleet/Marketplace | Not implemented as production modules | Planned |
-| CodeQL static analysis | Workflows set up for Java/Kotlin, JavaScript/TypeScript and Python; latest run pending | Previous Java/Kotlin scan failed until Android asset preparation was added; latest result not yet verified |
-| Dependency Review | Workflow configured but skipped | GitHub Dependency Graph must be enabled and `SJ_ENABLE_DEPENDENCY_REVIEW=true` set |
+| CodeQL static analysis | Workflow #25 passed for Java/Kotlin, JavaScript/TypeScript and Python | Static analysis only; not a penetration test or security certification |
+| Dependency Review | Workflow #8 skipped by configuration | Enable GitHub Dependency Graph and set `SJ_ENABLE_DEPENDENCY_REVIEW=true` |
 | Production security audit | Not completed | Independent review required |
-| Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #281) | Owner keystore and four protected GitHub Actions secrets required |
+| Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #288) | Owner keystore and four protected GitHub Actions secrets required |
 
 ## Required capability record for future additions
 
