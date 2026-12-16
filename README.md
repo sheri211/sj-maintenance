@@ -2,11 +2,11 @@
 
 Android-first, local-first vehicle maintenance and diagnostics workspace.
 
-**Current development build:** 1.4.3 (`versionCode 8`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+**Current development build:** 1.4.4 (`versionCode 9`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
 
 ## Implemented in this branch
 
-- Garage, service history, reminders and dashboard.
+- Garage, service history, reminders, vehicle-condition inspection checklists and dashboard. Inspection records support per-system status, odometer/date, notes, secure local persistence and backup/restore; they do not claim OEM inspection certification.
 - Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.
 - Vehicle catalog detail view for the ODbL SQLite snapshot: model years, generations and typed engine/powertrain fields are exposed per selected make/model, with raw EAV engine specifications available on demand. These are upstream database records, not OEM-verified or VIN-specific fitment.
 - A manual retry control is available when the first-run 60 MB vehicle database download fails; the status badge distinguishes taxonomy availability from the generation/engine database state.
@@ -109,3 +109,11 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md) and [data/sources.json](data/sources.js
 - Official launcher artwork: the owner-approved glossy black rounded-square tile with the metallic silver SJ monogram, streamlined car silhouette, restrained red accent and `MAINTENANCE` wordmark. The supplied 512 × 512 WebP artwork is the single source used for both Android launcher and web favicon.
 - Android CI decodes the checked-in Base64 WebP into `mipmap-nodpi/ic_launcher.webp` and the WebView asset `icon.webp`; the Android manifest points both `icon` and `roundIcon` to that launcher resource.
 - The former warm-porcelain SJ vector is no longer the active launcher or browser icon.
+
+
+## Development build 1.4.4
+
+- Version code 9 adds a vehicle-condition inspection log with user-entered status for brakes, tyres, lights, fluids, leaks, battery, steering/suspension and safety/visibility checks.
+- Inspections are included in encrypted Android core-data persistence and core JSON/cloud backup. Legacy backups created before inspections remain importable; their inspection collection defaults to empty.
+- No generic or OEM inspection interval is inferred. This is a user-entered condition record, not an OEM service schedule or a substitute for professional inspection.
+- The launcher and web icon use the owner-uploaded image as one common 512 × 512 WebP source.
