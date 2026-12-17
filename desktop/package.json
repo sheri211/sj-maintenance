@@ -1,0 +1,79 @@
+{
+  "name": "sj-maintenance-desktop",
+  "productName": "SJ Maintenance",
+  "version": "1.5.0",
+  "description": "SJ Maintenance for Windows, macOS and Linux",
+  "author": {
+    "name": "SJ Maintenance",
+    "email": "sheri211@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/sheri211/sj-maintenance",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-web": "python3 ../scripts/prepare_web_assets.py web --with-data",
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.sj.maintenance.desktop",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SJ-Maintenance-${version}-Windows-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "SJ-Maintenance-${version}-Windows-Portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "SJ-Maintenance-${version}-Mac.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "artifactName": "SJ-Maintenance-${version}-Linux-${arch}.${ext}"
+    },
+    "publish": null
+  }
+}

@@ -54,6 +54,7 @@ jobs:
           cp app/styles.css app/src/main/assets/styles.css
           cp app/app.js app/src/main/assets/app.js
           cp app/icon.svg app/src/main/assets/icon.svg
+          python3 scripts/prepare_web_assets.py app/src/main/assets
       - name: Build signed release APK
         run: gradle --no-daemon assembleRelease
       - name: Upload signed APK

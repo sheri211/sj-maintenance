@@ -15,7 +15,7 @@ class InspectionFeatureTests(unittest.TestCase):
         self.assertIn('inspections:[]', js)
         self.assertIn('data.inspections.push(', js)
         self.assertIn('data.inspections.filter(', js)
-        self.assertIn('return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[]}', js)
+        self.assertIn('return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[],...extra}', js)
 
     def test_inspection_restore_accepts_legacy_backups_and_rejects_bad_statuses(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")

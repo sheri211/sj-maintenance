@@ -35,7 +35,7 @@ class SignedAndroidReleaseWorkflowTests(unittest.TestCase):
 
     def test_release_build_verifies_signature_and_hash_before_upload(self):
         self.assertIn("assembleRelease", self.raw)
-        self.assertIn("apksigner verify", self.raw)
+        self.assertIn('"$APKSIGNER" verify', self.raw)
         self.assertIn("sha256sum", self.raw)
         self.assertIn("app-release-manifest.txt", self.raw)
 

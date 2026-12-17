@@ -1,0 +1,232 @@
+# Builds every platform from one commit and publishes them together as a GitHub pre-release.
+# The tag is preview-<n> on purpose: v* tags are reserved for the owner-signed production workflows.
+name: Platform preview release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/v2-platform]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sj-platform-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned open datasets and run all tests
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/validate_source_registry.py
+          python scripts/validate_oem_coverage.py
+          python scripts/validate_dtc_source_policy.py
+          python scripts/build_open_data_bundle.py
+          python -m unittest discover -s tests
+          for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs; do node --check "$f"; done
+          node --test tests/gateway/*.test.mjs
+      - name: End-to-end tests in Chromium
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/x" node tests/e2e/smoke.mjs
+      - name: Package the web app
+        run: |
+          set -euo pipefail
+          python scripts/prepare_web_assets.py "$RUNNER_TEMP/web" --with-data
+          mkdir -p out
+          (cd "$RUNNER_TEMP/web" && zip -qr "$GITHUB_WORKSPACE/out/SJ-Maintenance-1.5.0-Web-PWA.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: out/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-data
+          path: app/src/main/assets/data/
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare datasets and assets
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python scripts/build_open_data_bundle.py
+          python scripts/build_epa_bundle.py --allow-unavailable
+          mkdir -p app/src/main/res/mipmap-nodpi
+          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.webp
+          python scripts/prepare_web_assets.py app/src/main/assets
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Use the owner signing key when configured
+        run: |
+          set -euo pipefail
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/sj-owner.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No owner signing secrets: this APK is signed with a temporary debug key and cannot update an installed copy."
+          fi
+      - name: Build and verify the APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon assembleDebug
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --print-certs "$APK"
+          mkdir -p out && cp "$APK" out/SJ-Maintenance-1.5.0-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: out/*
+          if-no-files-found: error
+
+  desktop:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: windows, flag: --win }
+          - { os: macos-latest, platform: mac, flag: --mac }
+          - { os: ubuntu-latest, platform: linux, flag: --linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-data
+          path: app/src/main/assets/data
+      - name: Prepare the desktop app
+        shell: bash
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          python3 ../scripts/prepare_web_assets.py web --with-data || python ../scripts/prepare_web_assets.py web --with-data
+          npm ci --no-audit --no-fund
+          node node_modules/electron/install.js
+      - name: Launch the desktop app and check encrypted storage
+        if: matrix.platform != 'linux'
+        shell: bash
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/x" node tests/e2e/desktop.mjs
+      - name: Package
+        shell: bash
+        working-directory: desktop
+        run: npx electron-builder ${{ matrix.flag }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: error
+
+  ios:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-data
+          path: app/src/main/assets/data
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_web_assets.py ios/web --with-data
+          brew install xcodegen
+          (cd ios && xcodegen generate)
+      - name: Build unsigned device app
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/SJMaintenance.xcodeproj -scheme SJMaintenance -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build | tee xcodebuild.log | grep -E "warning:|error:|BUILD" || { tail -50 xcodebuild.log; exit 1; }
+          mkdir -p out build/ipa/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/SJMaintenance.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "$GITHUB_WORKSPACE/out/SJ-Maintenance-1.5.0-iOS-unsigned.ipa" Payload)
+      - name: Run it in a simulator with a stored vehicle
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/SJMaintenance.xcodeproj -scheme SJMaintenance -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build > sim.log || { tail -50 sim.log; exit 1; }
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in sorted(d.items(), reverse=True) if "iOS" in k for x in v if x["name"].startswith("iPhone")))')"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/sim/Build/Products/Debug-iphonesimulator/SJMaintenance.app
+          # Seed the native data file, so the screenshot shows whether the storage bridge really loads it.
+          SUPPORT="$(xcrun simctl get_app_container "$DEVICE" com.sj.maintenance data)/Library/Application Support"
+          mkdir -p "$SUPPORT"
+          echo '{"vehicles":[{"id":"ci1","make":"Peugeot","model":"207i","year":"1400","odometer":"42000"}],"services":[],"reminders":[],"inspections":[]}' > "$SUPPORT/sj-data.json"
+          xcrun simctl launch "$DEVICE" com.sj.maintenance
+          sleep 45
+          mkdir -p shots && xcrun simctl io "$DEVICE" screenshot shots/ios-simulator.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshot
+          path: shots/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    needs: [test, android, desktop, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: out
+          merge-multiple: true
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          gh release create "preview-${{ github.run_number }}" out/* --prerelease --target "$GITHUB_SHA" \
+            --title "SJ Maintenance 1.5.0 preview ${{ github.run_number }}" --notes-file docs/DOWNLOADS.md

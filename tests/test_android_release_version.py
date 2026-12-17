@@ -19,10 +19,10 @@ class AndroidReleaseVersionTests(unittest.TestCase):
         self.assertIn(f'version_code={code.group(1)}', workflow)
         self.assertIn(f'SJ-Maintenance-Android/{name.group(1)}', java)
 
-    def test_expected_development_version_is_1_4_5_code_10(self):
+    def test_expected_development_version_is_1_5_0_code_11(self):
         gradle = (ROOT / "app" / "build.gradle").read_text(encoding="utf-8")
-        self.assertIn("versionName '1.4.5'", gradle)
-        self.assertIn("versionCode 10", gradle)
+        self.assertIn("versionName '1.5.0'", gradle)
+        self.assertIn("versionCode 11", gradle)
 
 
 if __name__ == "__main__":

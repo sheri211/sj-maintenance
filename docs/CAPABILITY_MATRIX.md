@@ -45,9 +45,12 @@ This file is the source of truth for what the current repository actually does. 
 | Professional UDS | Planned / partial not supported | No complete tested implementation |
 | CAN FD / DoIP / J2534 | Not supported as a released feature | Requires native adapters, compatible hardware and tests |
 | ECU programming/coding | Not supported as universal feature | Requires licensed OEM flows, VCI and recovery safety |
-| iOS / Desktop / Linux | Not implemented as production clients | Separate native/platform work required |
-| AI diagnostic assistant | Not implemented as validated product capability | Requires source-grounded retrieval and evaluation |
-| Workshop/Fleet/Marketplace | Not implemented as production modules | Planned |
+| iOS / Desktop / Linux | 1.5.0 preview shells: Electron (Windows, macOS, Linux) and Swift WKWebView (iOS) sharing the web UI; built by `platform-preview.yml`; Electron flow checked by `tests/e2e/desktop.mjs` | Not store-signed (macOS ad-hoc, IPA unsigned); no Bluetooth/OBD on these platforms; not tested on physical Apple or Windows devices |
+| AI diagnostic assistant | Offline curated Persian knowledge base with retrieval (`sj-ai-knowledge.js`, `sj-ai.js`); optional LLM through the owner's gateway (`backend/supabase/functions/sj-ai`), with gateway unit tests | Not a trained model; knowledge base is general and not manufacturer-verified; evaluation set is an in-house regression check, not an independent evaluation; gateway not deployed |
+| Workshop/Fleet/Marketplace | Workshop basics implemented on device: customers, work orders, parts stock, payments, invoices, monthly report (e2e-tested) | Single device and user; not tax/accounting software; Fleet and Marketplace not implemented |
+| Fuel log, consumption, dashboard insights | Implemented (e2e-tested) | Depends on user-entered odometer readings |
+| Vehicle names and DTC/PID search without Android | VehiclesDB (CC BY 4.0) and OBDex (CC0) shipped as JSON; Iranian model names list (names only) | Names only for vehicles; generic codes only; Iranian list is unverified |
+| Protected storage on desktop/iOS | OS keychain encryption on Windows/macOS/Linux keyring; iOS Data Protection file | Linux without a keyring and plain browsers use unencrypted localStorage; technical library (IndexedDB) is not app-encrypted |
 | CodeQL static analysis | Workflow #25 passed for Java/Kotlin, JavaScript/TypeScript and Python | Static analysis only; not a penetration test or security certification |
 | Dependency Review | Workflow #8 skipped by configuration | Enable GitHub Dependency Graph and set `SJ_ENABLE_DEPENDENCY_REVIEW=true` |
 | Production security audit | Not completed | Independent review required |

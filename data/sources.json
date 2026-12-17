@@ -413,6 +413,25 @@
       ],
       "attribution": "SAE International, J2012_202509, Diagnostic Trouble Code Definitions, revised 2025-09-01.",
       "update_policy": "Use as a reference to identify revision/scope only; obtain an appropriate SAE license before any extraction or redistribution."
+    },
+    {
+      "id": "sj_iran_model_names",
+      "name": "SJ Iran-market model names",
+      "url": "https://github.com/sheri211/sj-maintenance/blob/main/app/sj-iran-models.js",
+      "license": "project-authored factual name list",
+      "status": "community_names_only_unverified",
+      "scope": [
+        "make names",
+        "model names",
+        "Persian spellings"
+      ],
+      "limitations": [
+        "Names only; no specifications, years or fitment",
+        "Compiled without a manufacturer source and not verified; may be incomplete or out of date"
+      ],
+      "attribution": "SJ Maintenance",
+      "update_policy": "Manual review through pull requests; never merged into third-party datasets.",
+      "license_url": "https://github.com/sheri211/sj-maintenance/blob/main/app/sj-iran-models.js"
     }
   ]
 }

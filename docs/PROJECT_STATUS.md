@@ -7,6 +7,10 @@
 **Main branch:** `36854ef53e9c3820ef7633b1ac684b45a4f4a879` (unchanged)  
 **Pull Request:** #1 — open, Draft, not merged.
 
+## 1.5.0 platform preview (branch `claude/v2-platform`)
+
+Adds a redesigned dark/light UI, Jalali dates, fuel log, on-device workshop, offline car assistant with an optional owner-hosted AI gateway, data search on non-Android builds, and desktop/iOS shells. Builds are published as GitHub pre-releases (`preview-*`); see [DOWNLOADS.md](DOWNLOADS.md). The capability matrix lists the limits. Sections below describe the earlier 1.4.5 snapshot.
+
 > This is a verified development snapshot, not a declaration that the complete Global Automotive Intelligence Super App is finished or commercially ready.
 
 ## Verified CI and artifacts

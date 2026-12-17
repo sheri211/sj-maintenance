@@ -155,6 +155,7 @@ public class MainActivity extends Activity {
 
     private static final String STORE_ALIAS = "sj_maintenance_local_data_v1";
     private File secureDataFile() { return new File(getFilesDir(), "sj-user-data.enc"); }
+    private File aiTokenFile() { return new File(getFilesDir(), "sj-ai-token.enc"); }
     private SecretKey getStorageKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
         if (!ks.containsAlias(STORE_ALIAS)) {
@@ -325,7 +326,7 @@ public class MainActivity extends Activity {
             connection.setReadTimeout(90000);
             connection.setInstanceFollowRedirects(true);
             connection.setUseCaches(false);
-            connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.4.5");
+            connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.5.0");
             connection.setRequestProperty("Accept", "application/octet-stream");
             connection.connect();
             if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
@@ -707,6 +708,45 @@ public class MainActivity extends Activity {
     public class Bridge {
         @JavascriptInterface public String secureSessionLoad() { JSONObject o=new JSONObject();try{o.put("ok",true);o.put("data",readEncryptedSession());}catch(Exception e){resultPut(o,"ok",false);resultPut(o,"error",e.getMessage());}return o.toString(); }
         @JavascriptInterface public boolean secureSessionSave(String content) { try{if(content==null||content.isEmpty()){File current=secureSessionFile();File previous=new File(getFilesDir(),"sj-cloud-session.enc.previous");if(current.exists()&&!current.delete())throw new Exception("Cannot delete encrypted session");if(previous.exists()&&!previous.delete())throw new Exception("Cannot delete previous encrypted session");return true;}writeEncryptedSession(content);return true;}catch(Exception e){state="ذخیره نشست امن ناموفق: "+e.getMessage();return false;} }
+        @JavascriptInterface public void printPage(String jobName) {
+            final String name = jobName != null && jobName.matches("[A-Za-z0-9._-]{1,60}") ? jobName : "SJ-Maintenance";
+            runOnUiThread(() -> {
+                android.print.PrintManager manager = (android.print.PrintManager) getSystemService(Context.PRINT_SERVICE);
+                if (manager != null) manager.print(name, web.createPrintDocumentAdapter(name), new android.print.PrintAttributes.Builder().build());
+            });
+        }
+        @JavascriptInterface public boolean secureAiSave(String token) {
+            try {
+                if (token == null || token.isEmpty()) return !aiTokenFile().exists() || aiTokenFile().delete();
+                if (token.length() > 4096) return false;
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, getStorageKey());
+                byte[] encrypted = cipher.doFinal(token.getBytes("UTF-8"));
+                try (FileOutputStream out = new FileOutputStream(aiTokenFile())) {
+                    out.write(cipher.getIV());
+                    out.write(encrypted);
+                    out.getFD().sync();
+                }
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public String secureAiLoad() {
+            JSONObject o = new JSONObject();
+            try {
+                File file = aiTokenFile();
+                String token = "";
+                if (file.isFile() && file.length() > 12 && file.length() < 16384) {
+                    byte[] all = new byte[(int) file.length()];
+                    try (java.io.DataInputStream in = new java.io.DataInputStream(new FileInputStream(file))) { in.readFully(all); }
+                    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                    cipher.init(Cipher.DECRYPT_MODE, getStorageKey(), new GCMParameterSpec(128, java.util.Arrays.copyOfRange(all, 0, 12)));
+                    token = new String(cipher.doFinal(java.util.Arrays.copyOfRange(all, 12, all.length)), "UTF-8");
+                }
+                o.put("ok", true);
+                o.put("data", token);
+            } catch (Exception e) { resultPut(o, "ok", false); }
+            return o.toString();
+        }
         @JavascriptInterface public String secureLoad() {
             JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }
             catch(Exception e) { resultPut(o,"ok",false); resultPut(o,"error",e.getMessage()); } return o.toString();

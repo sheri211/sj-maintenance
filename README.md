@@ -4,6 +4,23 @@ Android-first, local-first vehicle maintenance and diagnostics workspace.
 
 **Current development build:** 1.4.5 (`versionCode 10`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
 
+## نسخه ۱.۵.۰ (پیش‌نمایش چندسکویی)
+
+دانلود: [صفحه Releases](https://github.com/sheri211/sj-maintenance/releases) · راهنمای نصب: [docs/DOWNLOADS.md](docs/DOWNLOADS.md)
+
+- رابط جدید تیره/روشن، تاریخ شمسی، سوخت و مصرف، هشدارهای هوشمند
+- تعمیرگاه روی دستگاه: مشتری، دستور کار، انبار، دریافت، فاکتور، گزارش ماهانه
+- دستیار خودرو آفلاین؛ مدل زبانی اختیاری از طریق سرور خودتان: [backend/ai-gateway](backend/ai-gateway/README.md)
+- جستجوی مدل خودرو و کد خطا در همه نسخه‌ها
+- دسکتاپ: `desktop/` (Electron) · iOS: `ios/` (XcodeGen + Swift)
+
+```bash
+python3 scripts/build_open_data_bundle.py          # داده‌های آزاد
+cd desktop && npm ci && npm run prepare-web && npm start
+node tests/e2e/smoke.mjs                           # نیازمند playwright
+node --test tests/gateway/*.test.mjs
+```
+
 ## Implemented in this branch
 
 - Garage, service history, reminders, vehicle-condition inspection checklists and dashboard. Inspection records support per-system status, odometer/date, notes, secure local persistence and backup/restore; they do not claim OEM inspection certification.

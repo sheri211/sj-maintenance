@@ -1,5 +1,7 @@
 # SJ Maintenance — Installation and Test Guide
 
+> **1.5.0 preview (all platforms):** see [DOWNLOADS.md](DOWNLOADS.md). The sections below describe the earlier 1.4.5 artifacts.
+
 This guide applies to the current **development** artifacts. It does not describe a production release.
 
 ## 1. Android APK (1.4.5, versionCode 10)

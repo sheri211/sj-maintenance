@@ -1,0 +1,180 @@
+/* End-to-end checks of the real UI in Chromium. Run: node tests/e2e/smoke.mjs  (needs the playwright package). */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import os from "node:os";
+
+const require = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url);
+const { chromium } = require("playwright");
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "sj-web-"));
+/* The data packs are exported when scripts/build_open_data_bundle.py has been run. */
+const hasData = fs.existsSync("app/src/main/assets/data/obdex.sqlite");
+execFileSync("python3", ["scripts/prepare_web_assets.py", root, ...(hasData ? ["--with-data"] : [])]);
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const url = req.url.split("?")[0];
+  if (url === "/api/health") return res.end('{"database_installed":false}');
+  const file = path.join(root, path.normalize(url === "/" ? "/index.html" : url));
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+}).listen(0);
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block", acceptDownloads: true });
+const page = await context.newPage();
+const problems = [];
+page.on("pageerror", e => problems.push(e.message));
+page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
+page.on("dialog", d => d.accept());
+await page.goto(`http://localhost:${server.address().port}/`);
+const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
+const tab = id => page.click(`.side .tab[data-tab="${id}"]`);
+const submit = form => page.click(`${form} button[type=submit]`);
+const step = name => console.log("ok -", name);
+
+await tab("garage");
+await page.click("#addVehicleBtn");
+await page.fill("#vehicleForm [name=make]", "Peugeot");
+await page.fill("#vehicleForm [name=model]", "207i");
+await page.fill("#vehicleForm [name=odometer]", "40000");
+await submit("#vehicleForm");
+const vehicleId = (await stored()).vehicles[0].id;
+step("vehicle saved");
+
+await tab("service");
+await page.click("#addServiceBtn");
+await page.selectOption("#serviceForm [name=vehicleId]", vehicleId);
+const dateBoxes = page.locator("#serviceForm .jdate select");
+await dateBoxes.nth(2).selectOption("1405");
+await dateBoxes.nth(1).selectOption("1");
+await dateBoxes.nth(0).selectOption("1");
+await page.fill("#serviceForm [name=odometer]", "41000");
+await submit("#serviceForm");
+assert.equal((await stored()).services[0].date, "2026-03-21", "1 Farvardin 1405 is 21 March 2026");
+step("Jalali date is stored as the matching ISO date");
+
+await tab("reminders");
+await page.click("#addReminderBtn");
+await page.selectOption("#reminderForm [name=vehicleId]", vehicleId);
+await page.fill("#reminderForm [name=title]", "تسمه تایم");
+await page.fill("#reminderForm [name=dueKm]", "40500");
+await submit("#reminderForm");
+assert.equal((await stored()).reminders[0].dueDate, "", "optional due date stays empty");
+await tab("dashboard");
+assert.match(await page.textContent("#insights"), /از موعد گذشته/);
+step("overdue reminder appears on the dashboard");
+
+await tab("fuel");
+for (const [km, litres] of [["42000", "40"], ["42500", "35"]]) {
+  await page.click("#addFuelBtn");
+  await page.selectOption("#fuelForm [name=vehicleId]", vehicleId);
+  await page.fill("#fuelForm [name=odometer]", km);
+  await page.fill("#fuelForm [name=liters]", litres);
+  await submit("#fuelForm");
+}
+assert.match(await page.textContent("#fuelStats"), /۷/);
+step("fuel consumption is calculated (7 L/100km)");
+
+await tab("workshop");
+await page.click('[data-ws="customers"]');
+await page.click('[data-ws-act="new"]');
+await page.fill('[data-ws-form="customer"] [name=name]', "علی <img src=x>");
+await submit('[data-ws-form="customer"]');
+assert.equal(await page.locator("#wsBody img").count(), 0, "names are never parsed as markup");
+await page.click('[data-ws="parts"]');
+await page.click('[data-ws-act="new"]');
+await page.fill('[data-ws-form="part"] [name=name]', "لنت");
+await page.fill('[data-ws-form="part"] [name=stock]', "3");
+await page.fill('[data-ws-form="part"] [name=sell]', "500");
+await submit('[data-ws-form="part"]');
+await page.click('[data-ws="orders"]');
+await page.click('[data-ws-act="new"]');
+await page.selectOption('[data-ws-form="order"] [name=customerId]', { index: 1 });
+await page.selectOption('[data-ws-form="order"] [name=vehicleId]', vehicleId);
+await page.fill('[data-ws-form="order"] [name=symptoms]', "صدای ترمز");
+await submit('[data-ws-form="order"]');
+await page.selectOption('[data-ws-form="line"] [name=partId]', { index: 1 });
+await page.fill('[data-ws-form="line"] [name=qty]', "2");
+await submit('[data-ws-form="line"]');
+let data = await stored();
+assert.equal(data.parts[0].stock, 1, "stock is consumed");
+assert.equal(data.orders[0].lines[0].price, 500);
+await page.fill('[data-ws-form="money"] [name=paid]', "400");
+await submit('[data-ws-form="money"]');
+assert.match(await page.textContent("#wsBody"), /مانده: ۶۰۰/);
+await page.click('[data-ws-act="invoice"]');
+assert.match(await page.textContent(".invoice"), /۱٬۰۰۰/);
+await page.click('[data-inv="close"]');
+step("work order, stock, payment and invoice");
+
+await tab("ai");
+await page.fill("#aiInput", "ماشینم جوش میاره");
+await submit("#aiForm");
+assert.match(await page.locator(".msg.bot").last().textContent(), /جوش آوردن/);
+await page.fill("#aiInput", "کد P0420 یعنی چی");
+await submit("#aiForm");
+await page.locator(".msg.bot", { hasText: "کاتالیزور" }).last().waitFor();
+step("assistant answers a symptom and a fault code offline");
+
+const evaluation = JSON.parse(fs.readFileSync("tests/ai_evaluation.json", "utf8"));
+const results = await page.evaluate(cases => cases.map(([q, id]) => [q, id, window.SJAI.answer(q, "").entry?.id ?? null]), evaluation);
+const wrong = results.filter(([, expected, got]) => expected !== got);
+console.log(`assistant evaluation: ${results.length - wrong.length}/${results.length}`);
+assert.deepEqual(wrong, []);
+step("assistant evaluation set");
+
+await tab("backup");
+const [download] = await Promise.all([page.waitForEvent("download"), page.click("#downloadBackupBtn")]);
+const backupFile = await download.path();
+const before = await stored();
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+await tab("backup");
+await page.setInputFiles("#importFile", backupFile);
+await page.waitForFunction(() => document.querySelector("#backupStatus").textContent.includes("انجام"));
+assert.deepEqual(await stored(), before);
+step("backup and restore keep every collection");
+
+const tampered = JSON.parse(fs.readFileSync(backupFile, "utf8"));
+tampered.data.vehicles[0].id = '"><img src=x>';
+const tamperedFile = path.join(root, "tampered.json");
+fs.writeFileSync(tamperedFile, JSON.stringify(tampered));
+await page.setInputFiles("#importFile", tamperedFile);
+await page.waitForFunction(() => document.querySelector("#backupStatus").textContent.includes("ناموفق"));
+assert.deepEqual(await stored(), before);
+step("tampered backup is rejected");
+
+await page.click("#themeBtn");
+await page.click("#language");
+if (hasData) {
+  const results = async (tabId, input, value, output, expected) => {
+    await tab(tabId);
+    await page.fill(input, value);
+    await page.press(input, "Enter");
+    await page.waitForFunction(([sel, text]) => document.querySelector(sel).textContent.includes(text), [output, expected]);
+  };
+  await results("catalog", "#query", "peugeot 206", "#items", "VehiclesDB");
+  await results("catalog", "#query", "سمند", "#items", "Iran Khodro");
+  step("vehicle catalog search includes the open taxonomy and Iranian names");
+  await results("dtc", "#dtcQuery", "P0300", "#dtcResults", "Misfire");
+  assert.match(await page.textContent("#dtcResults"), /Spark|spark|coil|ignition/i);
+  await results("dtc", "#dtcQuery", "catalyst efficiency", "#dtcResults", "P0420");
+  await results("dtc", "#pidQuery", "0C", "#pidResults", "PID 0C");
+  step("fault code and PID search work without Android");
+} else console.log("note - data packs not built; catalog and code search not exercised");
+
+await page.setViewportSize({ width: 360, height: 740 });
+for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab))) {
+  await page.evaluate(i => window.SJUI.go(i), id);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(overflow <= 1, `page ${id} overflows by ${overflow}px on a narrow phone`);
+}
+step("every page fits a 360px phone");
+
+assert.deepEqual(problems, []);
+await browser.close();
+server.close();

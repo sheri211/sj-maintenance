@@ -1,6 +1,11 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[]};
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[]};
+const EXTRA_COLLECTIONS=["fuel","customers","orders","parts"];
+const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/;
+function fmtDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return iso||"";if(language!=="fa")return iso;try{return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(iso+"T12:00:00Z"))}catch{return iso}}
 let secureMigrationPending=false,secureStorageFatal=false;
+/* Desktop and iOS builds expose protected native storage; browsers fall back to localStorage. */
+const desktopStore=window.SJStore||null;
 function load(){
  try{
   if(window.SJBridge){
@@ -18,8 +23,13 @@ function load(){
    }
    return {...emptyData,...legacy};
   }
+  if(desktopStore){
+   const secure=desktopStore.load();
+   if(!secure.ok){secureStorageFatal=true;throw Error(secure.error||"Secure storage unavailable")}
+   if(secure.data)return {...emptyData,...JSON.parse(secure.data)};
+  }
   return {...emptyData,...JSON.parse(localStorage.getItem(KEY)||"{}")};
- }catch(e){if(window.SJBridge)secureStorageFatal=true;console.error("Storage load failed",e);return {...emptyData}}
+ }catch(e){if(window.SJBridge)secureStorageFatal=true;if(desktopStore)secureStorageFatal=true;console.error("Storage load failed",e);return {...emptyData}}
 }
 let data=load();
 let lastPersistedData=JSON.stringify(data);
@@ -44,6 +54,13 @@ function save(){
   if(secureMigrationPending){
    try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred; encrypted copy was saved.",e)}
   }
+ }else if(desktopStore){
+  if(secureStorageFatal||!desktopStore.save(serialized)){
+   rollbackUnsavedChanges();
+   alert("ذخیره‌سازی رمزنگاری‌شده انجام نشد؛ تغییر ذخیره‌نشده کنار گذاشته شد و نسخه قبلی اطلاعات حفظ شد.");
+   return false;
+  }
+  localStorage.removeItem(KEY);
  }else{
   try{localStorage.setItem(KEY,serialized)}catch(e){
    rollbackUnsavedChanges();
@@ -62,7 +79,7 @@ function empty(text){return '<div class="empty">'+text+'</div>'}
 function showPage(id){if(id!=="obd")stopLiveDataMonitor("پایش زنده با خروج از صفحه دیاگ متوقف شد.");document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>$(b.dataset.cancel).classList.add("hidden"));
-function fillVehicleSelects(){document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{const old=s.value;s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+v.id+'">'+esc(v.make+' '+v.model+' '+(v.year||""))+'</option>').join("");if(data.vehicles.some(v=>v.id===old))s.value=old})}
+function fillVehicleSelects(){document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{const old=s.value;s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+' '+v.model+' '+(v.year||""))+'</option>').join("");if(data.vehicles.some(v=>v.id===old))s.value=old})}
 const inspectionLabels={brakes:"ترمزها",tires:"لاستیک‌ها",lights:"چراغ‌ها",fluids:"مایعات و روغن‌ها",leaks:"نشتی‌ها",battery:"باتری",steering:"فرمان و تعلیق",safety:"تجهیزات ایمنی"};
 const inspectionStates={not_checked:["بررسی نشده","inspection-unchecked"],good:["سالم","inspection-good"],monitor:["نیازمند پیگیری","inspection-monitor"],repair:["نیازمند اقدام","inspection-repair"]};
 function renderInspectionRecord(x){
@@ -71,29 +88,30 @@ function renderInspectionRecord(x){
  const flagged=checks.filter(([,state])=>state==="monitor"||state==="repair").length;
  const summary=flagged?flagged+" مورد نیازمند رسیدگی":checks.length?"بدون مورد نیازمند رسیدگی در موارد ثبت‌شده":"چک‌لیست تکمیل نشده";
  const pills=checks.map(([key,state])=>'<span class="inspection-pill '+inspectionStates[state][1]+'">'+esc(inspectionLabels[key])+": "+esc(inspectionStates[state][0])+'</span>').join("");
- return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(x.date||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
+ return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(fmtDate(x.date)||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
 }
 function renderAll(){
  $("mVehicles").textContent=data.vehicles.length;$("mServices").textContent=data.services.length;$("mReminders").textContent=data.reminders.filter(x=>!x.done).length;
  $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0));
  $("mInspections").textContent=data.inspections.length;
- $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>'<article class="item"><div class="item-head"><h3>'+esc(v.make)+' '+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+v.id+'">حذف</button></div><p>سال: '+esc(v.year||"—")+' · موتور: '+esc(v.engine||"—")+'</p><p>پلاک/شناسه: '+esc(v.plate||"—")+' · کیلومتر: '+money(v.odometer)+'</p></article>').join(""):empty("خودرویی ثبت نشده است.");
- $("serviceList").innerHTML=data.services.length?data.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const v=data.vehicles.find(x=>x.id===s.vehicleId);return '<article class="item"><div class="item-head"><h3>'+esc(s.type)+'</h3><button class="danger" data-delete-service="'+s.id+'">حذف</button></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · '+esc(s.date)+' · '+money(s.cost)+'</p><p>کیلومتر: '+esc(s.odometer||"—")+'</p><p>'+esc(s.notes||"بدون توضیحات")+'</p></article>'}).join(""):empty("سابقه‌ای ثبت نشده است.");
- $("reminderList").innerHTML=data.reminders.length?data.reminders.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(r=>{const v=data.vehicles.find(x=>x.id===r.vehicleId);return '<article class="item"><div class="item-head"><h3 class="'+(r.done?"done":"")+'">'+esc(r.title)+'</h3><div><button class="ghost" data-toggle-reminder="'+r.id+'">'+(r.done?"بازگشایی":"انجام شد")+'</button> <button class="danger" data-delete-reminder="'+r.id+'">حذف</button></div></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · تاریخ: '+esc(r.dueDate||"—")+' · کیلومتر: '+esc(r.dueKm||"—")+'</p></article>'}).join(""):empty("یادآوری وجود ندارد.");
+ $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>'<article class="item"><div class="item-head"><h3>'+esc(v.make)+' '+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+esc(v.id)+'">حذف</button></div><p>سال: '+esc(v.year||"—")+' · موتور: '+esc(v.engine||"—")+'</p><p>پلاک/شناسه: '+esc(v.plate||"—")+' · کیلومتر: '+money(v.odometer)+'</p></article>').join(""):empty("خودرویی ثبت نشده است.");
+ $("serviceList").innerHTML=data.services.length?data.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const v=data.vehicles.find(x=>x.id===s.vehicleId);return '<article class="item"><div class="item-head"><h3>'+esc(s.type)+'</h3><button class="danger" data-delete-service="'+esc(s.id)+'">حذف</button></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · '+esc(fmtDate(s.date))+' · '+money(s.cost)+'</p><p>کیلومتر: '+esc(s.odometer||"—")+'</p><p>'+esc(s.notes||"بدون توضیحات")+'</p></article>'}).join(""):empty("سابقه‌ای ثبت نشده است.");
+ $("reminderList").innerHTML=data.reminders.length?data.reminders.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(r=>{const v=data.vehicles.find(x=>x.id===r.vehicleId);return '<article class="item"><div class="item-head"><h3 class="'+(r.done?"done":"")+'">'+esc(r.title)+'</h3><div><button class="ghost" data-toggle-reminder="'+esc(r.id)+'">'+(r.done?"بازگشایی":"انجام شد")+'</button> <button class="danger" data-delete-reminder="'+esc(r.id)+'">حذف</button></div></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · تاریخ: '+esc(fmtDate(r.dueDate)||"—")+' · کیلومتر: '+esc(r.dueKm||"—")+'</p></article>'}).join(""):empty("یادآوری وجود ندارد.");
  $("inspectionList").innerHTML=data.inspections.length?data.inspections.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(renderInspectionRecord).join(""):empty("هنوز بازرسی‌ای ثبت نشده است.");
  const recent=[...data.services.map(x=>({...x,kind:"service"})),...data.reminders.map(x=>({...x,kind:"reminder"})),...data.inspections.map(x=>({...x,kind:"inspection",title:"بازرسی خودرو"}))].sort((a,b)=>(b.date||b.dueDate||"").localeCompare(a.date||a.dueDate||"")).slice(0,5);
- $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.kind==="inspection"?"بازرسی خودرو":x.title)+'</b><span>'+esc(x.date||x.dueDate||"")+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
+ $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.kind==="inspection"?"بازرسی خودرو":x.title)+'</b><span>'+esc(fmtDate(x.date||x.dueDate))+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
  fillVehicleSelects();
+ document.dispatchEvent(new CustomEvent("sj:render"));
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
-$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.vehicles.push({id:uid(),make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer")});e.target.reset();e.target.classList.add("hidden");save()};
+$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.vehicles.push({id:uid(),make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer"),customerId:f.get("customerId")||""});e.target.reset();e.target.classList.add("hidden");save()};
 $("addServiceBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("serviceForm").classList.remove("hidden")};
 $("serviceForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get("vehicleId"))return;data.services.push({id:uid(),vehicleId:f.get("vehicleId"),date:f.get("date"),type:f.get("type"),odometer:f.get("odometer"),cost:f.get("cost"),notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
 $("addReminderBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("reminderForm").classList.remove("hidden")};
 $("reminderForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.reminders.push({id:uid(),vehicleId:f.get("vehicleId"),title:f.get("title"),dueDate:f.get("dueDate"),dueKm:f.get("dueKm"),done:false});e.target.reset();e.target.classList.add("hidden");save()};
 $("addInspectionBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return} $("inspectionForm").classList.remove("hidden");$("inspectionForm").scrollIntoView({behavior:"smooth",block:"center"})};
 $("inspectionForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const vehicleId=f.get("vehicleId");if(!vehicleId)return;const keys=Object.keys(inspectionLabels);const checks={};for(const key of keys){const value=f.get(key)||"not_checked";if(!Object.prototype.hasOwnProperty.call(inspectionStates,value)){alert("وضعیت یکی از موارد بازرسی معتبر نیست.");return}checks[key]=value}data.inspections.push({id:uid(),vehicleId,date:f.get("date"),odometer:f.get("odometer"),checks,notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
-document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);data.inspections=data.inspections.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.deleteInspection){data.inspections=data.inspections.filter(x=>x.id!==t.dataset.deleteInspection);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
+document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);data.inspections=data.inspections.filter(x=>x.vehicleId!==vehicleId);data.fuel=data.fuel.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.deleteInspection){data.inspections=data.inspections.filter(x=>x.id!==t.dataset.deleteInspection);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
 function catalogStatus(t){$("catalogStatus").textContent=t}
 
 function epaNumber(value, digits=1){return value===null||value===undefined||value===""?"—":Number(value).toLocaleString(language==="fa"?"fa-IR":"en-US",{maximumFractionDigits:digits})}
@@ -125,7 +143,11 @@ async function search(){
  try{
   let items;
   if(window.SJBridge){items=JSON.parse(SJBridge.search(q))}
-  else{const r=await fetch("/api/search?q="+encodeURIComponent(q));const d=await r.json();if(!r.ok)throw Error(d.error||"Search failed");items=d.items}
+  else{
+   try{items=await SJData.searchCatalog(q)}
+   catch(dataError){const r=await fetch("/api/search?q="+encodeURIComponent(q));if(!r.ok)throw dataError;items=(await r.json()).items}
+  }
+  items=window.SJData?SJData.iranMatches(q).concat(items):items;
   $("items").innerHTML=items.length?items.map(x=>{
    const years=x.year_start||x.year_end?"سال: "+(x.year_start||"—")+" تا "+(x.year_end||"—"):"بازه سال در این منبع ثبت نشده";
    const depth=Number(x.generations||0)||Number(x.engines||0)?"نسل: "+esc(x.generations||0)+" · گونه موتور: "+esc(x.engines||0):"اطلاعات نسل و موتور در منبع مکمل موجود نیست";
@@ -210,7 +232,7 @@ function dbHealth(){
    $("dbState").textContent="● "+engineState+(label?" · "+label:"");
    return;
   }
-  fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● آفلاین");
+  SJData.status().then(label=>$("dbState").textContent=label).catch(()=>fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● دیتابیس نصب نشده"));
  }catch(e){$("dbState").textContent="● خطا"}
 }
 window.SJRefreshStatus=()=>dbHealth();
@@ -243,7 +265,7 @@ function validateCoreBackupData(value){
   for(let i=0;i<value[key].length;i++){
    const row=value[key][i];
    if(!row||typeof row!=="object"||Array.isArray(row))throw Error("رکورد "+(i+1)+" در بخش "+key+" معتبر نیست.");
-   if(typeof row.id!=="string"||!row.id.trim())throw Error("شناسه رکورد "+(i+1)+" در بخش "+key+" معتبر نیست.");
+   if(typeof row.id!=="string"||!SAFE_ID.test(row.id))throw Error("شناسه رکورد "+(i+1)+" در بخش "+key+" معتبر نیست.");
    if(ids.has(row.id))throw Error("شناسه تکراری در بخش "+key+": "+row.id);
    ids.add(row.id);
    if(key==="vehicles"&&(typeof row.make!=="string"||typeof row.model!=="string"))throw Error("برند یا مدل خودرو در رکورد "+(i+1)+" معتبر نیست.");
@@ -259,7 +281,23 @@ function validateCoreBackupData(value){
    }
   }
  }
- return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[]};
+ const extra={};
+ for(const key of EXTRA_COLLECTIONS)extra[key]=validateExtraCollection(key,value[key]);
+ return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[],...extra};
+}
+function validateExtraCollection(key,rows){
+ if(rows===undefined)return [];
+ if(!Array.isArray(rows)||rows.length>100000)throw Error("بخش "+key+" در پشتیبان معتبر نیست.");
+ const ids=new Set(),plain=v=>v===null||["string","number","boolean"].includes(typeof v)&&String(v).length<=5000;
+ for(const row of rows){
+  if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.id!=="string"||!SAFE_ID.test(row.id)||ids.has(row.id))throw Error("رکورد نامعتبر یا تکراری در بخش "+key+".");
+  ids.add(row.id);
+  for(const [field,v] of Object.entries(row)){
+   const lines=field==="lines"&&Array.isArray(v)&&v.length<=500&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
+   if(!plain(v)&&!lines)throw Error("فیلد نامعتبر در بخش "+key+".");
+  }
+ }
+ return rows;
 }
 $("exportBtn").onclick=()=>{try{$("backupText").value=createCoreBackupText();$("backupStatus").textContent="متن پشتیبان آماده شد؛ می‌توانی آن را کپی یا بررسی کنی."}catch(err){$("backupStatus").textContent="ساخت پشتیبان ناموفق: "+err.message}};
 $("downloadBackupBtn").onclick=()=>{
@@ -307,7 +345,8 @@ $("importFile").onchange=async e=>{
  finally{e.target.value=""}
 };
 
-function dtcJson(value){try{return JSON.parse(value||"[]")}catch{return []}}
+/* The Android bridge already returns arrays; other sources may return JSON text. */
+function dtcJson(value){if(Array.isArray(value))return value;try{return JSON.parse(value||"[]")}catch{return []}}
 function renderDtcRows(rows){
  if(!rows.length){$("dtcResults").innerHTML=empty("برای این عبارت کدی پیدا نشد.");return}
  $("dtcResults").innerHTML=rows.map(r=>{
@@ -321,7 +360,8 @@ function renderDtcRows(rows){
 $("dtcForm").onsubmit=e=>{
  e.preventDefault();const q=$("dtcQuery").value.trim();
  if(q.length<2){$("dtcStatus").textContent="حداقل دو نویسه وارد کنید.";return}
- if(!window.SJBridge||!SJBridge.searchDtc){$("dtcStatus").textContent="جست‌وجوی بانک آفلاین فقط در نسخه Android دارای دیتابیس فعال است.";return}
+ if(!window.SJBridge){$("dtcStatus").textContent="در حال جست‌وجو…";SJData.searchDtc(q).then(rows=>{renderDtcRows(rows);$("dtcStatus").textContent=rows.length+" نتیجه از بانک عمومی OBDex."}).catch(err=>$("dtcStatus").textContent=err.message);return}
+ if(!SJBridge.searchDtc){$("dtcStatus").textContent="این نسخه جست‌وجوی کد خطا ندارد.";return}
  try{const state=JSON.parse(SJBridge.status());if(!state.diagnostic_database_installed){$("dtcStatus").textContent="بانک DTC هنوز نصب یا اعتبارسنجی نشده است. APK را با اتصال اینترنت اجرا کنید و دوباره تلاش کنید.";return}}catch(err){$("dtcStatus").textContent="وضعیت بانک فنی قابل بررسی نیست: "+err.message;return}
  $("dtcStatus").textContent="در حال جست‌وجو در بانک آفلاین…";
  try{const rows=JSON.parse(SJBridge.searchDtc(q));renderDtcRows(rows);$("dtcStatus").textContent=rows.length+" نتیجه از بانک عمومی OBDex."}
@@ -339,7 +379,8 @@ function renderPidRows(rows){
 $("pidForm").onsubmit=e=>{
  e.preventDefault();const q=$("pidQuery").value.trim();
  if(q.length<1){$("pidStatus").textContent="کد یا نام پارامتر را وارد کنید.";return}
- if(!window.SJBridge||!SJBridge.searchPid){$("pidStatus").textContent="این جست‌وجو در نسخه Android دارای دیتابیس آفلاین فعال است.";return}
+ if(!window.SJBridge){SJData.searchPid(q).then(rows=>{renderPidRows(rows);$("pidStatus").textContent=rows.length+" پارامتر در بانک آفلاین."}).catch(err=>$("pidStatus").textContent=err.message);return}
+ if(!SJBridge.searchPid){$("pidStatus").textContent="این نسخه جست‌وجوی PID ندارد.";return}
  try{const state=JSON.parse(SJBridge.status());if(!state.diagnostic_database_installed){$("pidStatus").textContent="بانک فنی هنوز نصب نشده است.";return}const rows=JSON.parse(SJBridge.searchPid(q));renderPidRows(rows);$("pidStatus").textContent=rows.length+" پارامتر در بانک آفلاین."}
  catch(err){$("pidStatus").textContent="خطا: "+err.message}
 };
@@ -655,7 +696,7 @@ async function cloudAuth(mode){try{const cfg=cloudConfig();if(!cfg.url||!cfg.key
 $("cloudSignIn").onclick=()=>cloudAuth("signin");$("cloudSignUp").onclick=()=>cloudAuth("signup");
 $("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ فایل نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudSession=null;cloudSetStatus("از حساب خارج شدید.")};
 $("cloudUpload").onclick=async()=>{try{const s=await cloudEnsureSession();const cfg=cloudConfig();const res=await fetch(trimSlash(cfg.url)+"/rest/v1/sj_user_backups?on_conflict=user_id",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:s.user.id,payload:data,updated_at:new Date().toISOString()})});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));cloudSetStatus("نسخه پشتیبان این دستگاه در حساب واردشده ذخیره شد.")}catch(e){cloudSetStatus("ارسال ناموفق: "+e.message)}};
-$("cloudDownload").onclick=async()=>{try{if(!confirm("داده‌های فعلی این دستگاه با نسخه ابری جایگزین شود؟ قبل از ادامه پشتیبان بگیرید."))return;const s=await cloudEnsureSession();const cfg=cloudConfig();const url=trimSlash(cfg.url)+"/rest/v1/sj_user_backups?select=payload&user_id=eq."+encodeURIComponent(s.user.id);const res=await fetch(url,{headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token}});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));const rows=await res.json();if(!rows.length)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");const remote=rows[0].payload;if(!remote||!Array.isArray(remote.vehicles)||!Array.isArray(remote.services)||!Array.isArray(remote.reminders))throw Error("ساختار نسخه ابری معتبر نیست.");const validatedRemote=validateCoreBackupData(remote);const restoredJson=JSON.stringify(validatedRemote);if(window.SJBridge){if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");if(!SJBridge.secureSave(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}}else localStorage.setItem(KEY,restoredJson);data=validatedRemote;lastPersistedData=restoredJson;renderAll();cloudSetStatus("بازیابی نسخه ابری انجام شد.")}catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}};
+$("cloudDownload").onclick=async()=>{try{if(!confirm("داده‌های فعلی این دستگاه با نسخه ابری جایگزین شود؟ قبل از ادامه پشتیبان بگیرید."))return;const s=await cloudEnsureSession();const cfg=cloudConfig();const url=trimSlash(cfg.url)+"/rest/v1/sj_user_backups?select=payload&user_id=eq."+encodeURIComponent(s.user.id);const res=await fetch(url,{headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token}});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));const rows=await res.json();if(!rows.length)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");const remote=rows[0].payload;if(!remote||!Array.isArray(remote.vehicles)||!Array.isArray(remote.services)||!Array.isArray(remote.reminders))throw Error("ساختار نسخه ابری معتبر نیست.");const validatedRemote=validateCoreBackupData(remote);const restoredJson=JSON.stringify(validatedRemote);if(window.SJBridge){if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");if(!SJBridge.secureSave(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}}else if(desktopStore){if(secureStorageFatal||!desktopStore.save(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");localStorage.removeItem(KEY)}else localStorage.setItem(KEY,restoredJson);data=validatedRemote;lastPersistedData=restoredJson;renderAll();cloudSetStatus("بازیابی نسخه ابری انجام شد.")}catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}};
 
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("SJ PWA service worker registration failed",error)))}
 renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudSetStatus("نشست ذخیره‌شده موجود است؛ در صورت انقضا به‌صورت خودکار تمدید می‌شود.");setInterval(dbHealth,6000);

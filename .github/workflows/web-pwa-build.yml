@@ -5,11 +5,13 @@ on:
     paths:
       - 'app/**'
       - 'tests/test_pwa_assets.py'
+      - 'scripts/prepare_web_assets.py'
       - '.github/workflows/web-pwa-build.yml'
   pull_request:
     paths:
       - 'app/**'
       - 'tests/test_pwa_assets.py'
+      - 'scripts/prepare_web_assets.py'
       - '.github/workflows/web-pwa-build.yml'
   workflow_dispatch:
 
@@ -37,10 +39,9 @@ jobs:
       - name: Assemble web install package
         run: |
           set -euo pipefail
-          mkdir -p dist/sj-maintenance
-          cp app/index.html app/styles.css app/app.js app/manifest.webmanifest app/sw.js dist/sj-maintenance/
-          base64 --decode app/brand/sj-maintenance-launcher.webp.base64 > dist/sj-maintenance/icon.webp
-          file dist/sj-maintenance/icon.webp
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python3 scripts/build_open_data_bundle.py
+          python3 scripts/prepare_web_assets.py dist/sj-maintenance --with-data
           test -s dist/sj-maintenance/icon.webp
           cd dist
           zip -qr SJ-Maintenance-Web-PWA.zip sj-maintenance
