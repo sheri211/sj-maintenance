@@ -167,6 +167,23 @@ if (hasData) {
   step("fault code and PID search work without Android");
 } else console.log("note - data packs not built; catalog and code search not exercised");
 
+if (hasData) {
+  await tab("garage");
+  await page.click("#addVehicleBtn");
+  await page.fill('#vehicleForm [name=make]', "ایران");
+  await page.locator("#sj-suggest-make li", { hasText: "ایران‌خودرو" }).first().click();
+  assert.match(await page.inputValue('#vehicleForm [name=make]'), /ایران‌خودرو/);
+  await page.focus('#vehicleForm [name=model]');
+  await page.locator("#sj-suggest-model li").first().waitFor();
+  await page.fill('#vehicleForm [name=model]', "سم");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  assert.match(await page.inputValue('#vehicleForm [name=model]'), /سمند/);
+  assert.equal(await page.locator("#sj-suggest-model").isHidden(), true);
+  step("make and model suggestions work with mouse and keyboard");
+  await page.click("#addVehicleBtn");
+}
+
 await page.setViewportSize({ width: 360, height: 740 });
 for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab))) {
   await page.evaluate(i => window.SJUI.go(i), id);

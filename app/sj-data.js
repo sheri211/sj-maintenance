@@ -59,19 +59,67 @@ async function status(){
  return "● دیتابیس آماده · "+n(m.vehiclesdb.models)+" مدل و "+n(m.obdex.dtc_records)+" کد خطا";
 }
 
-/* Make and model suggestions for the vehicle form; free typing still works. */
+/*
+ * Make and model suggestions for the vehicle form; free typing still works.
+ * This is our own list, not <datalist>: the native popup froze the renderer on macOS.
+ */
 function suggestions(){
  const form=document.getElementById("vehicleForm");if(!form)return;
- const list=(input,id)=>{const el=document.createElement("datalist");el.id=id;document.body.append(el);input.setAttribute("list",id);return el};
- const makeInput=form.elements.make,modelInput=form.elements.model,makes=list(makeInput,"sjMakes"),models=list(modelInput,"sjModels");
- const fill=(el,values)=>{el.replaceChildren(...[...new Set(values)].map(v=>Object.assign(document.createElement("option"),{value:v})))};
+ const makeInput=form.elements.make,modelInput=form.elements.model;
  const global=()=>window.SJBridge?Promise.resolve(null):taxonomy().catch(()=>null);
- makeInput.addEventListener("focus",async()=>{const data=await global();fill(makes,IRAN.map(m=>m.fa).concat(data?data.makes.map(m=>m[1]):[]))});
- modelInput.addEventListener("focus",async()=>{
+ const unique=values=>[...new Set(values)];
+
+ async function makeNames(){
+  const data=await global();
+  return unique(IRAN.flatMap(m=>[m.fa,m.name]).concat(data?data.makes.map(m=>m[1]):[]));
+ }
+ async function modelNames(){
   const q=fold(makeInput.value),iran=IRAN.find(m=>fold(m.name)===q||fold(m.fa)===q),data=await global();
   const ids=new Set(data?data.makes.filter(m=>fold(m[1])===q).map(m=>m[0]):[]);
-  fill(models,(iran?iran.models.map(m=>m[1]):[]).concat(data?data.models.filter(m=>ids.has(m[0])).map(m=>m[2]):[]));
- });
+  return unique((iran?iran.models.flat():[]).concat(data?data.models.filter(m=>ids.has(m[0])).map(m=>m[2]):[]));
+ }
+
+ function combobox(input,source){
+  const list=document.createElement("ul");
+  list.className="suggest";list.id="sj-suggest-"+input.name;list.hidden=true;list.setAttribute("role","listbox");
+  input.after(list);
+  input.autocomplete="off";
+  input.setAttribute("role","combobox");input.setAttribute("aria-autocomplete","list");
+  input.setAttribute("aria-controls",list.id);input.setAttribute("aria-expanded","false");
+  let options=[],active=-1,latest=0;
+  const close=()=>{latest++;list.hidden=true;active=-1;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant")};
+  const mark=index=>{
+   active=index;
+   [...list.children].forEach((li,n)=>li.setAttribute("aria-selected",String(n===index)));
+   if(index>=0)input.setAttribute("aria-activedescendant",list.children[index].id);else input.removeAttribute("aria-activedescendant");
+  };
+  const choose=value=>{input.value=value;close();input.dispatchEvent(new Event("input",{bubbles:true}))};
+  async function show(){
+   const mine=++latest;
+   const values=await source().catch(()=>[]);
+   if(mine!==latest||document.activeElement!==input)return;
+   const typed=fold(input.value);
+   options=values.filter(v=>fold(v).includes(typed)&&fold(v)!==typed).slice(0,8);
+   list.replaceChildren(...options.map((value,n)=>{
+    const li=document.createElement("li");
+    li.id=list.id+"-"+n;li.setAttribute("role","option");li.setAttribute("aria-selected","false");li.textContent=value;
+    li.addEventListener("pointerdown",event=>{event.preventDefault();choose(value)});
+    return li;
+   }));
+   active=-1;list.hidden=!options.length;input.setAttribute("aria-expanded",String(options.length>0));
+  }
+  input.addEventListener("focus",show);
+  input.addEventListener("input",show);
+  input.addEventListener("blur",close);
+  input.addEventListener("keydown",event=>{
+   if(list.hidden)return;
+   if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();mark((active+(event.key==="ArrowDown"?1:-1)+options.length)%options.length)}
+   else if(event.key==="Enter"&&active>=0){event.preventDefault();choose(options[active])}
+   else if(event.key==="Escape"){event.stopPropagation();close()}
+  });
+ }
+ combobox(makeInput,makeNames);
+ combobox(modelInput,modelNames);
 }
 suggestions();
 
