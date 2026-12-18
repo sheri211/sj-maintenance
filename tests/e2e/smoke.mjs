@@ -175,6 +175,59 @@ for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset
 }
 step("every page fits a 360px phone");
 
+/* Design quality floor: touch targets, accessible names, text size and WCAG AA contrast, in both themes. */
+function qualityFindings() {
+  const parse = v => { const m = v.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 } };
+  const mix = (top, bottom) => ({ c: top.c.map((x, i) => x * top.a + bottom.c[i] * (1 - top.a)), a: 1 });
+  const L = ([r, g, b]) => { const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b) };
+  const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) };
+  const background = el => {
+    const layers = [];
+    for (let n = el; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.backgroundImage !== "none") return null;
+      layers.push(parse(cs.backgroundColor));
+      if (layers.at(-1).a === 1) break;
+    }
+    return layers.reverse().reduce((under, layer) => mix(layer, under), { c: [255, 255, 255], a: 1 });
+  };
+  const shown = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && +cs.opacity > 0 && !el.closest(".page:not(.active), [hidden], .hidden, .brand, .invoice"); };
+  const found = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (!shown(el)) continue;
+    const name = `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${el.className || ""}`;
+    const cs = getComputedStyle(el);
+    if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) {
+      const px = parseFloat(cs.fontSize);
+      if (px < 12) found.push(`${name} text is ${px}px`);
+      const bg = background(el);
+      if (bg) {
+        const need = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5;
+        const r = ratio(mix(parse(cs.color), bg).c, bg.c);
+        if (r < need) found.push(`${name} contrast ${r.toFixed(2)} "${el.textContent.trim().slice(0, 20)}"`);
+      }
+    }
+    if (el.matches("button, a[href], input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, .chip") && !el.closest(".side, footer p")) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) found.push(`${name} target ${Math.round(r.width)}x${Math.round(r.height)}`);
+    }
+    if (el.matches("input:not([type=hidden]), select, textarea") && !el.labels?.length && !el.closest("label") && !el.getAttribute("aria-label")) found.push(`${name} has no label`);
+  }
+  return found;
+}
+/* Colours are measured at rest, not halfway through a theme or page transition. */
+await page.addStyleTag({ content: "*,*::before,*::after{transition:none!important;animation:none!important}" });
+for (const theme of ["dark", "light"]) {
+  await page.evaluate(t => { localStorage.setItem("sj-theme", t); document.documentElement.dataset.theme = t; }, theme);
+  const issues = [];
+  for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab))) {
+    await page.evaluate(i => window.SJUI.go(i), id);
+    issues.push(...(await page.evaluate(qualityFindings)).map(f => `${theme}/${id}: ${f}`));
+  }
+  assert.deepEqual([...new Set(issues)], [], "design quality floor");
+}
+step("touch targets, labels, text size and contrast pass in both themes");
+
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
