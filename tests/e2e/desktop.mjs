@@ -14,6 +14,20 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "sj-desktop-"));
 const linuxFlags = process.platform === "linux" ? ["--no-sandbox", "--password-store=gnome-libsecret"] : [];
 const step = name => console.log("ok -", name);
 
+/* On failure, print what the page looked like so a CI-only problem can be diagnosed from the log. */
+async function fillField(page, selector, value, state) {
+  try {
+    await page.fill(selector, value, { timeout: 20000 });
+  } catch (error) {
+    const snapshot = await Promise.race([
+      page.evaluate(() => ({ url: location.href, ready: document.readyState, fields: [...document.querySelectorAll("#vehicleForm [name]")].map(el => el.name + ":" + el.tagName + ":" + (el.offsetParent ? "shown" : "hidden")), active: document.activeElement?.outerHTML.slice(0, 120) })),
+      new Promise(resolve => setTimeout(() => resolve("page did not answer within 5s"), 5000)),
+    ]).catch(e => "evaluate failed: " + e.message);
+    console.log("DIAGNOSTICS for", selector, JSON.stringify({ closed: page.isClosed(), crashed: state.crashed, snapshot, errors: state.problems.slice(-5) }));
+    throw error;
+  }
+}
+
 async function launch() {
   const app = await _electron.launch({ executablePath, args: [desktop, "--user-data-dir=" + profile, ...linuxFlags] });
   /* The damaged-file case shows an alert while loading, so dialogs are accepted from the first moment. */
@@ -22,21 +36,23 @@ async function launch() {
   app.on("window", accept);
   const page = await app.firstWindow();
   const problems = [];
+  const state = { crashed: false, problems };
+  page.on("crash", () => { state.crashed = true; });
   page.on("pageerror", e => problems.push(e.message));
   page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
   await page.waitForSelector("#vehicleForm", { state: "attached" });
-  return { app, page, problems };
+  return { app, page, problems, state };
 }
 
-let { app, page, problems } = await launch();
+let { app, page, problems, state } = await launch();
 assert.equal(page.url(), "sj://app/index.html");
 assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ["undefined", "undefined"]);
 step("loads from sj:// without Node access in the page");
 const encrypted = await page.evaluate(() => Boolean(window.SJStore));
 await page.click('.side .tab[data-tab="garage"]');
 await page.click("#addVehicleBtn");
-await page.fill("#vehicleForm [name=make]", "Peugeot");
-await page.fill("#vehicleForm [name=model]", "SecretModel207");
+await fillField(page, "#vehicleForm [name=make]", "Peugeot", state);
+await fillField(page, "#vehicleForm [name=model]", "SecretModel207", state);
 await page.click("#vehicleForm button[type=submit]");
 const file = path.join(profile, "sj-data.enc");
 if (encrypted) {
@@ -48,7 +64,7 @@ if (encrypted) {
 assert.deepEqual(problems, []);
 await app.close();
 
-({ app, page, problems } = await launch());
+({ app, page, problems, state } = await launch());
 await page.click('.side .tab[data-tab="garage"]');
 await page.locator("#garage").getByText("SecretModel207").first().waitFor();
 step("records survive a restart");
@@ -66,8 +82,8 @@ if (encrypted) {
   await damaged.page.click('.side .tab[data-tab="garage"]');
   await damaged.page.click("#addVehicleBtn");
   await damaged.page.locator("#vehicleForm [name=model]").waitFor({ timeout: 60000 });
-  await damaged.page.fill("#vehicleForm [name=make]", "X");
-  await damaged.page.fill("#vehicleForm [name=model]", "Y");
+  await fillField(damaged.page, "#vehicleForm [name=make]", "X", damaged.state);
+  await fillField(damaged.page, "#vehicleForm [name=model]", "Y", damaged.state);
   await damaged.page.click("#vehicleForm button[type=submit]");
   await damaged.page.waitForTimeout(500);
   assert.equal(fs.readFileSync(file, "utf8"), "damaged");

@@ -142,7 +142,11 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.66.0
-          PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/x" node tests/e2e/desktop.mjs
+          # Repeated on purpose: a failure that appears on some runs only is still a failure.
+          for attempt in 1 2 3; do
+            echo "--- attempt $attempt"
+            PLAYWRIGHT_FROM="$RUNNER_TEMP/pw/x" node tests/e2e/desktop.mjs
+          done
       - name: Package
         shell: bash
         working-directory: desktop
