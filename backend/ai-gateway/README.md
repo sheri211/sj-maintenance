@@ -33,6 +33,30 @@ node backend/ai-gateway/server.mjs
 
 سرور باید پشت HTTPS باشد.
 
+## اتصال به DeepSeek (دیپ‌سیک)
+
+دیپ‌سیک با قالب OpenAI کار می‌کند و سرور SJ آن را مستقیم پشتیبانی می‌کند. کلید را از
+platform.deepseek.com بگیرید و فقط روی سرور بگذارید (نه در برنامه و نه در گیت‌هاب):
+
+```bash
+# Supabase
+supabase secrets set SJ_AI_PROVIDER=deepseek SJ_AI_API_KEY=sk-... SJ_AI_ALLOWED_USERS=you@example.com
+supabase functions deploy sj-ai --no-verify-jwt
+
+# یا سرور خودتان
+export SJ_AI_PROVIDER=deepseek SJ_AI_API_KEY=sk-... SJ_AI_TOKEN="$(openssl rand -hex 32)"
+node backend/ai-gateway/server.mjs
+```
+
+- مدل پیش‌فرض `deepseek-flash` است. برای مدل دیگر `SJ_AI_MODEL` را بگذارید (نام‌ها را در
+  api-docs.deepseek.com ببینید؛ DeepSeek نام‌های قدیمی را بازنشسته می‌کند).
+- حالت «تفکر» دیپ‌سیک به‌صورت پیش‌فرض خاموش است، چون توکن‌های تفکر از سقف پاسخ کم می‌شوند و
+  گران‌تر و کندترند. برای روشن‌کردن: `SJ_AI_THINKING=enabled`. متن تفکر هرگز به برنامه نمی‌رسد.
+- فقط نوع و مدل و سال خودرو، کیلومتر، سرویس‌های اخیر و متن پرسش فرستاده می‌شود؛ پلاک، شاسی، یادداشت‌ها
+  و اطلاعات مشتری هرگز.
+- دسترسی و پرداخت از ایران و محل سرور تابع شرایط خود DeepSeek و تحریم‌هاست؛ سرور را جایی بگذارید که
+  به api.deepseek.com دسترسی دارد.
+
 ## مدل‌های دیگر
 
 هر سرور سازگار با OpenAI (از جمله مدل محلی): `SJ_AI_PROVIDER=openai`،

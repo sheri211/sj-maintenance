@@ -48,6 +48,32 @@ test("supports an OpenAI-compatible provider", () => {
   assert.equal(request.body.messages[0].role, "system");
 });
 
+test("DeepSeek provider: thinking is off by default, reasoning text is never forwarded", async () => {
+  const deepseek = { SJ_AI_PROVIDER: "deepseek", SJ_AI_API_KEY: "k", SJ_AI_TOKEN: TOKEN };
+  const request = buildRequest(deepseek, validate(good));
+  assert.equal(request.url, "https://api.deepseek.com/chat/completions");
+  assert.equal(request.headers.Authorization, "Bearer k");
+  assert.equal(request.body.model, "deepseek-flash");
+  assert.deepEqual(request.body.thinking, { type: "disabled" });
+  assert.equal(request.body.messages[0].role, "system");
+  assert.ok(request.body.messages[0].content.startsWith(SYSTEM_PROMPT));
+  const on = buildRequest({ ...deepseek, SJ_AI_THINKING: "enabled", SJ_AI_MODEL: "deepseek-v4-pro", SJ_AI_BASE_URL: "https://api.deepseek.com/" }, validate(good));
+  assert.equal(on.url, "https://api.deepseek.com/chat/completions");
+  assert.deepEqual(on.body.thinking, { type: "enabled" });
+  assert.ok(on.body.max_tokens >= 8000);
+  assert.equal("temperature" in on.body, false);
+  let sent = null;
+  const fake = async (url, init) => { sent = { url: String(url), body: JSON.parse(init.body) }; return Response.json({ model: "deepseek-flash", choices: [{ message: { reasoning_content: "SECRET-THOUGHTS", content: "پاسخ دیپ‌سیک" } }] }); };
+  const response = await handle(ask(good), deepseek, fake);
+  const text = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(text, /پاسخ دیپ‌سیک/);
+  assert.doesNotMatch(text, /SECRET-THOUGHTS/);
+  assert.match(sent.url, /^https:\/\/api\.deepseek\.com\/chat\/completions$/);
+  const empty = await handle(ask(good), deepseek, async () => Response.json({ choices: [{ message: { reasoning_content: "x", content: "" } }] }));
+  assert.equal(empty.status, 502);
+});
+
 const supabase = { SUPABASE_URL: "https://p.supabase.co", SUPABASE_ANON_KEY: "anon", SJ_AI_API_KEY: "secret-key" };
 const backendFor = user => async url => String(url).endsWith("/auth/v1/user") ? (user ? Response.json(user) : new Response("", { status: 401 })) : provider();
 

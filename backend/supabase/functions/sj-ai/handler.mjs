@@ -3,10 +3,11 @@
  * Runs as a Supabase Edge Function (index.ts) or under Node (backend/ai-gateway/server.mjs).
  *
  * Environment:
- *   SJ_AI_PROVIDER         "anthropic" (default) or "openai" (any OpenAI-compatible server, including local ones)
+ *   SJ_AI_PROVIDER         "anthropic" (default), "deepseek", or "openai" (any OpenAI-compatible server, including local ones)
  *   SJ_AI_API_KEY          provider key (server side only)
- *   SJ_AI_MODEL            model name
+ *   SJ_AI_MODEL            model name (deepseek default: deepseek-flash)
  *   SJ_AI_BASE_URL         provider base URL override
+ *   SJ_AI_THINKING         deepseek only: "enabled" turns on its reasoning mode (slower, dearer); default "disabled"
  *   SJ_AI_TOKEN            shared access token for self-hosting
  *   SUPABASE_URL, SUPABASE_ANON_KEY   when set, a signed-in Supabase user is accepted
  *   SJ_AI_ALLOWED_USERS    optional comma-separated e-mails or user ids; other Supabase users are refused
@@ -91,7 +92,26 @@ const block = (tag, value) => `<${tag}>\n${JSON.stringify(value).replace(/</g, "
 
 export function buildRequest(env, input) {
   const system = [SYSTEM_PROMPT, input.vehicle ? block("vehicle", input.vehicle) : "", input.knowledge.length ? block("sj_knowledge", input.knowledge) : ""].filter(Boolean).join("\n\n");
-  if ((env.SJ_AI_PROVIDER || "anthropic") === "openai") {
+  const provider = env.SJ_AI_PROVIDER || "anthropic";
+  if (provider === "deepseek") {
+    /* DeepSeek's reasoning tokens count against max_tokens and its default is thinking on, so an unset
+       switch could spend the whole budget thinking and return an empty answer. Off unless asked for. */
+    const thinking = env.SJ_AI_THINKING === "enabled";
+    return {
+      url: (env.SJ_AI_BASE_URL || "https://api.deepseek.com").replace(/\/+$/, "") + "/chat/completions",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.SJ_AI_API_KEY },
+      body: {
+        model: env.SJ_AI_MODEL || "deepseek-flash", stream: false,
+        thinking: { type: thinking ? "enabled" : "disabled" },
+        max_tokens: thinking ? 8000 : 1500,
+        ...(thinking ? {} : { temperature: 0.3 }),
+        messages: [{ role: "system", content: system }, ...input.messages],
+      },
+      /* reasoning_content, when present, is never forwarded to the app. */
+      read: data => data?.choices?.[0]?.message?.content,
+    };
+  }
+  if (provider === "openai") {
     return {
       url: (env.SJ_AI_BASE_URL || "https://api.openai.com/v1") + "/chat/completions",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.SJ_AI_API_KEY },
