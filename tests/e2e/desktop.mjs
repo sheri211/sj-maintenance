@@ -16,6 +16,10 @@ const step = name => console.log("ok -", name);
 
 async function launch() {
   const app = await _electron.launch({ executablePath, args: [desktop, "--user-data-dir=" + profile, ...linuxFlags] });
+  /* The damaged-file case shows an alert while loading, so dialogs are accepted from the first moment. */
+  const accept = window => window.on("dialog", dialog => dialog.accept().catch(() => {}));
+  app.windows().forEach(accept);
+  app.on("window", accept);
   const page = await app.firstWindow();
   const problems = [];
   page.on("pageerror", e => problems.push(e.message));
@@ -59,9 +63,9 @@ await app.close();
 if (encrypted) {
   fs.writeFileSync(file, "damaged");
   const damaged = await launch();
-  damaged.page.on("dialog", d => d.accept());
   await damaged.page.click('.side .tab[data-tab="garage"]');
   await damaged.page.click("#addVehicleBtn");
+  await damaged.page.locator("#vehicleForm [name=model]").waitFor({ timeout: 60000 });
   await damaged.page.fill("#vehicleForm [name=make]", "X");
   await damaged.page.fill("#vehicleForm [name=model]", "Y");
   await damaged.page.click("#vehicleForm button[type=submit]");
