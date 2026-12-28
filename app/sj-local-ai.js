@@ -58,13 +58,17 @@
   function safeVehicle(vehicle) {
     if (!vehicle || typeof vehicle !== "object") return null;
     // Explicit allowlist: never send VIN, plate, owner identity, address or customer details.
-    const keys = ["make", "model", "year", "modelYear", "generation", "platformCode", "engine", "engineCode", "transmission", "transmissionCode", "trim", "market", "drivetrain", "bodyStyle", "ecuModule", "vinWmi", "km"];
+    const keys = ["make", "model", "year", "modelYear", "generation", "platformCode", "engine", "engineCode", "transmission", "transmissionCode", "trim", "market", "drivetrain", "bodyStyle", "ecuModule", "km"];
     const out = {};
     for (const key of keys) {
       if (vehicle[key] !== undefined && vehicle[key] !== null && String(vehicle[key]).trim()) {
         out[key] = cleanText(vehicle[key], 120);
       }
     }
+    // WMI is only the three-character manufacturer identifier prefix, never a full VIN.
+    // Validate it again because imported and legacy profiles may bypass the vehicle form.
+    const wmi = String(vehicle.vinWmi == null ? "" : vehicle.vinWmi).trim().toUpperCase();
+    if (/^[A-HJ-NPR-Z0-9]{3}$/.test(wmi)) out.vinWmi = wmi;
     if (Array.isArray(vehicle.services)) {
       out.recent_service_records = vehicle.services.slice(0, 6).filter(item => item && typeof item === "object").map(item => ({
         type: cleanText(item.type, 100), date: cleanText(item.date, 32), odometer_km: cleanText(item.km, 32)

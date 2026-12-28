@@ -57,6 +57,7 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
             self.assertIn(field, ai)
             self.assertIn(field, local_ai)
         self.assertIn("vinWmi", local_ai)
+        self.assertIn('if (/^[A-HJ-NPR-Z0-9]{3}$/.test(wmi)) out.vinWmi = wmi;', local_ai)
         self.assertIn("window.SJTechnicalRetrieval", ai)
         self.assertIn("technicalKnowledge(question,vehicleId)", ai)
         self.assertIn("technicalEvidence:technicalKnowledge(question,vehicleId)", ai)

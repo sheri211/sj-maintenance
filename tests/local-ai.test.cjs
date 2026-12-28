@@ -103,8 +103,8 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /PLAT-315/);
   assert.match(joined, /SQR477F/);
   assert.match(joined, /MT-TEST/);
-  assert.match(joined, /ECM/);
-  assert.match(joined, /X9F/);
+  assert.match(joined, /"ecuModule":"ECM"/);
+  assert.match(joined, /"vinWmi":"X9F"/);
   assert.match(joined, /تعویض روغن/);
   assert.match(joined, /recent_inspection_records/);
   assert.match(joined, /ترمزها/);
@@ -184,4 +184,39 @@ test("Electron main-process policy rejects cloud and remote Ollama models", () =
   assert.equal(hasInstalledLocalModel(available, "llama3.2:latest"), false);
   assert.equal(hasInstalledLocalModel(available, "missing-model"), false);
   assert.equal(hasInstalledLocalModel(available, ""), false);
+});
+
+test("excludes malformed WMI and full VIN from local vehicle context", async () => {
+  const calls = [];
+  const api = loadApi(async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/api/tags")) {
+      return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b" }] }) };
+    }
+    return { ok: true, json: async () => ({ message: { content: "Local response" } }) };
+  });
+
+  await api.chat({
+    model: "qwen3.5:4b",
+    question: "vehicle fitment check",
+    vehicle: {
+      make: "MVM",
+      model: "315",
+      ecuModule: "ECM",
+      vinWmi: "X9F-PRIVATE-SUFFIX",
+      vin: "FULL_VIN_MUST_NOT_LEAVE",
+      plate: "PLATE_MUST_NOT_LEAVE"
+    },
+    knowledge: [],
+    diagnosticCodes: [],
+    diagnosticSessions: [],
+    history: []
+  });
+
+  const chatCall = calls.find(call => call.url.endsWith("/api/chat"));
+  assert.ok(chatCall, "local chat request must be issued");
+  const payload = JSON.parse(chatCall.init.body);
+  const joined = payload.messages.map(message => message.content).join("\\n");
+  assert.match(joined, /"ecuModule":"ECM"/);
+  assert.doesNotMatch(joined, /X9F-PRIVATE-SUFFIX|FULL_VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE/);
 });
