@@ -37,6 +37,44 @@ enum Storage {
         }
     }
 
+    /// Cloud auth refresh tokens are stored separately from vehicle records and protected by iOS Data Protection.
+    private static func sessionFile() throws -> URL {
+        let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return folder.appendingPathComponent("sj-cloud-session.json")
+    }
+
+    static func loadSession() -> String {
+        do {
+            let url = try sessionFile()
+            guard FileManager.default.fileExists(atPath: url.path) else { return reply(ok: true, data: "") }
+            return reply(ok: true, data: try String(contentsOf: url, encoding: .utf8))
+        } catch {
+            return reply(ok: false, data: "")
+        }
+    }
+
+    static func saveSession(_ text: String) -> Bool {
+        do {
+            let data = Data(text.utf8)
+            guard data.count <= 16 * 1024 else { return false }
+            let url = try sessionFile()
+            let previous = url.appendingPathExtension("previous")
+            if text.isEmpty {
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                if FileManager.default.fileExists(atPath: previous.path) { try FileManager.default.removeItem(at: previous) }
+                return true
+            }
+            if FileManager.default.fileExists(atPath: url.path) {
+                try? FileManager.default.removeItem(at: previous)
+                try FileManager.default.copyItem(at: url, to: previous)
+            }
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            return true
+        } catch {
+            return false
+        }
+    }
+
     private static func reply(ok: Bool, data: String) -> String {
         var object: [String: Any] = ["ok": ok, "data": data]
         if !ok { object["error"] = "حافظه امن قابل خواندن نیست." }
