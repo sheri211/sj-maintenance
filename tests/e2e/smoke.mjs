@@ -131,6 +131,9 @@ step("assistant evaluation set");
 await tab("obd");
 await page.selectOption("#obdVehicle", vehicleId);
 await page.evaluate(() => {
+  const adapter = document.querySelector("#obdDevices");
+  adapter.innerHTML = '<option value="00:00:00:00:00:00">Mock ELM327 · CI fixture</option>';
+  adapter.value = "00:00:00:00:00:00";
   const values = {
     "010C": "41 0C 1A F8",
     "010D": "41 0D 32",
