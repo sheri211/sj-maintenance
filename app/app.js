@@ -102,6 +102,8 @@ function renderAll(){
  const recent=[...data.services.map(x=>({...x,kind:"service"})),...data.reminders.map(x=>({...x,kind:"reminder"})),...data.inspections.map(x=>({...x,kind:"inspection",title:"بازرسی خودرو"}))].sort((a,b)=>(b.date||b.dueDate||"").localeCompare(a.date||a.dueDate||"")).slice(0,5);
  $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.kind==="inspection"?"بازرسی خودرو":x.title)+'</b><span>'+esc(fmtDate(x.date||x.dueDate))+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
  fillVehicleSelects();
+ fillObdVehicleSelect();
+ renderDiagnosticHistory();
  document.dispatchEvent(new CustomEvent("sj:render"));
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
@@ -412,6 +414,8 @@ let obdRequestQueue=Promise.resolve();
 let obdSnapshotInProgress=false;
 let liveDataRunning=false;
 let liveDataHistory=[];
+let activeDiagnosticSession=null;
+const MAX_DIAGNOSTIC_SAMPLES=2400;
 function obdCall(command){
  const execute=()=>new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);
@@ -423,7 +427,67 @@ function obdCall(command){
  return task;
 }
 function setLiveDataStatus(message){const el=$("liveDataStatus");if(el)el.textContent=message}
-function stopLiveDataMonitor(message){liveDataRunning=false;const start=$("startLiveData"),stop=$("stopLiveData");if(start)start.disabled=!obdProtocolReady;if(stop)stop.disabled=true;if(message)setLiveDataStatus(message)}
+function fillObdVehicleSelect(){
+ const select=$("obdVehicle");if(!select)return;
+ const old=select.value;
+ select.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+ if(data.vehicles.some(v=>v.id===old))select.value=old;
+ else if(data.vehicles.length===1)select.value=data.vehicles[0].id;
+}
+function renderDiagnosticHistory(){
+ const target=$("diagnosticHistory");if(!target)return;
+ const rows=Array.isArray(data.diagnostics)?data.diagnostics:[];
+ const ordered=rows.slice().sort((a,b)=>String(b.startedAt||"").localeCompare(String(a.startedAt||"")));
+ target.innerHTML=ordered.length?ordered.map(session=>{
+  const vehicle=data.vehicles.find(v=>v.id===session.vehicleId);
+  const started=session.startedAt?new Date(session.startedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"—";
+  const ended=session.endedAt?new Date(session.endedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"در حال اجرا";
+  const sampleCount=Array.isArray(session.lines)?session.lines.filter(x=>x.eventType==="sample").length:0;
+  const eventCount=Array.isArray(session.lines)?session.lines.filter(x=>x.eventType&&x.eventType!=="sample").length:0;
+  return '<article class="item"><div class="item-head"><h3>'+esc(vehicle?vehicle.make+" "+vehicle.model:"خودروی حذف‌شده")+'</h3><button class="danger" data-delete-diagnostic="'+esc(session.id)+'">حذف</button></div><p>شروع: '+esc(started)+' · پایان: '+esc(ended)+'</p><p>آداپتور: '+esc(session.adapter||"نامشخص")+' · انتقال: '+esc(session.transport||"نامشخص")+'</p><p>نمونه‌های ثبت‌شده: '+money(sampleCount)+' · رویدادهای دیاگ: '+money(eventCount)+' · وضعیت: '+esc(session.status||"نامشخص")+'</p></article>';
+ }).join(""):empty("هنوز جلسه دیاگی ثبت نشده است.");
+}
+function createDiagnosticSession(){
+ const vehicleId=$("obdVehicle")&&$("obdVehicle").value;
+ if(!vehicleId||!data.vehicles.some(v=>v.id===vehicleId))throw Error("برای ثبت تاریخچه، ابتدا خودرو را در بالای بخش دیاگ انتخاب کن.");
+ const option=$("obdDevices")&&$("obdDevices").selectedOptions[0];
+ return {
+  id:uid(),vehicleId,startedAt:new Date().toISOString(),endedAt:null,
+  adapter:option?option.textContent:"ELM327",
+  transport:"Bluetooth Classic SPP",status:"running",lines:[]
+ };
+}
+function finishDiagnosticSession(status){
+ if(!activeDiagnosticSession)return;
+ activeDiagnosticSession.endedAt=new Date().toISOString();
+ activeDiagnosticSession.status=status||"completed";
+ activeDiagnosticSession=null;
+ save();
+}
+function recordDiagnosticEvent(eventType,values){
+ let ownSession=false;
+ if(!activeDiagnosticSession){
+  try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);ownSession=true}
+  catch(e){setLiveDataStatus(e.message);return}
+ }
+ activeDiagnosticSession.lines.push({eventType,capturedAt:new Date().toISOString(),...values});
+ if(activeDiagnosticSession.lines.length>MAX_DIAGNOSTIC_SAMPLES)activeDiagnosticSession.lines.shift();
+ if(ownSession)finishDiagnosticSession("completed");else save();
+}
+function stopLiveDataMonitor(message){
+ liveDataRunning=false;
+ if(activeDiagnosticSession)finishDiagnosticSession("stopped");
+ const start=$("startLiveData"),stop=$("stopLiveData");
+ if(start)start.disabled=!obdProtocolReady;if(stop)stop.disabled=true;
+ if(message)setLiveDataStatus(message)
+}
+document.addEventListener("click",e=>{
+ const button=e.target.closest("[data-delete-diagnostic]");
+ if(!button)return;
+ if(!confirm("جلسه دیاگ و تمام نمونه‌های زمانی آن حذف شود؟"))return;
+ data.diagnostics=data.diagnostics.filter(x=>x.id!==button.dataset.deleteDiagnostic);
+ save();
+});
 window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;if(!obdProtocolReady)stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.")}catch(e){obdProtocolReady=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
 $("loadObdDevices").onclick=()=>{try{const r=JSON.parse(SJBridge.pairedBluetoothDevices());const s=$("obdDevices");s.innerHTML='<option value="">انتخاب آداپتور جفت‌شده</option>';if(r.error){$("obdStatus").textContent=r.error;return}(r.devices||[]).forEach(d=>{const o=document.createElement("option");o.value=d.address;o.textContent=(d.name||"Bluetooth device")+" · "+d.address;s.appendChild(o)});$("obdStatus").textContent=(r.devices||[]).length+" دستگاه جفت‌شده پیدا شد."}catch(e){$("obdStatus").textContent=e.message}};
 $("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
@@ -450,9 +514,10 @@ $("readFreezeFrame").onclick=async()=>{
   }
   $("freezeFrameResult").innerHTML='<article class="item"><h3>داده‌های Freeze Frame</h3>'+rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join('')+'<p class="muted">Freeze Frame snapshot ثبت‌شده توسط ECU است؛ ممکن است فقط یک فریم موجود باشد یا برخی PIDها پشتیبانی نشوند.</p></article>';
   $("obdRaw").textContent=raws.join("\\n");
+  recordDiagnosticEvent("freeze-frame",{summary:rows.map(x=>x[0]+": "+x[1]).join(" | "),raw:raws.join(" | ")});
  }catch(e){$("freezeFrameResult").textContent="خطا در خواندن Freeze Frame: "+e.message}
 };
-$("readDtc").onclick=async()=>{try{$("dtcResult").textContent="در حال خواندن کدهای خطای استاندارد…";const raw=await obdCall("03");const codes=parseDtc(raw);$("dtcResult").textContent=codes.length?"کدهای دریافتی ECU: "+codes.join(" · ")+" — برای شرح دقیق و کاربرد خودرویی، به منبع تعمیراتی همان مدل مراجعه کنید.":"ECU کد خطای استانداردی برنگرداند یا پاسخ قابل‌تفسیر نبود. پاسخ خام: "+raw}catch(e){$("dtcResult").textContent="خطا در خواندن DTC: "+e.message}};
+$("readDtc").onclick=async()=>{try{$("dtcResult").textContent="در حال خواندن کدهای خطای استاندارد…";const raw=await obdCall("03");const codes=parseDtc(raw);recordDiagnosticEvent("dtc-read",{codes:codes.join(","),raw});$("dtcResult").textContent=codes.length?"کدهای دریافتی ECU: "+codes.join(" · ")+" — برای شرح دقیق و کاربرد خودرویی، به منبع تعمیراتی همان مدل مراجعه کنید.":"ECU کد خطای استانداردی برنگرداند یا پاسخ قابل‌تفسیر نبود. پاسخ خام: "+raw}catch(e){$("dtcResult").textContent="خطا در خواندن DTC: "+e.message}};
 
 function pidModeValue(response,mode,pid){
  const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();
@@ -527,6 +592,14 @@ async function readObdSnapshot(){
   $("obdRaw").textContent=raws.join("\\n");
   const sample={time:Date.now(),...values};
   liveDataHistory.push(sample);if(liveDataHistory.length>60)liveDataHistory.shift();
+  if(activeDiagnosticSession){
+   activeDiagnosticSession.lines.push({eventType:"sample",capturedAt:new Date(sample.time).toISOString(),
+    rpm:values.rpm===undefined?null:values.rpm,speed:values.speed===undefined?null:values.speed,
+    coolant:values.coolant===undefined?null:values.coolant,load:values.load===undefined?null:values.load});
+   if(activeDiagnosticSession.lines.length>MAX_DIAGNOSTIC_SAMPLES)activeDiagnosticSession.lines.shift();
+   if(activeDiagnosticSession.lines.length%10===0)save();
+   if(activeDiagnosticSession.lines.length>=MAX_DIAGNOSTIC_SAMPLES)liveDataRunning=false;
+  }
   renderLiveDataChart();
   const validCount=livePidSpecs.filter(spec=>Number.isFinite(values[spec.key])).length;
   return {values,validCount};
@@ -535,15 +608,19 @@ async function readObdSnapshot(){
 $("readObd").onclick=async()=>{
  if(!window.SJBridge){$("obdStatus").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}
  if(!obdProtocolReady){$("obdStatus").textContent="ابتدا آداپتور را متصل و آماده‌سازی آن را تأیید کنید.";return}
+ try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);save()}
+ catch(e){$("obdStatus").textContent=e.message;return}
  $("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";
- try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از ۴ پارامتر پاسخ معتبر داشتند؛ محدوده پشتیبانی به ECU بستگی دارد."}
- catch(e){$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
+ try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از ۴ پارامتر پاسخ معتبر داشتند؛ جلسه با زمان دقیق ذخیره شد.";finishDiagnosticSession("completed")}
+ catch(e){finishDiagnosticSession("failed");$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
 };
 $("startLiveData").onclick=async()=>{
  if(!window.SJBridge||!obdProtocolReady){setLiveDataStatus("اتصال ELM327 آماده نیست.");return}
  if(liveDataRunning)return;
+ try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);save()}
+ catch(e){setLiveDataStatus(e.message);return}
  liveDataRunning=true;$("startLiveData").disabled=true;$("stopLiveData").disabled=false;
- setLiveDataStatus("پایش زنده شروع شد؛ نمونه‌ها فقط در حافظه همین صفحه نگهداری می‌شوند.");
+ setLiveDataStatus("پایش زنده شروع شد؛ نمونه‌ها با زمان دقیق در پرونده همین خودرو ذخیره می‌شوند.");
  while(liveDataRunning){
   try{
    const result=await readObdSnapshot();
@@ -553,6 +630,7 @@ $("startLiveData").onclick=async()=>{
   }
   if(liveDataRunning)await new Promise(resolve=>setTimeout(resolve,1500));
  }
+ if(activeDiagnosticSession)finishDiagnosticSession(activeDiagnosticSession.lines.length>=MAX_DIAGNOSTIC_SAMPLES?"sample_limit":"completed");
  $("startLiveData").disabled=!obdProtocolReady;$("stopLiveData").disabled=true;
 };
 $("stopLiveData").onclick=()=>stopLiveDataMonitor("پایش زنده متوقف شد.");
