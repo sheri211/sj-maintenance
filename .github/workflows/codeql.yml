@@ -42,7 +42,7 @@ jobs:
           java-version: '17'
       - name: Set up project Gradle version
         if: matrix.language == 'java-kotlin'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
       - name: Prepare Android assets for CodeQL
