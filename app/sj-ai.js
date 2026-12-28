@@ -130,7 +130,7 @@ async function ask(question){
   try{
    if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
    const knowledge=search(question).slice(0,5).map(h=>({id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,source:KB.source,verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست"}));
-   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,history:history.slice(-6),language});
+   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:offline.codes,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
    const sources=(result.evidence||[]).map(x=>'<li>'+esc(x.title||x.id)+' · '+esc(x.verification||"منبع عمومی")+'</li>').join("");
