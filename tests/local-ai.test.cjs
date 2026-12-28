@@ -1,0 +1,103 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(require("node:path").join(__dirname, "../app/sj-local-ai.js"), "utf8");
+
+function loadApi(fetchImpl, desktop = null) {
+  const window = {};
+  if (desktop) window.SJDesktopAI = desktop;
+  const context = vm.createContext({
+    window, fetch: fetchImpl, URL, AbortController, setTimeout, clearTimeout,
+    console
+  });
+  vm.runInContext(source, context, { filename: "sj-local-ai.js" });
+  return window.SJLocalAI;
+}
+
+test("discovers locally installed Ollama models", async () => {
+  const calls = [];
+  const api = loadApi(async (url, init) => {
+    calls.push({ url: String(url), init });
+    return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b", size: 1234 }] }) };
+  });
+  const models = await api.listModels();
+  assert.equal(models.length, 1);
+  assert.equal(models[0].name, "qwen3.5:4b");
+  assert.equal(calls[0].url, "http://127.0.0.1:11434/api/tags");
+});
+
+test("sends grounded context only to the loopback Ollama chat endpoint", async () => {
+  const calls = [];
+  const api = loadApi(async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/api/tags")) {
+      return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b" }] }) };
+    }
+    return { ok: true, json: async () => ({ model: "qwen3.5:4b", message: { content: "ابتدا فشار روغن را طبق روش ایمن بررسی کن." } }) };
+  });
+  const result = await api.chat({
+    model: "qwen3.5:4b",
+    question: "چراغ روغن روشن شده",
+    language: "fa",
+    vehicle: {
+      make: "MVM", model: "315", year: "1392", engine: "SQR477F",
+      transmission: "Manual", km: "120000",
+      vin: "VIN_MUST_NOT_LEAVE", plate: "PLATE_MUST_NOT_LEAVE",
+      owner: "OWNER_MUST_NOT_LEAVE",
+      services: [{ type: "تعویض روغن", date: "2026-01-01", km: "115000", note: "PRIVATE_NOTE" }]
+    },
+    knowledge: [{
+      id: "oil-light", title: "چراغ فشار روغن", level: "stop",
+      causes: ["کمبود روغن"], checks: ["موتور را خاموش کن"],
+      advice: "تا مشخص شدن علت موتور را روشن نکن.",
+      source: "SJ KB", verification: "general guidance"
+    }],
+    history: []
+  });
+  assert.equal(result.provider, "ollama-local");
+  assert.match(result.reply, /فشار روغن/);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "http://127.0.0.1:11434/api/chat");
+  const body = JSON.parse(calls[1].init.body);
+  const joined = body.messages.map(message => message.content).join("\n");
+  assert.match(joined, /MVM/);
+  assert.match(joined, /تعویض روغن/);
+  assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE/);
+});
+
+test("refuses a model that is not installed locally", async () => {
+  let chatRequested = false;
+  const api = loadApi(async url => ({
+    ok: true,
+    json: async () => {
+      if (String(url).endsWith("/api/chat")) chatRequested = true;
+      return { models: [{ name: "other-model" }] };
+    }
+  }));
+  await assert.rejects(() => api.chat({ model: "missing-model", question: "test" }), /نصب نیست/);
+  assert.equal(chatRequested, false);
+});
+
+test("uses the restricted desktop IPC bridge when available", async () => {
+  const calls = [];
+  const desktop = {
+    models: async () => ({ models: [{ name: "desktop-model" }] }),
+    chat: async payload => {
+      calls.push(payload);
+      return { message: { content: "Local desktop response" }, model: payload.model };
+    }
+  };
+  const api = loadApi(async () => { throw new Error("browser fetch must not be used by desktop bridge"); }, desktop);
+  const models = await api.listModels();
+  assert.equal(models[0].name, "desktop-model");
+  const result = await api.chat({ model: "desktop-model", question: "Explain this symptom", vehicle: null, knowledge: [], history: [] });
+  assert.equal(result.reply, "Local desktop response");
+  assert.equal(calls.length, 1);
+});
+
+test("reports unavailable Ollama instead of fabricating a response", async () => {
+  const api = loadApi(async () => { throw new Error("connection refused"); });
+  await assert.rejects(() => api.listModels(), /connection refused/);
+});
