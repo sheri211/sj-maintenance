@@ -979,12 +979,14 @@ $("cloudUpload").onclick=async()=>{
 $("cloudDownload").onclick=async()=>{
  try{
   if(!confirm("اطلاعات فعلی این دستگاه با نسخه ابری جایگزین شود؟ پیش از ادامه از اطلاعات فعلی پشتیبان بگیر."))return;
+  const localFingerprintBefore=SJCloudSyncCore.fingerprint(data);
   const s=await cloudEnsureSession();
   cloudAssertCurrentAccount(s.user.id);
   const remote=await cloudReadRemote(s.user.id);
   cloudAssertCurrentAccount(s.user.id);
   if(!remote)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");
   const validatedRemote=validateCoreBackupData(remote.payload);
+  if(SJCloudSyncCore.fingerprint(data)!==localFingerprintBefore)throw Error("اطلاعات محلی هنگام دریافت نسخه ابری تغییر کرد؛ بازیابی برای جلوگیری از حذف تغییرات متوقف شد.");
   cloudPersistLocalData(validatedRemote);
   cloudSaveBaseline(s.user.id,{updatedAt:remote.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(data)});
   localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
