@@ -559,19 +559,46 @@ public class MainActivity extends Activity {
     }
 
     private String httpGet(String urlText) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(urlText).openConnection();
-        c.setConnectTimeout(12000); c.setReadTimeout(20000);
+        URL endpoint = new URL(urlText);
+        String host = endpoint.getHost();
+        boolean allowedHost = "vpic.nhtsa.dot.gov".equalsIgnoreCase(host) ||
+            "api.nhtsa.gov".equalsIgnoreCase(host);
+        if (!"https".equalsIgnoreCase(endpoint.getProtocol()) || !allowedHost) {
+            throw new Exception("Blocked non-HTTPS or unapproved automotive data endpoint.");
+        }
+
+        final int maxResponseBytes = 4 * 1024 * 1024;
+        HttpURLConnection c = (HttpURLConnection) endpoint.openConnection();
+        c.setRequestMethod("GET");
+        c.setInstanceFollowRedirects(false);
+        c.setUseCaches(false);
+        c.setConnectTimeout(12000);
+        c.setReadTimeout(20000);
         c.setRequestProperty("Accept", "application/json");
         try {
             int code = c.getResponseCode();
-            InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
-            if (in == null) throw new Exception("HTTP " + code);
-            byte[] data = new byte[0]; java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) != -1) out.write(buf,0,n);
-            in.close(); data = out.toByteArray();
             if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-            return new String(data, "UTF-8");
-        } finally { c.disconnect(); }
+
+            long contentLength = c.getContentLengthLong();
+            if (contentLength > maxResponseBytes) {
+                throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
+            }
+
+            try (InputStream in = c.getInputStream();
+                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    if (out.size() + n > maxResponseBytes) {
+                        throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
+                    }
+                    out.write(buf, 0, n);
+                }
+                return new String(out.toByteArray(), "UTF-8");
+            }
+        } finally {
+            c.disconnect();
+        }
     }
 
     private void callback(String name, JSONObject payload) {
