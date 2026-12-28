@@ -257,3 +257,65 @@ The Android artifact is a **debug-signed APK**. Its signing manifest explicitly 
 5. Establish a deterministic Windows test environment and rerun the ten data-bundle regressions on the owner's workstation after local synchronization.
 
 Do not mark the application production-ready based on green CI or debug/preview artifacts.
+
+# Current execution checkpoint — 2026-12-28 — `7c64325e1285a6fd5a25a07defa8edff9866a6ba`
+
+This checkpoint supersedes the older exact-head status above. The verified branch ref at the time of this update was `feature/automotive-ai-core` at `7c64325e1285a6fd5a25a07defa8edff9866a6ba`. PR #12 remains open against `main`; it has not been merged.
+
+## Changes verified on the branch after the `f89e723` checkpoint
+
+- Open-data ingestion was extended from per-file staging to a coordinated bundle workflow. Vehicle taxonomy, generic OBDex SQLite data and the manifest are staged and validated before promotion; the manifest is written last. The publisher retains previous files and rolls back already-promoted files if a later replacement fails. This is rollback-safe multi-file promotion, not a single filesystem-wide atomic snapshot.
+- EPA database/manifest publication is transactional, and duplicate EPA vehicle identifiers are rejected.
+- The six initial data-bundle regressions were expanded to cover whole-bundle failure preservation, matching manifest publication and simulated replacement failure. The success-path SQLite test explicitly closes its connection before the temporary directory is removed.
+- Local and online AI context now includes bounded historical diagnostic sessions and user-recorded inspection evidence. The context is allowlisted; personal identifiers, free-text inspection notes and raw ELM responses are excluded. Historical samples are not represented as current live ECU data.
+- The latest AI test asserts that inspection evidence is returned with its provenance record.
+
+## Exact-head CI evidence for `7c64325e`
+
+| Check | Run / job | Result |
+|---|---:|---|
+| Automotive AI quality gate — PR | 52368196784 | success |
+| Automotive AI quality gate — push | 52368191143 | success |
+| Backend PostgreSQL integration — PR | 52368196798 | success; 8 PostgreSQL migration/RLS tests passed |
+| PWA build — PR | 52368196919 | success |
+| Android APK build — push | 52368191128 | success; debug-signed only |
+| CodeQL Security Analysis — PR | 52368196895 | workflow jobs for Python, Java/Kotlin and JavaScript/TypeScript succeeded |
+| Dependency Review — PR | 52368196822 | skipped by repository configuration |
+| Platform preview — push | 52368191209 | still in progress at last poll; see platform results below |
+
+The platform-preview test job completed successfully and reported **158 Python tests passed**. Its Chromium PWA E2E checks passed for vehicle save, Jalali date conversion, reminder status, fuel calculation, work orders/inventory/payment/invoice flows, offline assistant, diagnostic-session persistence, backup/restore, tampered-backup rejection, vehicle catalogue search, DTC/PID search, keyboard suggestions, 360px layout and both theme contrast/touch-target checks.
+
+The Windows, macOS and Linux desktop packaging jobs completed successfully. Their Electron E2E runs exercised the trusted `sj://` origin, OS-protected token storage, encrypted records, restart persistence, logout cleanup, offline data and refusal to overwrite unreadable data. Android packaging completed successfully. The iOS unsigned device build and stored-vehicle simulator test completed successfully; an iOS preview artifact (artifact ID `18082330245`) was visible, but the platform-preview workflow/job had not yet reported a terminal success state at the last poll. Therefore this checkpoint does not label the full platform-preview workflow complete.
+
+The Automotive AI quality-gate logs show that the three opt-in live NHTSA smoke tests (vPIC partial-VIN decode, model-year/make/model recalls and aggregate complaints) passed on this head. They are advisory external API checks; recalls/complaints remain aggregate model-year results, not VIN-specific eligibility determinations. The offline run skips these live checks by design.
+
+## Data availability and artifact limitations
+
+- The official EPA bulk endpoint returned HTTP 503 during the Android/preview data-preparation job. The builder correctly marked the EPA catalogue unavailable and did not substitute stale or fabricated data. EPA data freshness is therefore not verified for this build.
+- The Android APK was signed with a temporary CI debug key because owner release-signing secrets are not configured. It is not an update-safe production release.
+- The iOS artifact is unsigned and is not an App Store distribution build.
+- Desktop and PWA artifacts are preview packages, not signed commercial releases or a production hosting deployment.
+
+## Security findings and release gates
+
+- The separate GitHub Advanced Security CodeQL check `161977811749` was failing at this head because of the current Android missing-certificate-pinning finding in `MainActivity.java` around line 572. The CodeQL Analysis workflow itself completed its language jobs successfully; that does not make the security finding resolved.
+- HTTPS-only requests, host allowlisting, redirect disabling, timeouts and response-size limits are present. No stable SPKI pin set and documented rotation mechanism has been validated for the third-party NHTSA endpoints. Do not invent certificate pins or dismiss the finding as fixed.
+- Dependency Review remains skipped by configuration.
+- The technical OEM catalogue still contains zero approved records. This is an intentional provenance/licensing gate, not evidence of complete OEM coverage.
+- Production Supabase is not provisioned/deployed; the OpenAPI definition is a contract, not a live production backend.
+- Physical ELM327/real-vehicle validation remains unperformed.
+- Owner-controlled Android/Apple signing, licensed OEM data, production cloud provisioning, payment onboarding, legal review, independent security audit and production restore drill remain open.
+
+## Reconciliation with the owner workstation test
+
+The owner workstation had run the first local patch against the older `f89e723` checkout and observed a Windows `WinError 32` during cleanup of the SQLite regression test. The branch now contains an explicit `db.close()` in a `finally` block, and the platform-preview test job at `7c64325e` passed the 158-test Python suite. This is evidence for the current remote branch only; it does not mean the owner's local modified checkout has been synchronized. Preserve the local uncommitted patch changes and stash until a reviewed synchronization plan is performed.
+
+## Remaining executable engineering work
+
+1. Review the terminal result of platform-preview run `52368191209` and confirm all artifacts.
+2. Resolve the Android certificate-pinning finding only with an operationally supported pinning/rotation design; otherwise retain the finding as open and document the compensating controls.
+3. Continue Issue #11 acceptance criteria: the current evidence-context additions do not complete the full UI redesign, searchable verified knowledge pipeline, fitment evaluation, AI diagnostic test-plan output or measured quality evaluation.
+4. Continue technical data coverage using only sources with verified redistribution rights and exact vehicle applicability.
+5. Establish a repeatable Windows/Python version matrix and rerun the latest branch tests after safely synchronizing the owner's local checkout.
+
+Do not describe this branch as production-ready. Green CI, successful preview packaging and public API smoke tests do not establish signed release readiness, licensed OEM coverage, physical vehicle compatibility or production cloud operation.
