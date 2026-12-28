@@ -923,13 +923,7 @@ async function cloudAuth(mode){
 }
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{
- cloudStopAutoSync();
- if(window.SJBridge){
-  if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}
- }else sessionStorage.removeItem("sj-cloud-session");
- cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.");
-};
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
@@ -949,7 +943,8 @@ $("cloudDownload").onclick=async()=>{
   if(!confirm("اطلاعات فعلی این دستگاه با نسخه ابری جایگزین شود؟ پیش از ادامه از اطلاعات فعلی پشتیبان بگیر."))return;
   const s=await cloudEnsureSession(),remote=await cloudReadRemote(s.user.id);
   if(!remote)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");
-  cloudPersistLocalData(remote.payload);
+  const validatedRemote=validateCoreBackupData(remote.payload);
+  cloudPersistLocalData(validatedRemote);
   cloudSaveBaseline(s.user.id,{updatedAt:remote.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(data)});
   cloudSetStatus("نسخه ابری بازیابی شد و مبنای همگام‌سازی تنظیم شد.");
  }catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}
