@@ -76,7 +76,9 @@ test("accepts a valid bounded request with an explicit Content-Length header", a
 
 test("vehicle context is allowlisted, bounded and includes only user-recorded inspection checks", () => {
   const rawVehicle = {
-    make:"MVM",model:"315",year:"1392",engine:"SQR477F",transmission:"Manual",km:"120000",
+    make:"MVM",model:"315",year:"1392",modelYear:"2013",generation:"Gen 1",platformCode:"PLAT-315",
+    engine:"SQR477F",engineCode:"SQR477F",transmission:"Manual",transmissionCode:"MT-TEST",
+    ecuModule:"ECM",trim:"Luxury",market:"IR",drivetrain:"FWD",bodyStyle:"hatchback",vinWmi:"X9F",km:"120000",
     vin:"VIN_MUST_NOT_LEAVE",plate:"PLATE_MUST_NOT_LEAVE",owner:"OWNER_MUST_NOT_LEAVE",
     services:[{type:"تعویض روغن",date:"2026-01-01",km:"115000",note:"PRIVATE_SERVICE_NOTE"}],
     inspections:[{
@@ -87,6 +89,12 @@ test("vehicle context is allowlisted, bounded and includes only user-recorded in
   };
   const input=validate({...good,vehicle:rawVehicle});
   assert.equal(input.vehicle.make,"MVM");
+  assert.equal(input.vehicle.modelYear,"2013");
+  assert.equal(input.vehicle.generation,"Gen 1");
+  assert.equal(input.vehicle.engineCode,"SQR477F");
+  assert.equal(input.vehicle.transmissionCode,"MT-TEST");
+  assert.equal(input.vehicle.ecuModule,"ECM");
+  assert.equal(input.vehicle.vinWmi,"X9F");
   assert.equal(input.vehicle.services.length,1);
   assert.equal(input.vehicle.inspections[0].checks.length,2);
   assert.equal("vin" in input.vehicle,false);
@@ -107,6 +115,56 @@ test("vehicle inspection evidence is bounded in the escaped model context", () =
   assert.match(request.body.system,/ترمزها/);
   assert.match(request.body.system,/repair/);
   assert.doesNotMatch(request.body.system,/PRIVATE_INSPECTION_NOTE/);
+});
+
+test("sanitizes technical knowledge provenance and structured fitment before model forwarding", () => {
+  const valid = validate({
+    ...good,
+    knowledge: [{
+      id: "fixture:wheel-torque",
+      title: "Test-only wheel fastener record",
+      source: "Test OEM Fixture",
+      verification: "verified · exact-fitment:exact_oem",
+      provenance: {
+        publisher: "Test OEM Fixture",
+        source_url: "https://oem.example.test/manual",
+        document_revision: "Rev A",
+        market_scope: "DE",
+        vehicle_fitment: "exact-fitment:exact_oem",
+        verification_state: "verified",
+        license_status: "redistribution_approved",
+        content_sha256: "a".repeat(64),
+        evidence_ids: ["TEST-EVIDENCE"],
+        vin: "PRIVATE_VIN_MUST_DROP"
+      },
+      technical_record: {
+        record_type: "torque_spec",
+        applicability: {
+          make: "Example Motors", model: "Model A", market: "DE",
+          model_year_start: 2022, model_year_end: 2025,
+          engine_code: "ENG-A", fitment_status: "exact_oem"
+        },
+        data: { fastener_location: "TEST FIXTURE ONLY", torque_nm: 10 }
+      },
+      vin: "PRIVATE_KNOWLEDGE_VIN",
+      private_notes: "PRIVATE_NOTE_MUST_DROP"
+    }]
+  });
+  assert.equal(valid.knowledge.length, 1);
+  assert.equal(valid.knowledge[0].provenance.publisher, "Test OEM Fixture");
+  assert.equal(valid.knowledge[0].provenance.source_url, "https://oem.example.test/manual");
+  assert.equal(valid.knowledge[0].technical_record.data.torque_nm, 10);
+  assert.equal("vin" in valid.knowledge[0].provenance, false);
+  assert.equal("vin" in valid.knowledge[0], false);
+  assert.equal("private_notes" in valid.knowledge[0], false);
+
+  const request = buildRequest(env, valid);
+  assert.match(request.body.system, /TEST FIXTURE ONLY/);
+  assert.match(request.body.system, /exact-fitment:exact_oem/);
+  assert.doesNotMatch(request.body.system, /PRIVATE_VIN_MUST_DROP|PRIVATE_KNOWLEDGE_VIN|PRIVATE_NOTE_MUST_DROP/);
+
+  const badUrl = validate({...good, knowledge:[{id:"bad-url",provenance:{source_url:"http://insecure.example.test"}}]});
+  assert.equal(badUrl.knowledge[0].provenance.source_url, undefined);
 });
 
 test("validates and bounds diagnostic-code reference records", () => {

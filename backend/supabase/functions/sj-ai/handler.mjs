@@ -147,12 +147,26 @@ export function validate(body) {
   if (vehicle !== null && (typeof vehicle !== "object" || Array.isArray(vehicle))) return null;
   let safeVehicle = null;
   if (vehicle) {
-    const fields = ["make", "model", "year", "engine", "transmission", "trim", "market", "km"];
+    const fields = [
+      "make", "model", "year", "modelYear", "generation", "platformCode",
+      "engine", "engineCode", "transmission", "transmissionCode", "ecuModule",
+      "trim", "market", "drivetrain", "bodyStyle", "vinWmi", "km"
+    ];
     safeVehicle = {};
     for (const key of fields) {
       if (vehicle[key] !== undefined && vehicle[key] !== null && typeof vehicle[key] !== "string") return null;
       const value = boundedText(vehicle[key], 120);
       if (value) safeVehicle[key] = value;
+    }
+    if (safeVehicle.modelYear !== undefined &&
+        (!/^\d{4}$/.test(safeVehicle.modelYear) || Number(safeVehicle.modelYear) < 1886 || Number(safeVehicle.modelYear) > 2200)) return null;
+    if (safeVehicle.market !== undefined) {
+      safeVehicle.market = safeVehicle.market.toUpperCase();
+      if (!/^[A-Z0-9_-]{2,12}$/.test(safeVehicle.market)) return null;
+    }
+    if (safeVehicle.vinWmi !== undefined) {
+      safeVehicle.vinWmi = safeVehicle.vinWmi.toUpperCase();
+      if (!/^[A-HJ-NPR-Z0-9]{3}$/.test(safeVehicle.vinWmi)) return null;
     }
     if (vehicle.services !== undefined) {
       if (!Array.isArray(vehicle.services) || vehicle.services.length > 6) return null;
@@ -189,6 +203,92 @@ export function validate(body) {
     if (!Object.keys(safeVehicle).length) safeVehicle = null;
   }
   if (!Array.isArray(knowledge) || knowledge.length > 5 || knowledge.some(item => !item || typeof item !== "object" || Array.isArray(item))) return null;
+
+  const httpsUrl = value => {
+    if (typeof value !== "string" || !value) return "";
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password ? url.href.slice(0, 500) : "";
+    } catch { return ""; }
+  };
+  const safeJson = (value, depth = 0) => {
+    if (depth > 4) return null;
+    if (value === null || typeof value === "boolean") return value;
+    if (typeof value === "string") return value.slice(0, 1000);
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (Array.isArray(value)) return value.slice(0, 40).map(item => safeJson(item, depth + 1));
+    if (typeof value === "object") {
+      const output = {};
+      for (const [key, nested] of Object.entries(value).slice(0, 40)) {
+        if (["__proto__", "prototype", "constructor"].includes(key)) continue;
+        output[key.slice(0, 80)] = safeJson(nested, depth + 1);
+      }
+      return output;
+    }
+    return null;
+  };
+  const provenanceFields = [
+    "record_id", "record_type", "publisher", "document_id", "document_revision",
+    "revision", "retrieved_at", "license_status", "license_name", "attribution",
+    "reviewed_at", "review_method", "reviewer", "market_scope", "vehicle_fitment",
+    "verification_state", "distribution", "generation", "platform_code", "engine_code",
+    "transmission_code", "ecu_module", "trim", "drivetrain", "body_style"
+  ];
+  const safeKnowledge = knowledge.map(item => {
+    const output = {
+      id: boundedText(item.id, 160),
+      title: boundedText(item.title, 240),
+      level: boundedText(item.level, 40),
+      source: boundedText(item.source, 240),
+      verification: boundedText(item.verification, 320),
+      causes: boundedList(item.causes, 240, 8),
+      checks: boundedList(item.checks, 240, 8),
+      advice: boundedText(item.advice, 1200)
+    };
+    if (item.provenance && typeof item.provenance === "object" && !Array.isArray(item.provenance)) {
+      const raw = item.provenance;
+      const provenance = {};
+      for (const key of provenanceFields) {
+        if (typeof raw[key] === "string") provenance[key] = boundedText(raw[key], key === "attribution" ? 240 : 180);
+      }
+      for (const key of ["source_url", "license_url"]) {
+        const url = httpsUrl(raw[key]);
+        if (url) provenance[key] = url;
+      }
+      for (const key of ["model_year_start", "model_year_end"]) {
+        if (Number.isInteger(raw[key]) && raw[key] >= 1886 && raw[key] <= 2200) provenance[key] = raw[key];
+      }
+      if (/^[a-f0-9]{64}$/i.test(raw.content_sha256 || "")) provenance.content_sha256 = raw.content_sha256.toLowerCase();
+      if (Array.isArray(raw.evidence_ids)) provenance.evidence_ids = boundedList(raw.evidence_ids, 100, 8);
+      if (Array.isArray(raw.vin_wmi)) provenance.vin_wmi = boundedList(raw.vin_wmi, 3, 8).map(value => value.toUpperCase()).filter(value => /^[A-HJ-NPR-Z0-9]{3}$/.test(value));
+      output.provenance = provenance;
+    }
+    const technical = item.technical_record;
+    if (technical && typeof technical === "object" && !Array.isArray(technical) &&
+        technical.data && typeof technical.data === "object" && !Array.isArray(technical.data)) {
+      const data = safeJson(technical.data);
+      const encoded = JSON.stringify(data);
+      if (data && encoded.length <= 5000) {
+        const raw = technical.applicability && typeof technical.applicability === "object" && !Array.isArray(technical.applicability)
+          ? technical.applicability : {};
+        const applicability = {};
+        for (const key of ["make", "model", "market", "generation", "platform_code", "engine_code",
+          "transmission_code", "ecu_module", "trim", "drivetrain", "body_style", "fitment_status"]) {
+          if (typeof raw[key] === "string") applicability[key] = boundedText(raw[key], 120);
+        }
+        for (const key of ["model_year_start", "model_year_end"]) {
+          if (Number.isInteger(raw[key]) && raw[key] >= 1886 && raw[key] <= 2200) applicability[key] = raw[key];
+        }
+        output.technical_record = {
+          record_type: boundedText(technical.record_type, 80),
+          applicability,
+          data
+        };
+      }
+    }
+    return output;
+  });
+
   if (!Array.isArray(diagnosticCodes) || diagnosticCodes.length > 6) return null;
 
   const safeDiagnosticCodes = [];
@@ -247,7 +347,7 @@ export function validate(body) {
   }
   return {
     messages: messages.map(({ role, content }) => ({ role, content })),
-    vehicle: safeVehicle, knowledge, diagnosticCodes: safeDiagnosticCodes, diagnosticSessions: safeSessions
+    vehicle: safeVehicle, knowledge: safeKnowledge, diagnosticCodes: safeDiagnosticCodes, diagnosticSessions: safeSessions
   };
 }
 
