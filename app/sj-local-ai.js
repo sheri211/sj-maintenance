@@ -23,7 +23,7 @@
       }
     }
     if (Array.isArray(vehicle.services)) {
-      out.recent_service_records = vehicle.services.slice(0, 8).map(item => ({
+      out.recent_service_records = vehicle.services.slice(0, 8).filter(item => item && typeof item === "object").map(item => ({
         type: cleanText(item.type, 100), date: cleanText(item.date, 32), odometer_km: cleanText(item.km, 32)
       }));
     }
@@ -71,7 +71,7 @@
     const vehicle = safeVehicle(input.vehicle);
     const diagnosticCodes = (Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(item => ({
       code: cleanText(item.code, 12),
-      description: cleanText(item.title, 240),
+      title: cleanText(item.title, 240),
       system: cleanText(item.system, 100),
       generic_standard: Boolean(item.generic),
       description: cleanText(item.description, 1000),
