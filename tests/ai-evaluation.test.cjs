@@ -44,6 +44,9 @@ function loadOfflineAssistant() {
     window,
     document,
     $: element,
+    esc: value => String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch])),
     data: { vehicles: [], services: [], inspections: [], reminders: [], diagnostics: [] },
     console,
     alert() {},
