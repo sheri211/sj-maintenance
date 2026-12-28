@@ -54,6 +54,12 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
       advice: "تا مشخص شدن علت موتور را روشن نکن.",
       source: "SJ KB", verification: "general guidance"
     }],
+    diagnosticCodes: [{
+      code: "P0301", title: "Cylinder 1 misfire", system: "powertrain",
+      generic: true, description: "Misfire detected in cylinder 1",
+      causes: ["Ignition fault"], symptoms: ["Rough running"],
+      source: "OBDex · CC0-1.0", verification: "Generic OBD-II reference"
+    }],
     history: []
   });
   assert.equal(result.provider, "ollama-local");
@@ -64,6 +70,8 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   const joined = body.messages.map(message => message.content).join("\n");
   assert.match(joined, /MVM/);
   assert.match(joined, /تعویض روغن/);
+  assert.match(joined, /P0301/);
+  assert.match(joined, /Misfire detected in cylinder 1/);
   assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE/);
 });
 
