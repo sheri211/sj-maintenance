@@ -46,7 +46,9 @@ class CoreBackupTests(unittest.TestCase):
     def test_cloud_restore_validates_remote_payload_before_persisting_and_updates_sync_baseline(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         handler = js[js.index('$("cloudDownload").onclick='):js.index('window.addEventListener("online"')]
-        self.assertIn("const s=await cloudEnsureSession(),remote=await cloudReadRemote(s.user.id)", handler)
+        self.assertIn("const s=await cloudEnsureSession()", handler)
+        self.assertIn("const remote=await cloudReadRemote(s.user.id)", handler)
+        self.assertIn("cloudAssertCurrentAccount(s.user.id)", handler)
         self.assertIn("const validatedRemote=validateCoreBackupData(remote.payload)", handler)
         self.assertIn("cloudPersistLocalData(validatedRemote)", handler)
         self.assertIn("cloudSaveBaseline(s.user.id", handler)
