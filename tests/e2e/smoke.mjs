@@ -262,7 +262,15 @@ step("every page fits a 360px phone");
 
 /* Design quality floor: touch targets, accessible names, text size and WCAG AA contrast, in both themes. */
 function qualityFindings() {
-  const parse = v => { const m = v.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 } };
+  const parse = v => {
+    // Chromium serializes color-mix() backgrounds as color(srgb r g b / a).
+    // Those channels are normalized to 0..1, unlike rgb()'s 0..255 values.
+    const srgb = v.match(/color\\(\\s*srgb\\s+([-+]?\\d*\\.?\\d+)\\s+([-+]?\\d*\\.?\\d+)\\s+([-+]?\\d*\\.?\\d+)(?:\\s*\\/\\s*([-+]?\\d*\\.?\\d+))?\\s*\\)/i);
+    if (srgb) return { c: srgb.slice(1, 4).map(Number).map(x => x * 255), a: srgb[4] === undefined ? 1 : Number(srgb[4]) };
+    const m = v.match(/[-+]?\\d*\\.?\\d+/g)?.map(Number) ?? [];
+    if (m.length < 3) throw new Error(`Unsupported computed CSS color: ${v}`);
+    return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 };
+  };
   const mix = (top, bottom) => ({ c: top.c.map((x, i) => x * top.a + bottom.c[i] * (1 - top.a)), a: 1 });
   const L = ([r, g, b]) => { const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b) };
   const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) };
