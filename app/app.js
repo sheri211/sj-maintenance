@@ -773,13 +773,13 @@ function trimSlash(u){return String(u||"").replace(/\/+$/,"")}
 function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {autoSync:true}}}
 function cloudSetStatus(t){const el=$("cloudStatus");if(el)el.textContent=t}
 function cloudSaveSession(s){
- cloudSession=s;
  const serialized=JSON.stringify(s);
  if(window.SJBridge){
   if(!SJBridge.secureSessionSave(serialized))throw Error("ذخیره امن نشست انجام نشد.");
  }else if(window.SJSessionStore){
   if(!SJSessionStore.save(serialized))throw Error("ذخیره امن نشست سیستم‌عامل انجام نشد.");
  }else sessionStorage.setItem("sj-cloud-session",serialized);
+ cloudSession=s;
 }
 function cloudLoadSession(){
  try{
@@ -872,7 +872,6 @@ async function cloudRunSync(reason="manual"){
  if(cloudSyncBusy){cloudSyncRequested=true;return}
  const cfg=cloudConfig();
  if(reason!=="manual"&&cfg.autoSync===false)return;
- cloudSyncBusy=true;
  const sessionUserId=cloudSession.user&&cloudSession.user.id;
  if(!sessionUserId){cloudSetStatus("شناسه حساب معتبر نیست؛ دوباره وارد شوید.");return}
  const boundOwner=localStorage.getItem(CLOUD_OWNER_KEY);
@@ -887,6 +886,7 @@ async function cloudRunSync(reason="manual"){
   cloudSetStatus("این دستگاه هنوز به حساب ابری متصل نشده و داده محلی دارد. برای اولین اتصال، از دکمه «جایگزینی نسخه ابری» یا «بازیابی نسخه ابری» استفاده کن تا مقصد داده با تأیید تو مشخص شود.");
   return;
  }
+ cloudSyncBusy=true;
  try{
   const result=await SJCloudSyncCore.synchronize({
    userId:sessionUserId,localData:localSnapshot,
