@@ -120,6 +120,23 @@ function bubble(kind,html){
 const chips=items=>{$("aiChips").innerHTML=items.map(t=>'<button type="button" class="chip">'+esc(t)+'</button>').join("")};
 const STARTERS=["ماشین جوش می‌آورد","چراغ چک روشن شده","پدال ترمز نرم شده","فرمان در سرعت می‌لرزد","مصرف سوخت زیاد شده","کی روغن عوض کنم؟"];
 
+async function enrichDtcEvidence(codes){
+ const output=[];
+ for(const item of codes||[]){
+  let enriched={...item,source:item.source||"SJ local DTC index",verification:item.generic?"کد عمومی OBD-II؛ توضیح کد به‌تنهایی تشخیص خرابی نیست":"کد غیرعمومی/دامنه نامشخص؛ معنی دقیق به ECU و سازنده وابسته است"};
+  if(window.SJData&&typeof SJData.searchDtc==="function"){
+   try{
+    const rows=await SJData.searchDtc(item.code),row=rows.find(x=>String(x.code).toUpperCase()===item.code);
+    if(row){
+     const label=x=>typeof x==="string"?x:(x&&x.en)||"";
+     enriched={...enriched,title:row.title_en||item.title,description:row.description_en||"",causes:(row.causes||[]).map(x=>label(x.label||x)).filter(Boolean).slice(0,8),symptoms:(row.symptoms||[]).map(label).filter(Boolean).slice(0,8),source:"OBDex · CC0-1.0",sources:(row.sources||[]).slice(0,4),reviewed:row.reviewed||"",verification:"بانک عمومی DTC؛ OEM-اختصاصی یا تشخیص قطعی نیست"};
+    }
+   }catch{}
+  }
+  output.push(enriched);
+ }
+ return output;
+}
 async function ask(question){
  const vehicleId=$("aiVehicle").value,cfg=config();
  bubble("user",esc(question));
@@ -130,7 +147,7 @@ async function ask(question){
   try{
    if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
    const knowledge=search(question).slice(0,5).map(h=>({id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,source:KB.source,verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست"}));
-   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:offline.codes,history:history.slice(-6),language});
+   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence(offline.codes),history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
    const sources=(result.evidence||[]).map(x=>'<li>'+esc(x.title||x.id)+' · '+esc(x.verification||"منبع عمومی")+'</li>').join("");
