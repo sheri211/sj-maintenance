@@ -82,6 +82,54 @@ ipcMain.on("sj:session-save", (event, text) => {
   }
 });
 
+
+// Local automotive model service. The UI cannot choose an arbitrary host or URL:
+// this bridge is intentionally pinned to Ollama on the same machine.
+const OLLAMA_ORIGIN = "http://127.0.0.1:11434";
+async function ollamaRequest(path, init = {}) {
+  const url = new URL(path, OLLAMA_ORIGIN);
+  if (url.origin !== OLLAMA_ORIGIN || !url.pathname.startsWith("/api/")) throw new Error("درخواست محلی نامعتبر است.");
+  const response = await fetch(url.href, { ...init, signal: AbortSignal.timeout(45000),
+    headers: { Accept: "application/json", ...(init.headers || {}) }, cache: "no-store" });
+  if (!response.ok) throw new Error("Ollama در دسترس نیست یا خطا برگرداند (HTTP " + response.status + ").");
+  return response.json();
+}
+ipcMain.handle("sj:local-ai-models", async event => {
+  if (!trusted(event)) throw new Error("untrusted sender");
+  const payload = await ollamaRequest("/api/tags");
+  return { models: (Array.isArray(payload.models) ? payload.models : []).map(row => ({
+    name: String(row.name || row.model || "").slice(0, 160),
+    size: Number(row.size || 0),
+    modified_at: String(row.modified_at || "").slice(0, 80)
+  })).filter(row => row.name) };
+});
+ipcMain.handle("sj:local-ai-chat", async (event, input) => {
+  if (!trusted(event) || !input || typeof input !== "object") throw new Error("درخواست مجاز نیست.");
+  const model = typeof input.model === "string" ? input.model.trim().slice(0, 160) : "";
+  const messages = Array.isArray(input.messages) ? input.messages : [];
+  if (!model || messages.length < 2 || messages.length > 10) throw new Error("درخواست مدل ناقص است.");
+  if (Buffer.byteLength(JSON.stringify(messages), "utf8") > 128 * 1024) throw new Error("زمینه ارسالی بیش از حد بزرگ است.");
+  for (const message of messages) {
+    if (!message || !["system", "user", "assistant"].includes(message.role) ||
+        typeof message.content !== "string" || message.content.length > 20000) {
+      throw new Error("ساختار پیام مدل معتبر نیست.");
+    }
+  }
+  const available = await ollamaRequest("/api/tags");
+  const installed = (Array.isArray(available.models) ? available.models : []).some(row =>
+    String(row.name || row.model || "") === model);
+  if (!installed) throw new Error("مدل انتخاب‌شده در Ollama نصب نیست.");
+  const payload = await ollamaRequest("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages, stream: false,
+      options: { temperature: 0.15, num_ctx: 8192 } })
+  });
+  const reply = payload && payload.message && payload.message.content;
+  if (typeof reply !== "string" || !reply.trim()) throw new Error("پاسخ مدل محلی خالی یا نامعتبر است.");
+  return { message: { content: reply.slice(0, 12000) }, model };
+});
+
 function serve(request) {
   const url = new URL(request.url);
   const file = path.join(WEB, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
