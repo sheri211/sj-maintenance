@@ -213,3 +213,36 @@ footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
   .invoice{position:static;background:none;padding:0}
   .no-print{display:none!important}
 }
+
+
+/* SJ functional-minimal refresh: flatter surfaces, tighter hierarchy, no decorative glow. */
+body{background:var(--bg);background-attachment:initial}
+.hero{border-radius:14px;padding:24px 24px 20px;background:#111419;border-color:var(--line);box-shadow:none}
+.hero::after{display:none}
+.hero .car{opacity:.16}
+.hero h2{font-size:clamp(23px,3vw,32px)}
+.metric,.panel,.item,.empty{border-radius:12px;box-shadow:none}
+.metrics{gap:9px}
+.metric{padding:13px}
+.side{backdrop-filter:none;background:var(--panel);padding:14px 12px 20px}
+.side .tab{border-radius:9px;padding:9px 10px}
+.side .tab.active{background:var(--panel-2)}
+.side .tab.active::before{display:none}
+.topbar{backdrop-filter:none;background:var(--bg);padding-inline:22px}
+.shell{padding:20px 22px 40px}
+.page.active{animation:none}
+.local-ai-box{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel-2)}
+.local-ai-toggle{font-weight:700}
+.local-ai-grid{margin-top:10px}
+.local-ai-box code{direction:ltr;unicode-bidi:isolate;color:var(--silver);font-size:12px}
+.local-ai-box [role="status"]{display:block;min-width:220px}
+#aiChat .src{overflow-wrap:anywhere}
+#aiChat .src ul{margin:8px 0;padding-inline-start:22px}
+#aiChat .text{white-space:normal;overflow-wrap:anywhere;line-height:1.9}
+@media(max-width:760px){
+ .hero{border-radius:12px;padding:19px 17px}
+ .shell{padding:14px 14px 90px}
+ .topbar{padding-inline:14px}
+ .side{backdrop-filter:none}
+ .local-ai-box{padding:12px}
+}
