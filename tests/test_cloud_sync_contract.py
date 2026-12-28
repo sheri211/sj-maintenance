@@ -66,6 +66,12 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertGreater(save.index("cloudSession=s"), save.index("SJBridge.secureSessionSave(serialized)"))
         self.assertGreater(save.index("cloudSession=s"), save.index("SJSessionStore.save(serialized)"))
 
+    def test_auth_and_refresh_requests_reject_non_https_project_urls(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        auth_fetch = app[app.index("async function cloudFetch("):app.index("async function cloudRefresh()")]
+        self.assertIn('if(!base.startsWith("https://"))', auth_fetch)
+        self.assertIn("fetch(base+path", auth_fetch)
+
     def test_revision_migration_is_database_owned(self):
         migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
