@@ -188,7 +188,7 @@ async function refreshLocalModels(selected=""){
  try{
   const models=await SJLocalAI.listModels();
   select.innerHTML='<option value="">انتخاب مدل محلی</option>'+models.map(m=>'<option value="'+esc(m.name)+'">'+esc(m.name)+'</option>').join("");
-  const preferred=selected||models.find(m=>m.name==="qwen3.5:4b")?.name||models[0]?.name||"";
+  const preferred=selected||models.find(m=>m.name==="sj-auto-expert:latest")?.name||models.find(m=>m.name==="sj-auto-expert")?.name||models.find(m=>m.name==="qwen3.5:4b")?.name||models[0]?.name||"";
   select.value=preferred;
   status.textContent=models.length?models.length+" مدل محلی شناسایی شد.":"Ollama وصل است اما مدلی نصب نشده است.";
  }catch(err){
