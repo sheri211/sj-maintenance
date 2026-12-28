@@ -542,10 +542,10 @@ const livePidSpecs=[
  {cmd:"010D",pid:"0D",key:"speed",elementId:"pidSpeed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
  {cmd:"0105",pid:"05",key:"coolant",elementId:"pidCoolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
  {cmd:"0104",pid:"04",key:"load",elementId:"pidLoad",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
- {cmd:"010B",pid:"0B",key:"map",elementId:"pidMap",label:"فشار منیفولد",unit:"kPa",max:255,format:v=>Math.round(v)+" kPa"},
+ {cmd:"010B",pid:"0B",key:"map",elementId:"pidMap",label:"فشار مطلق منیفولد",unit:"kPa",max:255,format:v=>Math.round(v)+" kPa"},
  {cmd:"010F",pid:"0F",key:"intakeAir",elementId:"pidIntakeAir",label:"دمای هوای ورودی",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
- {cmd:"0111",pid:"11",key:"throttle",elementId:"pidThrottle",label:"زاویه دریچه گاز",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
- {cmd:"0142",pid:"42",key:"voltage",elementId:"pidVoltage",label:"ولتاژ ECU",unit:"V",min:0,max:20,format:v=>v.toFixed(2)+" V"}
+ {cmd:"0111",pid:"11",key:"throttle",elementId:"pidThrottle",label:"موقعیت مطلق دریچه گاز",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
+ {cmd:"0142",pid:"42",key:"voltage",elementId:"pidVoltage",label:"ولتاژ تغذیه ماژول",unit:"V",min:0,max:20,format:v=>v.toFixed(2)+" V"}
 ];
 function parseLivePidValue(response,pid,key){
  const v=pidValue(response,pid);if(!v)return null;
