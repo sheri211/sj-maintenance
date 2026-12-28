@@ -35,6 +35,12 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn("service-role key", backend)
         self.assertNotIn("service_role", app.lower())
 
+    def test_authenticated_session_does_not_call_relative_supabase_api_without_project_config(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        request = app[app.index("async function cloudApiRequest("):app.index("function cloudApplyConfig()")]
+        self.assertIn('if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))', request)
+        self.assertIn("fetch(trimSlash(cfg.url)+path", request)
+
     def test_revision_migration_is_database_owned(self):
         migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
