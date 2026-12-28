@@ -56,6 +56,15 @@ await fillField(page, "#vehicleForm [name=model]", "SecretModel207", state);
 await page.click("#vehicleForm button[type=submit]");
 const file = path.join(profile, "sj-data.enc");
 if (encrypted) {
+  const testSession = JSON.stringify({
+    user: { id: "desktop-session-test" },
+    access_token: "ci-only-access-token",
+    refresh_token: "ci-only-refresh-token",
+    expires_at: Date.now() + 3600000
+  });
+  assert.equal(await page.evaluate(text => window.SJSessionStore.save(text), testSession), true);
+  assert.deepEqual(await page.evaluate(() => window.SJSessionStore.load()), { ok: true, data: testSession });
+  step("cloud refresh token stored in the separate OS-encrypted session file");
   assert.ok(fs.existsSync(file), "encrypted file written");
   assert.ok(!fs.readFileSync(file).includes("SecretModel207"), "no plain text on disk");
   assert.equal(await page.evaluate(() => localStorage.getItem("sj-maintenance-v1")), null);
@@ -68,6 +77,15 @@ await app.close();
 await page.click('.side .tab[data-tab="garage"]');
 await page.locator("#garage").getByText("SecretModel207").first().waitFor();
 step("records survive a restart");
+if (encrypted) {
+  const loadedSession = await page.evaluate(() => window.SJSessionStore.load());
+  assert.equal(loadedSession.ok, true);
+  assert.match(loadedSession.data, /desktop-session-test/);
+  assert.match(loadedSession.data, /ci-only-refresh-token/);
+  assert.equal(await page.evaluate(() => window.SJSessionStore.save("")), true);
+  assert.deepEqual(await page.evaluate(() => window.SJSessionStore.load()), { ok: true, data: "" });
+  step("cloud session survives restart and logout removes the encrypted session");
+}
 await page.click('.side .tab[data-tab="dtc"]');
 await page.fill("#dtcQuery", "P0300");
 await page.press("#dtcQuery", "Enter");
