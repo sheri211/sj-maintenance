@@ -12,7 +12,7 @@ The owner-supplied source snapshot and its LOCAL-GIT-DIAGNOSTICS.txt were review
 
 After adding the atomic data-refresh regression tests in an isolated audit copy:
 
-- Python unittest suite: **146 passed, 0 failed**.
+- Python unittest suite after the follow-up bundle-publication fix: **150 passed, 0 failed**.
 - Node suites: **40 tests; 37 passed, 0 failed, 3 skipped**. The skipped tests are separately gated live NHTSA requests.
 - Source registry validator: passed (20 sources; 5 approved-status entries).
 - OEM coverage validator: passed (4 manufacturers; 6 technical domains; no OEM-completeness claim).
@@ -49,3 +49,12 @@ The code provides a meaningful cross-platform preview, but it does not establish
 - Production backup/restore drill.
 
 This audit is not a penetration test, legal opinion, OEM data certification, hardware test or production release approval.
+
+
+## Follow-up consistency correction
+
+A second pass identified a related multi-file consistency edge case: although the vehicle taxonomy and OBDex database were each individually staged safely, the previous `main()` orchestration could publish the new vehicle taxonomy before the OBDex build and manifest had completed. If the later step failed, the installed files could belong to different data generations while the previous manifest remained.
+
+The builder now stages the vehicle taxonomy, OBDex SQLite database and manifest together under one unique directory on the destination filesystem. It verifies the staged hashes and installs the manifest last as a commit marker. The publish helper keeps previous copies during promotion and rolls back already-replaced files if a later replacement fails (including a simulated Windows file-lock failure). This is rollback-safe multi-file publication; it is not claimed to be a single atomic filesystem-wide swap, and readers could briefly observe promotion in progress.
+
+The final isolated regression suite now reports **150 Python tests passed, zero failed**. The Node offline suite reports **40 tests: 37 passed, zero failed, three opt-in live NHTSA tests skipped**. Source/OEM/DTC/technical-catalog validators remain green.

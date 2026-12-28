@@ -103,7 +103,7 @@ def json_text(value) -> str:
 
 
 
-def build_dtc_db() -> tuple[Path, int, int]:
+def build_dtc_db(output_path: Path | None = None) -> tuple[Path, int, int]:
     """Build the DTC/PID database without damaging the last known-good bundle.
 
     All source files and the new SQLite database are staged under unique temporary
@@ -111,10 +111,10 @@ def build_dtc_db() -> tuple[Path, int, int]:
     downloaded, parsed, inserted, and the final database has passed its integrity
     and minimum-record checks.
     """
-    db_path = ASSET_DIR / "obdex.sqlite"
+    db_path = output_path or (ASSET_DIR / "obdex.sqlite")
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    fd, temp_name = tempfile.mkstemp(prefix=".obdex-", suffix=".sqlite.tmp", dir=ASSET_DIR)
+    fd, temp_name = tempfile.mkstemp(prefix=".obdex-", suffix=".sqlite.tmp", dir=db_path.parent)
     os.close(fd)
     temp_db = Path(temp_name)
     conn: sqlite3.Connection | None = None
@@ -146,7 +146,7 @@ def build_dtc_db() -> tuple[Path, int, int]:
 
         # A per-build directory prevents concurrent refresh jobs from sharing or
         # deleting one another's intermediate YAML files.
-        with tempfile.TemporaryDirectory(prefix="obdex-source-", dir=ASSET_DIR) as source_dir:
+        with tempfile.TemporaryDirectory(prefix="obdex-source-", dir=db_path.parent) as source_dir:
             source_root = Path(source_dir)
             for family in FAMILIES:
                 url = OBDEX_BASE + "generic/" + family + "_enriched.yaml"
@@ -231,14 +231,15 @@ def build_dtc_db() -> tuple[Path, int, int]:
         raise
 
 
-def build_vehicle_catalog() -> tuple[Path, dict, str]:
+def build_vehicle_catalog(output_path: Path | None = None) -> tuple[Path, dict, str]:
     """Download and validate vehicle taxonomy before replacing the current file."""
     ASSET_DIR.mkdir(parents=True, exist_ok=True)
-    vehicle_path = ASSET_DIR / "vehicles.min.json"
+    vehicle_path = output_path or (ASSET_DIR / "vehicles.min.json")
+    vehicle_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Download into a unique staging directory. A non-empty but malformed or
     # truncated upstream response must never replace the last known-good file.
-    with tempfile.TemporaryDirectory(prefix="vehicles-source-", dir=ASSET_DIR) as source_dir:
+    with tempfile.TemporaryDirectory(prefix="vehicles-source-", dir=vehicle_path.parent) as source_dir:
         staged_path = Path(source_dir) / "vehicles.min.json"
         vehicle_sha = download(VEHICLES_URL, staged_path, limit=10 * 1024 * 1024)
         try:
@@ -279,31 +280,103 @@ def write_manifest_atomic(path: Path, manifest: dict) -> None:
         temp_path.unlink(missing_ok=True)
 
 
+BUNDLE_FILENAMES = ("vehicles.min.json", "obdex.sqlite", "manifest.json")
+
+
+def publish_bundle(staged_dir: Path, destination_dir: Path) -> None:
+    """Publish a validated bundle and restore the old set if a replacement fails.
+
+    The staged files live on the destination filesystem. The manifest is installed
+    last as the bundle commit marker. This is rollback-safe multi-file publication,
+    not a single filesystem-wide atomic swap; readers can briefly observe promotion.
+    """
+    staged_dir = Path(staged_dir)
+    destination_dir = Path(destination_dir)
+    backup_dir = staged_dir.parent / "previous"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+
+    for name in BUNDLE_FILENAMES:
+        if not (staged_dir / name).is_file():
+            raise RuntimeError(f"Staged bundle is missing required file: {name}")
+
+    moved_previous: list[str] = []
+    installed: list[str] = []
+    try:
+        # Keep the manifest last: it identifies the fully promoted generation.
+        for name in BUNDLE_FILENAMES:
+            destination = destination_dir / name
+            staged = staged_dir / name
+            previous = backup_dir / name
+
+            if destination.exists():
+                os.replace(destination, previous)
+                moved_previous.append(name)
+
+            os.replace(staged, destination)
+            installed.append(name)
+    except Exception as publish_error:
+        rollback_errors: list[str] = []
+        for name in reversed(installed):
+            try:
+                (destination_dir / name).unlink(missing_ok=True)
+            except OSError as exc:
+                rollback_errors.append(f"remove {name}: {exc}")
+        for name in reversed(moved_previous):
+            previous = backup_dir / name
+            if previous.exists():
+                try:
+                    os.replace(previous, destination_dir / name)
+                except OSError as exc:
+                    rollback_errors.append(f"restore {name}: {exc}")
+        if rollback_errors:
+            raise RuntimeError(
+                "Bundle publication failed and rollback was incomplete: "
+                + "; ".join(rollback_errors)
+            ) from publish_error
+        raise
+
+
 def main() -> None:
     ASSET_DIR.mkdir(parents=True, exist_ok=True)
-    vehicle_path, vehicle_data, vehicle_sha = build_vehicle_catalog()
-    makes = vehicle_data["makes"]
-    models = vehicle_data["models"]
-    obdex_path, dtc_count, pid_count = build_dtc_db()
-    manifest = {
-        "schema_version": 1,
-        "built_at_utc": datetime.now(timezone.utc).isoformat(),
-        "vehiclesdb": {
-            "commit": VEHICLES_COMMIT, "version": vehicle_data.get("v"),
-            "license": "CC-BY-4.0", "attribution": "Vehicle data by VehiclesDB (vehiclesdb.com)",
-            "makes": len(makes), "models": len(models),
-            "file": "vehicles.min.json", "sha256": vehicle_sha,
-        },
-        "obdex": {
-            "commit": OBDEX_COMMIT, "license": "CC0-1.0",
-            "dtc_records": dtc_count, "pid_records": pid_count,
-            "file": "obdex.sqlite", "sha256": hashlib.sha256(obdex_path.read_bytes()).hexdigest(),
-            "attribution": "OBDex — https://github.com/foerbsnavi/OBDex",
-        },
-        "notice": "Separate source datasets; do not merge their license obligations implicitly."
-    }
-    write_manifest_atomic(ASSET_DIR / "manifest.json", manifest)
-    print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    with tempfile.TemporaryDirectory(prefix=".sj-data-bundle-", dir=ASSET_DIR) as transaction_dir:
+        transaction_root = Path(transaction_dir)
+        staged_dir = transaction_root / "staged"
+        staged_dir.mkdir()
+
+        vehicle_path, vehicle_data, vehicle_sha = build_vehicle_catalog(
+            staged_dir / "vehicles.min.json"
+        )
+        obdex_path, dtc_count, pid_count = build_dtc_db(staged_dir / "obdex.sqlite")
+
+        manifest = {
+            "schema_version": 1,
+            "built_at_utc": datetime.now(timezone.utc).isoformat(),
+            "vehiclesdb": {
+                "commit": VEHICLES_COMMIT, "version": vehicle_data.get("v"),
+                "license": "CC-BY-4.0", "attribution": "Vehicle data by VehiclesDB (vehiclesdb.com)",
+                "makes": len(vehicle_data["makes"]), "models": len(vehicle_data["models"]),
+                "file": "vehicles.min.json", "sha256": vehicle_sha,
+            },
+            "obdex": {
+                "commit": OBDEX_COMMIT, "license": "CC0-1.0",
+                "dtc_records": dtc_count, "pid_records": pid_count,
+                "file": "obdex.sqlite",
+                "sha256": hashlib.sha256(obdex_path.read_bytes()).hexdigest(),
+                "attribution": "OBDex — https://github.com/foerbsnavi/OBDex",
+            },
+            "notice": "Separate source datasets; do not merge their license obligations implicitly."
+        }
+        write_manifest_atomic(staged_dir / "manifest.json", manifest)
+
+        # Verify the exact staged bytes referenced by the manifest before promotion.
+        staged_manifest = json.loads((staged_dir / "manifest.json").read_text(encoding="utf-8"))
+        if staged_manifest["vehiclesdb"]["sha256"] != hashlib.sha256(vehicle_path.read_bytes()).hexdigest():
+            raise RuntimeError("Staged vehicle taxonomy hash does not match its manifest.")
+        if staged_manifest["obdex"]["sha256"] != hashlib.sha256(obdex_path.read_bytes()).hexdigest():
+            raise RuntimeError("Staged OBDex database hash does not match its manifest.")
+
+        publish_bundle(staged_dir, ASSET_DIR)
+        print(json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
