@@ -34,7 +34,7 @@ jobs:
       - name: Remove generated APK assets from source workspace
         run: rm -rf app/src/main/assets/data
       - name: Open data refresh pull request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: automation/monthly-open-data-refresh
