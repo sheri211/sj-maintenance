@@ -55,7 +55,7 @@ Signing restrictions:
 - Vehicle model/generation/engine catalogue data from pinned, attributed open sources, subject to their coverage and license terms.
 - NHTSA vPIC VIN decoding and U.S.-scope recalls/complaints lookup, with stated source limitations.
 - Generic OBD-II data dictionary and a restricted Android ELM327 Bluetooth Classic path.
-- Four generic live PIDs in the current monitor: engine RPM, vehicle speed, coolant temperature and calculated engine load.
+- Eight generic Mode 01 live PIDs on the hardening branch: RPM, speed, coolant temperature, calculated load, intake manifold pressure, intake air temperature, throttle position and control-module voltage.
 - Selected Mode 02 Freeze Frame fields and Mode 03 DTC read.
 - Offline Persian automotive knowledge retrieval.
 - Optional server-side OpenAI-compatible gateway implementation (not deployed).
@@ -110,7 +110,7 @@ Changes on this branch:
 - Added a conflict-aware cloud backup core with 9 Node tests. It detects local-only and remote-only edits, uses compare-and-swap revision updates, and refuses to overwrite when both sides changed.
 - Added Supabase client behavior for active-app auto-sync after local saves, network reconnect and app resume, with approximate 25-second polling while the app remains open and online.
 - Added migration 003 to make the backup revision timestamp database-owned, plus a PostgreSQL integration test for revision advancement.
-- Added a selected-vehicle OBD session record with exact timestamps, four currently implemented generic PID snapshots, DTC read event and selected generic Mode 02 Freeze Frame event.
+- Added a selected-vehicle OBD session record with exact timestamps, eight generic PID snapshots, generic DTC-read event and selected generic Mode 02 Freeze Frame event. The ELM responses are still awaiting physical adapter/vehicle validation.
 - Added CI fixture tests for recording logic. These use mocked ELM responses and are not physical adapter or vehicle validation.
 - Added the cloud-sync script to the shared asset packager and PWA service-worker shell; this is required for Android/Web/Electron/iOS builds to load the new module.
 
