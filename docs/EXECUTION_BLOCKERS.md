@@ -3,7 +3,7 @@
 **Last updated:** 2026-12-28  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Working branch:** `feature/automotive-ai-core`  
-**Verified implementation HEAD before this registry update:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`  
+**Verified implementation HEAD before this registry update:** `fceed6a4dbf7cacc464b1738a50b27eabd3a1d8c`  
 **Associated PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged
 
 ## Purpose and rules

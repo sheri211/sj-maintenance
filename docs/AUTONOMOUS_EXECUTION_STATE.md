@@ -4,7 +4,7 @@
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Branch:** `feature/automotive-ai-core`  
 **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) â€” open, not merged  
-**Latest verified implementation HEAD before this checkpoint:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`  
+**Latest verified implementation HEAD before this checkpoint:** `fceed6a4dbf7cacc464b1738a50b27eabd3a1d8c`  
 **Documentation-only branch head at the latest checkpoint:** `04104976018c575cc9d4719dc2b3c4b286d70b2f`
 
 ## Workspace and change-control status
@@ -149,3 +149,47 @@ The offline Node.js fixture tests and live API connectivity were verified in thi
   - recalls-by-vehicle: **passed**  
   - complaints-by-vehicle: **passed**  
 These results contradict earlier CI observations of timeouts and HTTP 504 errors.
+
+
+## Follow-up verification — 2026-12-28 — commit fceed6a
+
+### Data refresh safety
+
+- The open-data builder now stages OBDex source downloads and the replacement SQLite database under unique temporary paths.
+- The staged database must pass schema population, minimum record counts and SQLite integrity validation before replacing the installed database.
+- Vehicle taxonomy is staged and checked as valid JSON with expected makes/models collections and conservative minimum counts before replacement.
+- The source manifest is written through a same-directory temporary file and atomic replacement.
+- Six regression tests cover download failure, malformed YAML, database integrity/success, vehicle-taxonomy validation and manifest write failure.
+- The successful SQLite test closes its connection explicitly in a finally block. This addresses the Windows WinError 32 observed when TemporaryDirectory attempted to delete an open database file.
+- The two machine-specific diagnostic logs were removed from the repository and their exact names are now ignored.
+
+### Verification evidence for the isolated source snapshot
+
+- Python unittest: **146 passed, 0 failed**.
+- Node offline suite: **40 tests, 37 passed, 0 failed, 3 skipped**. The three skips are opt-in live NHTSA requests.
+- Source registry: passed (20 sources; 5 approved-status entries).
+- OEM coverage contract: passed (4 manufacturers; 6 domains; no completeness claim).
+- DTC source policy: passed (one quarantined candidate; no unapproved OEM DTC bundle).
+- Technical catalog contract: passed with zero approved technical records.
+- Python compile checks and JavaScript syntax checks: passed.
+
+These isolated checks are not a Windows hardware/runtime certification and do not replace the target checkout rerun.
+
+### Exact-head GitHub Actions state observed
+
+For commit `fceed6a4dbf7cacc464b1738a50b27eabd3a1d8c`:
+
+- Backend PostgreSQL integration: **success**.
+- Automotive AI quality gate: source-policy checks, Python tests, JavaScript syntax and Node tests completed successfully; live NHTSA advisory step was still running at the last poll.
+- Platform preview: data preparation/test job was still running at the last poll.
+- Android APK build: build job was still running at the last poll.
+- Dependency Review: skipped by repository workflow configuration.
+
+Do not infer a complete preview or release from in-progress jobs. Live NHTSA, Android packaging and desktop/iOS release evidence must be reported separately.
+
+### Security and delivery notes
+
+- The CodeQL review still contains an Android transport comment about certificate pinning. Host allowlisting and HTTPS are present, but no stable, verified SPKI pin set with a rotation process has been established; the alert has not been suppressed or falsely marked fixed.
+- PR #12 remains open and unmerged. The main branch was not changed.
+- Owner-controlled signing, production Supabase, physical ELM327/vehicle validation, licensed OEM datasets, payment provisioning and independent security/legal reviews remain release gates.
+- This commit improves data-ingestion safety; it does not make SJ Maintenance production-complete.
