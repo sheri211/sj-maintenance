@@ -132,3 +132,67 @@ test("invalid remote timestamp is rejected", async () => {
   });
   await assert.rejects(h.run(), /invalid payload or timestamp/);
 });
+
+
+test("two devices upload, restore, observe remote edits and stop on simultaneous offline edits", async () => {
+  let remote = null;
+  let revision = 0;
+  const makeDevice = (userId, initialLocal) => {
+    let local = initialLocal;
+    let baseline = null;
+    const sync = () => synchronize({
+      userId,
+      localData: local,
+      loadBaseline: async () => baseline,
+      saveBaseline: async (_id, next) => { baseline = { userId, ...next }; },
+      readRemote: async () => remote,
+      insertRemote: async (_id, payload) => {
+        if (remote) return null;
+        remote = { payload, updated_at: new Date(Date.UTC(2026, 0, 1, 0, 0, revision++)).toISOString() };
+        return remote;
+      },
+      updateRemote: async (_id, expected, payload) => {
+        if (!remote || remote.updated_at !== expected) return null;
+        remote = { payload, updated_at: new Date(Date.UTC(2026, 0, 1, 0, 0, revision++)).toISOString() };
+        return remote;
+      },
+      applyRemote: async payload => { local = payload; }
+    });
+    return { sync, getLocal: () => local, setLocal: value => { local = value; } };
+  };
+
+  const laptop = makeDevice("user-1", vehicleData());
+  assert.equal((await laptop.sync()).state, "uploaded");
+
+  const phone = makeDevice("user-1", empty());
+  assert.equal((await phone.sync()).state, "downloaded");
+  assert.equal(phone.getLocal().vehicles[0].model, "315");
+
+  laptop.setLocal(vehicleData("MVM", "X22"));
+  assert.equal((await laptop.sync()).state, "uploaded");
+  assert.equal(remote.payload.vehicles[0].model, "X22");
+
+  assert.equal((await phone.sync()).state, "downloaded");
+  assert.equal(phone.getLocal().vehicles[0].model, "X22");
+
+  laptop.setLocal(vehicleData("MVM", "X33"));
+  phone.setLocal(vehicleData("MVM", "X44"));
+  assert.equal((await laptop.sync()).state, "uploaded");
+  const conflict = await phone.sync();
+  assert.equal(conflict.state, "conflict");
+  assert.equal(conflict.reason, "both-changed");
+  assert.equal(phone.getLocal().vehicles[0].model, "X44");
+  assert.equal(remote.payload.vehicles[0].model, "X33");
+});
+
+test("saved synchronization baseline cannot be reused under another account", async () => {
+  const local = vehicleData();
+  const baseline = {
+    userId: "another-user",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    localFingerprint: fingerprint(local)
+  };
+  const remote = { payload: local, updated_at: baseline.updatedAt };
+  const h = makeHarness({ local, remote, baseline });
+  await assert.rejects(h.run(), /belongs to another account/);
+});
