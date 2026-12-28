@@ -254,3 +254,21 @@ body{background:var(--bg);background-attachment:initial}
 :root[data-theme="light"] .side .tab.active{color:#101216;background:#e1e4e9}
 :root[data-theme="dark"] .side .tab{color:#c9ced6}
 :root[data-theme="dark"] .side .tab.active{color:#ffffff;background:#252a33}
+
+
+/* Information architecture: five primary destinations; secondary tools remain one tap away. */
+.side nav[aria-label="ناوبری اصلی"]{display:flex;flex-direction:column;gap:12px}
+.side .nav-primary{margin-top:0}
+.side .nav-primary .tab{min-height:46px}
+.nav-secondary{display:grid;gap:5px;margin-top:4px}
+.nav-section{border-top:1px solid var(--line);padding-top:5px}
+.nav-section>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;color:var(--muted);font-size:12px;font-weight:650;cursor:pointer;list-style:none;user-select:none}
+.nav-section>summary::-webkit-details-marker{display:none}
+.nav-section>summary::after{content:"⌄";font-size:16px;line-height:1;transition:transform .18s ease}
+.nav-section[open]>summary{color:var(--text);background:var(--panel-2)}
+.nav-section[open]>summary::after{transform:rotate(180deg)}
+.nav-section>summary:hover{color:var(--text);background:var(--panel-2)}
+.nav-section .nav-group{margin:4px 0 8px}
+.nav-section .tab{min-height:42px}
+.nav-section .tab.active{background:var(--panel-2)}
+.bottom .tab{min-height:48px}
