@@ -5,14 +5,39 @@ const enabled = process.env.SJ_LIVE_API_TESTS === '1';
 const timeout = 20_000;
 
 async function getJson(url) {
-  const response = await fetch(url, {
-    headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(timeout),
-  });
-  if (!response.ok) {
-    throw new Error(`NHTSA returned HTTP ${response.status} for ${new URL(url).pathname}`);
+  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504]);
+  let lastError;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(timeout),
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      continue;
+    }
+
+    if (!response.ok) {
+      const error = new Error(`NHTSA returned HTTP ${response.status} for ${new URL(url).pathname}`);
+      lastError = error;
+      if (!retryableStatuses.has(response.status) || attempt === 1) throw error;
+      const retryAfterSeconds = Number(response.headers.get('retry-after'));
+      const delayMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? Math.min(retryAfterSeconds, 5) * 1000
+        : 1000;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      continue;
+    }
+
+    return response.json();
   }
-  return response.json();
+
+  throw new Error(`NHTSA request failed after one retry: ${lastError?.message || 'unknown network error'}`);
 }
 
 test('LIVE NHTSA vPIC partial-VIN decode returns a Results array', { skip: !enabled }, async () => {
