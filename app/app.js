@@ -816,6 +816,7 @@ async function cloudEnsureSession(){
 }
 async function cloudApiRequest(path,options={}){
  const s=await cloudEnsureSession(),cfg=cloudConfig();
+ if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("برای اتصال ابری، ابتدا آدرس HTTPS و کلید عمومی پروژه Supabase را ذخیره کنید.");
  const headers={apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(options.headers||{})};
  const res=await fetch(trimSlash(cfg.url)+path,{...options,headers});
  const text=await res.text();let body={};
