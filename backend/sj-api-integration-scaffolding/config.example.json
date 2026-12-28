@@ -1,0 +1,16 @@
+﻿{
+  "nhtsa": {
+    "baseUrl": "https://api.nhtsa.gov/v1",
+    "apiKey": "NHTSA_PUBLIC_KEY_PLACEHOLDER",
+    "testVIN": "1G1YY27G835042596"
+  },
+  "deepseek": {
+    "baseUrl": "https://api.deepseek.com/v1",
+    "apiKey": "<INSERT_OWNER_PROVIDED_DEEPSEEK_KEY>",
+    "allowedUsers": ["<EMAIL_FROM_OWNER>"]
+  },
+  "openai": {
+    "baseUrl": "https://api.example.invalid",
+    "apiKey": "<INSERT_OWNER_PROVIDED_OPENAI_KEY>"
+  }
+}
