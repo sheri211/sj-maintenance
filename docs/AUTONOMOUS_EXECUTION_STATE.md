@@ -10,7 +10,7 @@
 
 The GitHub remote and PR were verified. The branch head matches PR #12. All changes in this execution were made on `feature/automotive-ai-core` using non-forced fast-forward updates. `main` was not changed. The PR was not merged and no public production release or paid action was performed.
 
-The current Codex screen supplied by the owner showed `~\\Desktop\\SJ-Codex-Lab`, which is not the SJ Maintenance repository. Do not run SJ Maintenance instructions from that window. The correct local Windows path remains `C:\\Users\\sj\\Desktop\\SJ-Maintenance-Work`. The Windows create/read/delete write test passed previously; the sandbox's earlier write error is not an owner-controlled filesystem blocker.
+The current Codex screen supplied by the owner showed `~\Desktop\SJ-Codex-Lab`, which is not the SJ Maintenance repository. Do not run SJ Maintenance instructions from that window. The correct local Windows path remains `C:\Users\sj\Desktop\SJ-Maintenance-Work`. The Windows create/read/delete write test passed previously; the sandbox's earlier write error is not an owner-controlled filesystem blocker.
 
 ## Work completed since baseline 3bbf896
 
@@ -98,7 +98,7 @@ See `docs/EXECUTION_BLOCKERS.md`. These are limited to credentials/accounts, leg
 Run in a new PowerShell window; do not use the Codex session currently opened in `SJ-Codex-Lab`.
 
 ```powershell
-Set-Location "C:\\Users\\sj\\Desktop\\SJ-Maintenance-Work"
+Set-Location "C:\Users\sj\Desktop\SJ-Maintenance-Work"
 Get-Location
 git rev-parse --show-toplevel
 git remote get-url origin
