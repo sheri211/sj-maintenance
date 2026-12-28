@@ -40,7 +40,15 @@ The expected model name is usually `sj-auto-expert:latest`. The app discovers th
 5. Select the correct vehicle profile and save.
 6. Use **بررسی اتصال و دریافت مدل‌ها** again after installing or changing models.
 
-The desktop app uses a restricted Electron IPC bridge. The renderer cannot select an arbitrary host: the main process contacts only `http://127.0.0.1:11434`, checks that the model is installed, limits the request size and accepts only bounded chat messages. The local mode has no automatic cloud fallback.
+The desktop app uses a restricted Electron IPC bridge. The renderer cannot select an arbitrary host: the main process contacts only `http://127.0.0.1:11434`, checks that the model is installed, limits the request size and accepts only bounded chat messages. Ollama models explicitly marked `:cloud` or with a remote host are filtered from the local model list. The local mode has no automatic cloud fallback.
+
+For an additional Ollama-wide safeguard, you can optionally disable Ollama cloud features for your Windows user. This changes Ollama globally, not only SJ Maintenance:
+
+```powershell
+[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", "1", "User")
+```
+
+Then quit Ollama from the system tray and start it again. To restore the default behavior, remove the user variable by setting its value to `$null` with `[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", $null, "User")` and restart Ollama.
 
 ## Troubleshooting
 
