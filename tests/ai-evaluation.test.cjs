@@ -109,7 +109,7 @@ test("curated English offline symptom set routes to the expected SJ knowledge en
   const exactMatches = englishCases.length - mismatches.length;
   console.log("SJ offline English retrieval evaluation:", JSON.stringify({
     total: englishCases.length, in_scope: inScope, out_of_scope: outOfScope,
-    exact_matches: exactMatches, exact_accuracy: Number((exactMatches / englishCases.length).toFixed(4)), mismatches
+    exact_matches: exactMatches, exact_routing_match_rate: Number((exactMatches / englishCases.length).toFixed(4)), mismatches
   }));
   assert.deepEqual(mismatches, [], "English offline retrieval routing regression detected");
 });

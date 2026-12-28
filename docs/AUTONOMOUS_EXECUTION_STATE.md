@@ -319,3 +319,51 @@ The owner workstation had run the first local patch against the older `f89e723` 
 5. Establish a repeatable Windows/Python version matrix and rerun the latest branch tests after safely synchronizing the owner's local checkout.
 
 Do not describe this branch as production-ready. Green CI, successful preview packaging and public API smoke tests do not establish signed release readiness, licensed OEM coverage, physical vehicle compatibility or production cloud operation.
+
+
+## Superseding exact-head checkpoint — `e3113467d9210bf90f53b357725e43268d54cad6` — 2026-12-28
+
+This checkpoint supersedes earlier statements in this file about the latest branch head and workflow state. It was captured from the GitHub branch and Actions runs for the exact head below.
+
+- Repository: `sheri211/sj-maintenance`
+- Branch: `feature/automotive-ai-core`
+- Exact head: `e3113467d9210bf90f53b357725e43268d54cad6`
+- PR #12: open, targets `main`, not merged.
+- No changes were made to `main`; no force-push or PR merge was performed.
+
+### Exact-head verification
+
+| Verification | Run | Result |
+|---|---:|---|
+| Automotive AI quality gate — PR | 52377507034 | success |
+| Backend PostgreSQL integration — PR | 52377507033 | success |
+| CodeQL Security Analysis — PR | 52377507032 | success; language jobs completed successfully |
+| PWA build — PR | 52377507010 | success |
+| Automotive AI quality gate — push | 52377496941 | success |
+| PWA build — push | 52377496836 | success |
+| Android APK build — push | 52377497307 | success |
+| Dependency Review — PR | 52377507018 | skipped by repository configuration |
+| Platform preview — push | 52377496885 | in progress at last check |
+
+The exact-head Automotive AI quality job reported **163 Python tests passed, zero failed**. Its Node offline command reported **61 tests: 58 passed, zero failed, three skipped**; those three are the opt-in live NHTSA cases. The separate advisory live NHTSA command reported **3/3 passed**: vPIC partial-VIN decode, model-year/make/model recalls, and aggregate complaints. The latter two remain aggregate lookups, not VIN-specific determinations.
+
+The Python regression output explicitly closed SQLite connections in the successful data-builder test; the current branch therefore contains the Windows handle-close correction that the older local `f89e723` checkout did not contain. The later bundle-publication implementation also stages vehicle taxonomy, OBDex SQLite and manifest together, installs the manifest last, and attempts rollback when promotion fails. This is rollback-safe multi-file promotion, not a single filesystem-wide atomic swap.
+
+The platform-preview run's test job passed. At the last job-level poll, Linux desktop packaging and Android had succeeded; iOS simulator verification and Windows/macOS desktop packaging were still in progress. Do not mark the entire preview workflow successful until it reaches a terminal success state.
+
+The latest exact-head logs show the EPA catalogue being marked unavailable rather than populated with unverified/stale data. Fresh EPA dataset availability is not established. CI artifacts remain preview/debug outputs: the Android APK is not confirmed owner-signed, and the iOS build is unsigned.
+
+### AI retrieval evaluation boundary
+
+The current deterministic offline retriever fixture sets contain 27 Persian cases (25 in-domain, 2 abstentions) and 31 English cases (28 in-domain, 3 abstentions). The exact-head quality log matched 27/27 Persian routes and 31/31 English routes. These are fixture-routing regression results only; they are not LLM diagnostic accuracy, OEM fitment validation or evidence of safe repair outcomes.
+
+### Remaining release and engineering gates
+
+- The technical-record catalogue still contains zero approved OEM records; licensed, exact-fitment technical content remains unavailable.
+- Physical ELM327 and real-vehicle validation has not been performed.
+- Production Supabase is not provisioned/deployed; the OpenAPI definition remains a contract, not a live backend.
+- Android/Apple/desktop commercial signing, production hosting, payment onboarding, legal review, independent security audit and production restore drill remain open.
+- A previously documented Android certificate-pinning security finding must remain under review until a supported pinning/rotation design is verified; HTTPS and host allowlisting alone do not prove certificate pinning.
+- Continue Issue #11 acceptance criteria; do not close it based solely on green deterministic regression checks.
+
+Do not describe the project as production-ready. Green unit tests, preview packaging and public API smoke tests do not establish licensed OEM coverage, physical vehicle compatibility, production cloud operation or signed release readiness.
