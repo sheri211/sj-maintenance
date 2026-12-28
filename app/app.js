@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[]};
-const EXTRA_COLLECTIONS=["fuel","customers","orders","parts"];
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[]};
+const EXTRA_COLLECTIONS=["fuel","customers","orders","parts","diagnostics"];
 const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/;
 function fmtDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return iso||"";if(language!=="fa")return iso;try{return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(iso+"T12:00:00Z"))}catch{return iso}}
 let secureMigrationPending=false,secureStorageFatal=false;
@@ -70,6 +70,7 @@ function save(){
  }
  lastPersistedData=serialized;
  renderAll();
+ cloudScheduleSync();
  return true;
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -682,21 +683,201 @@ $("importTechFile").onchange=async e=>{
 };
 
 
-const CLOUD_CFG="sj-cloud-config-v1";let cloudSession=null;function trimSlash(u){return u.endsWith("/")?u.slice(0,-1):u}
-function cloudConfig(){try{return JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}catch{return {}}}
-function cloudSetStatus(t){$("cloudStatus").textContent=t}
-function cloudSaveSession(s){cloudSession=s;if(window.SJBridge){if(!SJBridge.secureSessionSave(JSON.stringify(s)))throw Error("ذخیره امن نشست انجام نشد.")}else sessionStorage.setItem("sj-cloud-session",JSON.stringify(s))}
-function cloudLoadSession(){try{if(window.SJBridge){const r=JSON.parse(SJBridge.secureSessionLoad());if(r.ok&&r.data)cloudSession=JSON.parse(r.data)}else{const s=sessionStorage.getItem("sj-cloud-session");if(s)cloudSession=JSON.parse(s)}}catch(e){cloudSession=null}}
-async function cloudFetch(path,options={}){const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");const url=trimSlash(cfg.url);const headers={apikey:cfg.key,"Content-Type":"application/json",...(options.headers||{})};const res=await fetch(url+path,{...options,headers});const text=await res.text();let body={};try{body=text?JSON.parse(text):{}}catch{body={message:text}}if(!res.ok)throw Error(body.msg||body.message||body.error_description||body.error||("HTTP "+res.status));return body}
-async function cloudRefresh(){if(!cloudSession||!cloudSession.refresh_token)throw Error("ابتدا وارد حساب شوید.");const s=await cloudFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:cloudSession.refresh_token})});cloudSession={...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000};cloudSaveSession(cloudSession);return cloudSession}
-async function cloudEnsureSession(){if(!cloudSession)throw Error("وارد حساب نشده‌اید.");if(!cloudSession.expires_at||cloudSession.expires_at<Date.now()+60000)await cloudRefresh();return cloudSession}
-function cloudApplyConfig(){const cfg=cloudConfig();$("cloudConfig").elements.url.value=cfg.url||"";$("cloudConfig").elements.key.value=cfg.key||""}
-$("cloudConfig").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const url=trimSlash(f.get("url").trim()),key=f.get("key").trim();if(!url.startsWith("https://")||url.includes(" ")||!key){cloudSetStatus("آدرس پروژه یا کلید عمومی معتبر نیست.");return}localStorage.setItem(CLOUD_CFG,JSON.stringify({url,key}));cloudSetStatus("تنظیمات اتصال ذخیره شد. اکنون وارد حساب شوید.")};
-async function cloudAuth(mode){try{const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("تنظیمات Supabase را ذخیره کنید.");const f=new FormData($("cloudAuth")),email=f.get("email").trim(),password=f.get("password");if(!email||password.length<8)throw Error("ایمیل و گذرواژه حداقل ۸ نویسه‌ای لازم است.");const endpoint=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";const s=await cloudFetch(endpoint,{method:"POST",body:JSON.stringify({email,password})});if(!s.access_token){cloudSetStatus("درخواست ثبت‌نام ارسال شد. اگر تأیید ایمیل فعال است، ایمیل را تأیید و سپس وارد شوید.");return}cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});cloudSetStatus("ورود موفق: "+(s.user?.email||email))}catch(e){cloudSetStatus("خطا: "+e.message)}}
-$("cloudSignIn").onclick=()=>cloudAuth("signin");$("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ فایل نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudSession=null;cloudSetStatus("از حساب خارج شدید.")};
-$("cloudUpload").onclick=async()=>{try{const s=await cloudEnsureSession();const cfg=cloudConfig();const res=await fetch(trimSlash(cfg.url)+"/rest/v1/sj_user_backups?on_conflict=user_id",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:s.user.id,payload:data,updated_at:new Date().toISOString()})});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));cloudSetStatus("نسخه پشتیبان این دستگاه در حساب واردشده ذخیره شد.")}catch(e){cloudSetStatus("ارسال ناموفق: "+e.message)}};
-$("cloudDownload").onclick=async()=>{try{if(!confirm("داده‌های فعلی این دستگاه با نسخه ابری جایگزین شود؟ قبل از ادامه پشتیبان بگیرید."))return;const s=await cloudEnsureSession();const cfg=cloudConfig();const url=trimSlash(cfg.url)+"/rest/v1/sj_user_backups?select=payload&user_id=eq."+encodeURIComponent(s.user.id);const res=await fetch(url,{headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token}});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));const rows=await res.json();if(!rows.length)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");const remote=rows[0].payload;if(!remote||!Array.isArray(remote.vehicles)||!Array.isArray(remote.services)||!Array.isArray(remote.reminders))throw Error("ساختار نسخه ابری معتبر نیست.");const validatedRemote=validateCoreBackupData(remote);const restoredJson=JSON.stringify(validatedRemote);if(window.SJBridge){if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");if(!SJBridge.secureSave(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}}else if(desktopStore){if(secureStorageFatal||!desktopStore.save(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");localStorage.removeItem(KEY)}else localStorage.setItem(KEY,restoredJson);data=validatedRemote;lastPersistedData=restoredJson;renderAll();cloudSetStatus("بازیابی نسخه ابری انجام شد.")}catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}};
+const CLOUD_CFG="sj-cloud-config-v1";
+const CLOUD_SYNC_META="sj-cloud-sync-meta-v1";
+let cloudSession=null,cloudSyncTimer=null,cloudSyncPollTimer=null,cloudSyncBusy=false,cloudSyncRequested=false;
+function trimSlash(u){return String(u||"").replace(/\/+$/,"")}
+function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {autoSync:true}}}
+function cloudSetStatus(t){const el=$("cloudStatus");if(el)el.textContent=t}
+function cloudSaveSession(s){
+ cloudSession=s;
+ if(window.SJBridge){if(!SJBridge.secureSessionSave(JSON.stringify(s)))throw Error("ذخیره امن نشست انجام نشد.")}
+ else sessionStorage.setItem("sj-cloud-session",JSON.stringify(s));
+}
+function cloudLoadSession(){
+ try{
+  if(window.SJBridge){const r=JSON.parse(SJBridge.secureSessionLoad());if(r.ok&&r.data)cloudSession=JSON.parse(r.data)}
+  else{const s=sessionStorage.getItem("sj-cloud-session");if(s)cloudSession=JSON.parse(s)}
+ }catch(e){cloudSession=null;console.error("Cloud session could not be loaded",e)}
+}
+async function cloudFetch(path,options={}){
+ const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");
+ const headers={apikey:cfg.key,"Content-Type":"application/json",...(options.headers||{})};
+ const res=await fetch(trimSlash(cfg.url)+path,{...options,headers});
+ const text=await res.text();let body={};
+ try{body=text?JSON.parse(text):{}}catch{body={message:text}}
+ if(!res.ok)throw Error(body.msg||body.message||body.error_description||body.error||("HTTP "+res.status));
+ return body;
+}
+async function cloudRefresh(){
+ if(!cloudSession||!cloudSession.refresh_token)throw Error("ابتدا وارد حساب شوید.");
+ const s=await cloudFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:cloudSession.refresh_token})});
+ cloudSession={...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000};
+ cloudSaveSession(cloudSession);return cloudSession;
+}
+async function cloudEnsureSession(){
+ if(!cloudSession)throw Error("وارد حساب نشده‌اید.");
+ if(!cloudSession.expires_at||cloudSession.expires_at<Date.now()+60000)await cloudRefresh();
+ if(!cloudSession.user||!cloudSession.user.id||!cloudSession.access_token)throw Error("نشست حساب معتبر نیست؛ دوباره وارد شوید.");
+ return cloudSession;
+}
+async function cloudApiRequest(path,options={}){
+ const s=await cloudEnsureSession(),cfg=cloudConfig();
+ const headers={apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(options.headers||{})};
+ const res=await fetch(trimSlash(cfg.url)+path,{...options,headers});
+ const text=await res.text();let body={};
+ try{body=text?JSON.parse(text):{}}catch{body={message:text}}
+ if(!res.ok)throw Error(body.message||body.msg||body.details||body.hint||body.error||("HTTP "+res.status));
+ return body;
+}
+function cloudApplyConfig(){
+ const cfg=cloudConfig();
+ $("cloudConfig").elements.url.value=cfg.url||"";
+ $("cloudConfig").elements.key.value=cfg.key||"";
+ $("cloudAutoSync").checked=cfg.autoSync!==false;
+}
+function cloudMetaKey(userId){return CLOUD_SYNC_META+":"+userId}
+function cloudLoadBaseline(userId){
+ try{const value=JSON.parse(localStorage.getItem(cloudMetaKey(userId))||"null");return value&&value.userId===userId?value:null}
+ catch{return null}
+}
+function cloudSaveBaseline(userId,value){
+ localStorage.setItem(cloudMetaKey(userId),JSON.stringify({userId,updatedAt:value.updatedAt,localFingerprint:value.localFingerprint}));
+}
+async function cloudReadRemote(userId){
+ const rows=await cloudApiRequest("/rest/v1/sj_user_backups?select=payload,updated_at&user_id=eq."+encodeURIComponent(userId));
+ if(!Array.isArray(rows)||rows.length>1)throw Error("پاسخ جدول نسخه پشتیبان معتبر نیست.");
+ if(!rows.length)return null;
+ const row=rows[0];
+ return {payload:validateCoreBackupData(row.payload),updated_at:row.updated_at};
+}
+async function cloudInsertRemote(userId,payload){
+ const rows=await cloudApiRequest("/rest/v1/sj_user_backups",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({user_id:userId,payload,updated_at:new Date().toISOString()})});
+ return Array.isArray(rows)&&rows.length===1?{payload:validateCoreBackupData(rows[0].payload),updated_at:rows[0].updated_at}:null;
+}
+async function cloudUpdateRemote(userId,expectedUpdatedAt,payload){
+ const path="/rest/v1/sj_user_backups?user_id=eq."+encodeURIComponent(userId)+"&updated_at=eq."+encodeURIComponent(expectedUpdatedAt);
+ const rows=await cloudApiRequest(path,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()})});
+ return Array.isArray(rows)&&rows.length===1?{payload:validateCoreBackupData(rows[0].payload),updated_at:rows[0].updated_at}:null;
+}
+function cloudPersistLocalData(value){
+ const validated=validateCoreBackupData(value),serialized=JSON.stringify(validated);
+ if(window.SJBridge){
+  if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");
+  if(!SJBridge.secureSave(serialized))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");
+  if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}
+ }else if(desktopStore){
+  if(secureStorageFatal||!desktopStore.save(serialized))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");
+  localStorage.removeItem(KEY);
+ }else localStorage.setItem(KEY,serialized);
+ data=validated;lastPersistedData=serialized;renderAll();
+}
+async function cloudRunSync(reason="manual"){
+ if(!cloudSession){cloudSetStatus("برای همگام‌سازی وارد حساب شوید.");return}
+ if(cloudSyncBusy){cloudSyncRequested=true;return}
+ const cfg=cloudConfig();
+ if(reason!=="manual"&&cfg.autoSync===false)return;
+ cloudSyncBusy=true;
+ const sessionUserId=cloudSession.user&&cloudSession.user.id;
+ const localSnapshot=JSON.parse(JSON.stringify(data));
+ const localFingerprint=SJCloudSyncCore.fingerprint(localSnapshot);
+ try{
+  const result=await SJCloudSyncCore.synchronize({
+   userId:sessionUserId,localData:localSnapshot,
+   loadBaseline:cloudLoadBaseline,saveBaseline:cloudSaveBaseline,
+   readRemote:cloudReadRemote,insertRemote:cloudInsertRemote,updateRemote:cloudUpdateRemote,
+   applyRemote:async payload=>{
+    if(!cloudSession||!cloudSession.user||cloudSession.user.id!==sessionUserId)throw Error("حساب هنگام همگام‌سازی تغییر کرد؛ عملیات متوقف شد.");
+    if(SJCloudSyncCore.fingerprint(data)!==localFingerprint)throw Error("اطلاعات محلی هنگام همگام‌سازی تغییر کرد؛ برای جلوگیری از حذف تغییرات، دوباره تلاش کنید.");
+    cloudPersistLocalData(payload);
+   },
+   onStatus:(state,message)=>cloudSetStatus(message)
+  });
+  const timestamp=result.updatedAt?new Date(result.updatedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"";
+  if(result.state!=="conflict"&&timestamp)cloudSetStatus("همگام‌سازی "+(result.state==="uploaded"?"ارسال شد":result.state==="downloaded"?"دریافت شد":"تأیید شد")+" · "+timestamp);
+ }catch(e){cloudSetStatus("همگام‌سازی ناموفق: "+e.message)}
+ finally{
+  cloudSyncBusy=false;
+  if(cloudSyncRequested){cloudSyncRequested=false;setTimeout(()=>cloudRunSync("queued"),250)}
+ }
+}
+function cloudScheduleSync(){
+ if(!cloudSession||cloudConfig().autoSync===false)return;
+ clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>cloudRunSync("local-edit"),1100);
+}
+function cloudStopAutoSync(){
+ clearTimeout(cloudSyncTimer);clearInterval(cloudSyncPollTimer);
+ cloudSyncTimer=null;cloudSyncPollTimer=null;
+}
+function cloudStartAutoSync(){
+ cloudStopAutoSync();
+ if(!cloudSession||cloudConfig().autoSync===false){cloudSetStatus("ورود انجام شده؛ همگام‌سازی خودکار خاموش است.");return}
+ cloudRunSync("startup");
+ cloudSyncPollTimer=setInterval(()=>{
+  if(document.visibilityState==="hidden"||!navigator.onLine)return;
+  cloudRunSync("poll");
+ },25000);
+}
+$("cloudConfig").onsubmit=e=>{
+ e.preventDefault();const f=new FormData(e.target);
+ const url=trimSlash(f.get("url").trim()),key=f.get("key").trim();
+ if(!url.startsWith("https://")||url.includes(" ")||!key){cloudSetStatus("آدرس پروژه یا کلید عمومی معتبر نیست.");return}
+ localStorage.setItem(CLOUD_CFG,JSON.stringify({url,key,autoSync:$("cloudAutoSync").checked}));
+ cloudSetStatus("تنظیمات اتصال ذخیره شد؛ برای شروع همگام‌سازی وارد حساب شوید.");
+};
+$("cloudAutoSync").onchange=()=>{
+ const cfg=cloudConfig();cfg.autoSync=$("cloudAutoSync").checked;localStorage.setItem(CLOUD_CFG,JSON.stringify(cfg));
+ if(cfg.autoSync)cloudStartAutoSync();else{cloudStopAutoSync();cloudSetStatus("همگام‌سازی خودکار خاموش شد؛ همگام‌سازی دستی همچنان در دسترس است.")}
+};
+async function cloudAuth(mode){
+ try{
+  const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("تنظیمات Supabase را ذخیره کنید.");
+  const f=new FormData($("cloudAuth")),email=f.get("email").trim(),password=f.get("password");
+  if(!email||password.length<8)throw Error("ایمیل و گذرواژه حداقل ۸ نویسه‌ای لازم است.");
+  const endpoint=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";
+  const s=await cloudFetch(endpoint,{method:"POST",body:JSON.stringify({email,password})});
+  if(!s.access_token){cloudSetStatus("درخواست ثبت‌نام ارسال شد. اگر تأیید ایمیل فعال است، ایمیل را تأیید و سپس وارد شوید.");return}
+  cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});
+  cloudSetStatus("ورود موفق: "+(s.user?.email||email));
+  cloudStartAutoSync();
+ }catch(e){cloudSetStatus("خطا: "+e.message)}
+}
+$("cloudSignIn").onclick=()=>cloudAuth("signin");
+$("cloudSignUp").onclick=()=>cloudAuth("signup");
+$("cloudLogout").onclick=()=>{
+ cloudStopAutoSync();
+ if(window.SJBridge){
+  if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}
+ }else sessionStorage.removeItem("sj-cloud-session");
+ cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.");
+};
+$("cloudSyncNow").onclick=()=>cloudRunSync("manual");
+$("cloudUpload").onclick=async()=>{
+ try{
+  if(!confirm("نسخه ابری با اطلاعات فعلی همین دستگاه جایگزین شود؟ ابتدا از اطلاعات محلی نسخه پشتیبان بگیر. این کار فقط پس از تأیید تو انجام می‌شود."))return;
+  const s=await cloudEnsureSession(),localSnapshot=JSON.parse(JSON.stringify(data));
+  const remote=await cloudReadRemote(s.user.id);
+  const row=remote
+   ?await cloudUpdateRemote(s.user.id,remote.updated_at,localSnapshot)
+   :await cloudInsertRemote(s.user.id,localSnapshot);
+  if(!row)throw Error("نسخه ابری هم‌زمان تغییر کرد؛ عملیات انجام نشد. دوباره همگام‌سازی کن.");
+  cloudSaveBaseline(s.user.id,{updatedAt:row.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(localSnapshot)});
+  cloudSetStatus("نسخه همین دستگاه با تأیید تو در ابر ذخیره شد.");
+ }catch(e){cloudSetStatus("ارسال پشتیبان ناموفق: "+e.message)}
+};
+$("cloudDownload").onclick=async()=>{
+ try{
+  if(!confirm("اطلاعات فعلی این دستگاه با نسخه ابری جایگزین شود؟ پیش از ادامه از اطلاعات فعلی پشتیبان بگیر."))return;
+  const s=await cloudEnsureSession(),remote=await cloudReadRemote(s.user.id);
+  if(!remote)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");
+  cloudPersistLocalData(remote.payload);
+  cloudSaveBaseline(s.user.id,{updatedAt:remote.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(data)});
+  cloudSetStatus("نسخه ابری بازیابی شد و مبنای همگام‌سازی تنظیم شد.");
+ }catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}
+};
+window.addEventListener("online",()=>{if(cloudSession)cloudRunSync("online")});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cloudSession)cloudRunSync("visible")});
 
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("SJ PWA service worker registration failed",error)))}
-renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudSetStatus("نشست ذخیره‌شده موجود است؛ در صورت انقضا به‌صورت خودکار تمدید می‌شود.");setInterval(dbHealth,6000);
+renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudStartAutoSync();setInterval(dbHealth,6000);
