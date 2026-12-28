@@ -44,8 +44,10 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
     question: "چراغ روغن روشن شده",
     language: "fa",
     vehicle: {
-      make: "MVM", model: "315", year: "1392", engine: "SQR477F",
-      transmission: "Manual", km: "120000",
+      make: "MVM", model: "315", year: "1392", modelYear: "2013", engine: "SQR477F",
+      generation: "Gen 1", platformCode: "PLAT-315", engineCode: "SQR477F",
+      transmission: "Manual", transmissionCode: "MT-TEST", trim: "Luxury",
+      market: "IR", drivetrain: "FWD", bodyStyle: "hatchback", ecuModule: "ECM", vinWmi: "X9F", km: "120000",
       vin: "VIN_MUST_NOT_LEAVE", plate: "PLATE_MUST_NOT_LEAVE",
       owner: "OWNER_MUST_NOT_LEAVE",
       services: [{ type: "تعویض روغن", date: "2026-01-01", km: "115000", note: "PRIVATE_NOTE" }],
@@ -95,6 +97,14 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   const body = JSON.parse(calls[1].init.body);
   const joined = body.messages.map(message => message.content).join("\n");
   assert.match(joined, /MVM/);
+  assert.match(joined, /modelYear/);
+  assert.match(joined, /2013/);
+  assert.match(joined, /Gen 1/);
+  assert.match(joined, /PLAT-315/);
+  assert.match(joined, /SQR477F/);
+  assert.match(joined, /MT-TEST/);
+  assert.match(joined, /ECM/);
+  assert.match(joined, /X9F/);
   assert.match(joined, /تعویض روغن/);
   assert.match(joined, /recent_inspection_records/);
   assert.match(joined, /ترمزها/);

@@ -19,7 +19,7 @@
     if (encoded.length > 5000) return null;
     const raw = value.applicability && typeof value.applicability === "object" ? value.applicability : {};
     const applicability = {};
-    for (const key of ["make","model","market","generation","engine_code","transmission_code","fitment_status"]) {
+    for (const key of ["make","model","market","generation","platform_code","engine_code","transmission_code","ecu_module","trim","drivetrain","body_style","fitment_status"]) {
       if (raw[key] !== undefined && raw[key] !== null) applicability[key] = cleanText(raw[key], 120);
     }
     for (const key of ["model_year_start","model_year_end"]) if (Number.isInteger(raw[key])) applicability[key] = raw[key];
@@ -46,8 +46,12 @@
       evidence_ids: Array.isArray(raw.evidence_ids) ? raw.evidence_ids.slice(0,8).map(x=>cleanText(x,100)) : [],
       model_year_start: Number.isInteger(raw.model_year_start) ? raw.model_year_start : null,
       model_year_end: Number.isInteger(raw.model_year_end) ? raw.model_year_end : null,
-      generation: cleanText(raw.generation, 120), engine_code: cleanText(raw.engine_code, 80),
-      transmission_code: cleanText(raw.transmission_code, 80), distribution: cleanText(raw.distribution, 40)
+      generation: cleanText(raw.generation, 120), platform_code: cleanText(raw.platform_code, 80),
+      engine_code: cleanText(raw.engine_code, 80), transmission_code: cleanText(raw.transmission_code, 80),
+      ecu_module: cleanText(raw.ecu_module, 100), trim: cleanText(raw.trim, 100),
+      drivetrain: cleanText(raw.drivetrain, 80), body_style: cleanText(raw.body_style, 80),
+      vin_wmi: Array.isArray(raw.vin_wmi) ? raw.vin_wmi.slice(0,8).map(x=>cleanText(x,3)) : [],
+      distribution: cleanText(raw.distribution, 40)
     };
   }
 

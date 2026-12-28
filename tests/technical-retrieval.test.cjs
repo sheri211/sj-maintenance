@@ -109,6 +109,26 @@ test("rejects mismatched year, market, engine and incomplete vehicle context", (
   assert.equal(api.search("wheel torque", null).length, 0);
 });
 
+test("requires every declared configuration field and honors VIN WMI without a full VIN", () => {
+  const base = torqueRecord();
+  const app = {
+    ...base.vehicle_applicability,
+    platform_code: "PLAT-A", ecu_module: "ECM-A", trim: "Sport",
+    drivetrain: "FWD", body_style: "Hatchback", vin_wmi: ["WBA"]
+  };
+  const api = load([torqueRecord({ vehicle_applicability: app })]);
+  const vehicle = { ...exactVehicle, platformCode: "PLAT-A", ecuModule: "ECM-A", trim: "Sport",
+    drivetrain: "FWD", bodyStyle: "Hatchback", vinWmi: "WBA" };
+  assert.equal(api.search("wheel torque", vehicle).length, 1);
+  const evidence = api.toKnowledge(api.search("wheel torque", vehicle)[0]);
+  assert.equal(evidence.provenance.platform_code, "PLAT-A");
+  assert.equal(evidence.provenance.ecu_module, "ECM-A");
+  assert.equal(evidence.technical_record.applicability.trim, "Sport");
+  assert.equal(api.search("wheel torque", { ...vehicle, ecuModule: "ECM-B" }).length, 0);
+  assert.equal(api.search("wheel torque", { ...vehicle, vinWmi: "WBB" }).length, 0);
+  assert.equal(api.search("wheel torque", { ...vehicle, bodyStyle: "" }).length, 0);
+});
+
 test("rejects records without verified provenance or distribution rights", () => {
   const unverified = torqueRecord();
   unverified.verification.status = "unverified";

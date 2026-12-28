@@ -11,6 +11,7 @@ on:
       - "tests/local-ai.test.cjs"
       - "tests/technical-retrieval.test.cjs"
       - "tests/test_technical_catalog_bundle.py"
+      - "tests/test_vehicle_technical_profile.py"
       - "tests/sj-api-integration.test.cjs"
       - "tests/live/nhtsa-api.smoke.test.mjs"
       - "tests/test_nhtsa_complaints.py"

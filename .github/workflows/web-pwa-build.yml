@@ -41,6 +41,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_pwa_assets.py -v
           python -m unittest discover -s tests -p test_technical_catalog_bundle.py -v
+          python -m unittest discover -s tests -p test_vehicle_technical_profile.py -v
       - name: Assemble web install package
         run: |
           set -euo pipefail

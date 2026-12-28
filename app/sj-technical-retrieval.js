@@ -34,6 +34,7 @@
     ["engine_code", ["engineCode", "engine_code"]],
     ["engine_family", ["engineFamily", "engine_family"]],
     ["transmission_code", ["transmissionCode", "transmission_code"]],
+    ["ecu_module", ["ecuModule", "ecu_module"]],
     ["trim", ["trim"]],
     ["drivetrain", ["drivetrain"]],
     ["body_style", ["bodyStyle", "body_style"]]
@@ -243,8 +244,14 @@
       model_year_start: app.model_year_start,
       model_year_end: app.model_year_end,
       generation: app.generation || "",
+      platform_code: app.platform_code || "",
       engine_code: app.engine_code || "",
       transmission_code: app.transmission_code || "",
+      ecu_module: app.ecu_module || "",
+      trim: app.trim || "",
+      drivetrain: app.drivetrain || "",
+      body_style: app.body_style || "",
+      vin_wmi: Array.isArray(app.vin_wmi) ? app.vin_wmi.slice(0, 8) : [],
       vehicle_fitment: hit.applicability,
       verification_state: verification.status || "unknown",
       distribution: record.distribution
@@ -260,8 +267,11 @@
         applicability: {
           make: app.make, model: app.model, market: app.market,
           model_year_start: app.model_year_start, model_year_end: app.model_year_end,
-          generation: app.generation || "", engine_code: app.engine_code || "",
-          transmission_code: app.transmission_code || "", fitment_status: app.fitment_status
+          generation: app.generation || "", platform_code: app.platform_code || "",
+          engine_code: app.engine_code || "", transmission_code: app.transmission_code || "",
+          ecu_module: app.ecu_module || "", trim: app.trim || "",
+          drivetrain: app.drivetrain || "", body_style: app.body_style || "",
+          fitment_status: app.fitment_status
         },
         data: record.data
       }
