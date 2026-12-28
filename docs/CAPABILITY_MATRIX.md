@@ -26,7 +26,7 @@ This file is the source of truth for what the current repository actually does. 
 | Engine/generation catalog | SQLite integration implemented | Source/license scope applies; coverage is not universal |
 | Generic OBD-II DTC/PID database | Offline data bundle implemented | Generic data, not full manufacturer-specific coverage |
 | ELM327 Bluetooth Classic | Implemented; read-only bridge allowlist and prompt-complete response handling CI-tested | Physical adapter/vehicle validation remains pending; generic bridge rejects clear-code and unknown commands |
-| OBD Mode 01 | Selected generic PIDs implemented; one-shot and page-local live telemetry monitor for RPM/speed/coolant/load is CI-tested | Only four generic PIDs; no manufacturer-specific or all-ECU coverage |
+| OBD Mode 01 | Four generic PIDs implemented; one-shot and 1.5-second live monitor. New branch also records timestamped snapshots, generic DTC reads and selected Freeze Frame events per selected vehicle | Android only; recording changes are under CI validation; physical adapter/vehicle test still pending; no manufacturer-specific or all-ECU coverage |
 | Mode 02 Freeze Frame | Selected generic values implemented | Not universal/manufacturer-specific freeze frame |
 | VIN | NHTSA vPIC integration implemented | U.S. market source scope and decoder limitations |
 | Recalls/complaints | NHTSA data integration implemented | Complaints are not confirmed defects; eligibility is not inferred |
@@ -37,9 +37,9 @@ This file is the source of truth for what the current repository actually does. 
 | Android WebView security | File-origin restrictions, no mixed content, no new windows, release debugging disabled, CSP; Build #287 passes | Requires continued threat review and device validation |
 | Supabase core schema migration 002 | Executed in PostgreSQL 16 CI; static and two-user RLS tests pass | Not deployed to an owner-controlled Supabase project; no production API or payment backend |
 | OBD bridge safety allowlist | CI-tested read-only command allowlist and ELM prompt completion | Physical ELM327/vehicle validation remains pending |
-| Supabase client integration | Client setup and SQL migration exist | No owner-controlled production project provisioned by repository |
+| Supabase client integration | Email/password auth client plus new conflict-aware backup synchronizer in `feature/automatic-cloud-sync` | Owner must provision Supabase and test two real devices; service-role key must never be embedded |
 | OpenAPI v1 contract | Versioned contract and YAML structural tests exist | Explicitly planned-contract-only; no production REST routes implemented |
-| Cloud account/backup | Partial client/schema foundation | Not a production backend or proven conflict-aware sync |
+| Cloud account/backup | New branch adds automatic client-side sync for the core JSON backup, 25-second active-app polling, local-save debounce and compare-and-swap revision checks; Node tests added | Requires owner-created Supabase project and migrations 001/003; both-side edits surface a conflict instead of merging; not a deployed service or background daemon; payload is not end-to-end encrypted |
 | VIP subscription | Not implemented as production service | No production billing/entitlement system |
 | Payment gateway | Not integrated | Owner merchant onboarding required |
 | Professional UDS | Planned / partial not supported | No complete tested implementation |
