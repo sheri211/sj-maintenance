@@ -79,6 +79,19 @@ class EpaBundleAtomicityTests(unittest.TestCase):
         self.assertEqual(self.database.read_bytes(), self.old_db)
         self.assertEqual(self.manifest.read_bytes(), self.old_manifest)
 
+    def test_duplicate_vehicle_ids_are_rejected_and_previous_bundle_is_preserved(self):
+        rows = [
+            ["10001", "2020", "Honda", "Civic", "2.0", "4", "Automatic", "FWD",
+             "Regular", "30", "38", "33", "", "", "", "", "Compact Cars", "250", "7"],
+            ["10001", "2021", "Honda", "Accord", "2.0", "4", "Automatic", "FWD",
+             "Regular", "29", "37", "32", "", "", "", "", "Midsize Cars", "255", "7"],
+        ]
+        payload = csv_payload(rows)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.build_with((payload, "archive-sha", builder.SOURCE_URLS[0]), MIN_ROWS=1)
+        self.assertEqual(self.database.read_bytes(), self.old_db)
+        self.assertEqual(self.manifest.read_bytes(), self.old_manifest)
+
     def test_too_small_dataset_preserves_previous_bundle(self):
         payload = csv_payload()
         with self.assertRaisesRegex(RuntimeError, "unexpectedly small"):

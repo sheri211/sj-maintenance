@@ -258,7 +258,7 @@ def build(allow_unavailable: bool = False) -> dict:
                         return None
 
                 conn.execute(
-                    "INSERT OR REPLACE INTO vehicles VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO vehicles VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         vehicle_id, year, make, model, number("displ"), number("cylinders"),
                         row.get("trany"), row.get("drive"), row.get("fuelType1"),
