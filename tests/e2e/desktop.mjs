@@ -39,7 +39,10 @@ async function launch() {
   const state = { crashed: false, problems };
   page.on("crash", () => { state.crashed = true; });
   page.on("pageerror", e => problems.push(e.message));
-  page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
+  page.on("console", m => { if (m.type() === "error") problems.push(m.text() + " [" + JSON.stringify(m.location()) + "]"); });
+  page.on("response", response => {
+    if (response.status() >= 400) problems.push("HTTP " + response.status() + " " + response.url());
+  });
   await page.waitForSelector("#vehicleForm", { state: "attached" });
   return { app, page, problems, state };
 }
