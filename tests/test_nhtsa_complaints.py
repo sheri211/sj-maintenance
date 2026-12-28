@@ -66,6 +66,19 @@ class NhtsaComplaintsTests(unittest.TestCase):
         self.assertIn("setConnectTimeout(12000)", helper)
         self.assertIn("setReadTimeout(20000)", helper)
 
+    def test_nhtsa_http_client_enforces_https_host_allowlist_and_response_size_cap(self):
+        source = JAVA.read_text(encoding="utf-8")
+        helper = source.split("private String httpGet", 1)[1].split("private void callback", 1)[0]
+        self.assertIn('"https".equalsIgnoreCase(endpoint.getProtocol())', helper)
+        self.assertIn('"vpic.nhtsa.dot.gov".equalsIgnoreCase(host)', helper)
+        self.assertIn('"api.nhtsa.gov".equalsIgnoreCase(host)', helper)
+        self.assertIn("setInstanceFollowRedirects(false)", helper)
+        self.assertIn("setUseCaches(false)", helper)
+        self.assertIn("4 * 1024 * 1024", helper)
+        self.assertIn("getContentLengthLong()", helper)
+        self.assertIn("out.size() + n > maxResponseBytes", helper)
+        self.assertIn("finally {", helper)
+
 
 if __name__ == "__main__":
     unittest.main()
