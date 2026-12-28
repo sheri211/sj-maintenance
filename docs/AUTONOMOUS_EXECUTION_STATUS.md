@@ -99,3 +99,52 @@ These prerequisites must not be simulated or marked complete by code-only tests.
 ## 8. Completion status
 
 **Not complete. Not a production release.** Several automated gates have passed on earlier commits, but the latest full preview E2E gate is being re-run after the test-parser correction. Physical Windows/Ollama execution, physical OBD validation, owner signing, production cloud deployment, licensed OEM content and independent production review remain outstanding. Any final report must preserve these limitations.
+
+
+## 9. Verified multi-platform preview release — 2026-12-28
+
+**Preview:** `preview-91`  
+**Release page:** https://github.com/sheri211/sj-maintenance/releases/tag/preview-91  
+**Release target commit:** `0ae4941f603cad772a798073ea632e883cb22e6f`  
+**Release ID:** `500881211`  
+**CI workflow:** Platform preview release #91 (`52296594652`) — `success`.
+
+All jobs in the release workflow completed successfully:
+- Test job: source registries and open-data bundle, Python regression suite, JS syntax, gateway/cloud-sync/local-AI Node tests, Chromium end-to-end flows and accessibility/design-quality floor, PWA package — success.
+- Android: APK build, signature verification and upload — success.
+- iOS: unsigned IPA build and iOS simulator launch with a persisted vehicle record — success.
+- Windows: Electron launch, storage/restart workflow checks and Windows Setup + Portable packaging — success.
+- macOS: Electron launch/storage checks and DMG packaging — success.
+- Linux: AppImage and DEB packaging — success. The Electron desktop launch/encrypted-storage runtime check is explicitly skipped on Linux in the workflow.
+- Publish: all six release artifact groups were downloaded; SHA256SUMS generated; GitHub pre-release publication — success.
+
+Release assets visible on the GitHub release page:
+- `SJ-Maintenance-1.5.0-Android.apk`
+- `SJ-Maintenance-1.5.0-Windows-Setup.exe`
+- `SJ-Maintenance-1.5.0-Windows-Portable.exe`
+- `SJ-Maintenance-1.5.0-Mac.dmg`
+- `SJ-Maintenance-1.5.0-Linux-amd64.deb`
+- `SJ-Maintenance-1.5.0-Linux-x86_64.AppImage`
+- `SJ-Maintenance-1.5.0-iOS-unsigned.ipa`
+- `SJ-Maintenance-1.5.0-Web-PWA.zip`
+- `SHA256SUMS.txt`
+
+### Release security / distribution qualifications
+
+- Android build log explicitly states that no owner signing secrets were configured. The APK is signed with a temporary Android Debug certificate (SHA-256 certificate digest: `07f1559d41d2deed43a6ea8b099cc672bbe20d09087f64b96bf0a30103d33575`). It is installable for testing but cannot reliably update an existing app signed with another key.
+- Windows build log states that no code-signing certificate was configured; Windows Setup and Portable executables are unsigned.
+- macOS packaging succeeded but notarization was skipped because notarization credentials/options were unavailable. The DMG is not notarized.
+- iOS artifact is explicitly unsigned. It is not a normal App Store/TestFlight install package.
+- The release is marked as a GitHub **pre-release**, not a production/stable release.
+- The EPA public bulk endpoint returned HTTP 503 during the build. The pipeline skipped EPA data, and the application is expected to label the EPA catalog unavailable rather than showing fabricated records.
+- The source/capability policy, Python regressions, local AI/gateway/cloud sync test commands and CodeQL were green on the latest feature-branch head at the time checked. Dependency Review was intentionally skipped because the repository variable `SJ_ENABLE_DEPENDENCY_REVIEW` is not set to `true`.
+
+### Latest Git state and next actions
+
+- Release code target SHA: `0ae4941f603cad772a798073ea632e883cb22e6f`.
+- Branch: `feature/automotive-ai-core`.
+- PR #12 remains open against `main`; it was not merged.
+- Issue #11 remains open.
+- No production release was created.
+
+The release workflow is now green and the preview deliverables are published. The overall product Definition of Done remains **not complete**. Outstanding work includes: actual Windows/Ollama validation on the owner's machine, robust model cancellation/streaming/resource management, completion of the full exact-fitment and provenance-backed AI knowledge pipeline, licensed OEM source coverage, physical ELM327/vehicle validation, real Supabase deployment/account isolation/multi-device sync verification, owner-controlled signing and notarization, deeper independent security/privacy review, full-screen before/after design evidence, and measured retrieval/fitment/unsupported-claim evaluation beyond the current 27/27 offline assistant evaluation. Do not equate green CI or the preview release with production readiness.
