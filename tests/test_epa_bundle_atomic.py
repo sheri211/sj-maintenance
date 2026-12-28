@@ -42,7 +42,7 @@ class EpaBundleAtomicityTests(unittest.TestCase):
         self.database.write_bytes(self.old_db)
         self.manifest.write_bytes(self.old_manifest)
 
-    def build_with(self, fetched, **patches):
+    def build_with(self, fetched, *, allow_unavailable=False, **patches):
         defaults = {
             "ASSET_DIR": self.asset_dir,
             "MIN_ROWS": 1,
@@ -50,7 +50,7 @@ class EpaBundleAtomicityTests(unittest.TestCase):
         }
         defaults.update(patches)
         with patch.multiple(builder, **defaults):
-            return builder.build()
+            return builder.build(allow_unavailable=allow_unavailable)
 
     def test_successful_build_publishes_database_and_matching_manifest(self):
         payload = csv_payload()
