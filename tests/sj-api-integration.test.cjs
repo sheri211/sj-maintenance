@@ -68,7 +68,7 @@ test('fuel-economy fixture requires make and model and provides no fabricated me
 test('GET /vPIC returns a JSON fixture with explicit synthetic provenance', async () => {
   const { response, body } = await get(`/vPIC?vin=${VALID_VIN}`);
   assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /application\\/json/i);
+  assert.ok(response.headers.get('content-type').includes('application/json'));
   assert.equal(response.headers.get('x-sj-fixture'), 'true');
   assert.equal(body.meta.provider, FIXTURE_PROVIDER);
   assert.equal(body.vin, VALID_VIN);
