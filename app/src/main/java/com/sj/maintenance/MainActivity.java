@@ -568,37 +568,64 @@ public class MainActivity extends Activity {
         }
 
         final int maxResponseBytes = 4 * 1024 * 1024;
-        HttpURLConnection c = (HttpURLConnection) endpoint.openConnection();
-        c.setRequestMethod("GET");
-        c.setInstanceFollowRedirects(false);
-        c.setUseCaches(false);
-        c.setConnectTimeout(12000);
-        c.setReadTimeout(20000);
-        c.setRequestProperty("Accept", "application/json");
-        try {
-            int code = c.getResponseCode();
-            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-
-            long contentLength = c.getContentLength();
-            if (contentLength > maxResponseBytes) {
-                throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
-            }
-
-            try (InputStream in = c.getInputStream();
-                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    if (out.size() + n > maxResponseBytes) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection c = (HttpURLConnection) endpoint.openConnection();
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("Accept", "application/json");
+            boolean retry = false;
+            try {
+                int code = c.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    boolean transientStatus = code == 408 || code == 500 || code == 502 ||
+                        code == 503 || code == 504;
+                    if (attempt == 0 && transientStatus) {
+                        retry = true;
+                    } else {
+                        throw new Exception("HTTP " + code);
+                    }
+                } else {
+                    int contentLength = c.getContentLength();
+                    if (contentLength > maxResponseBytes) {
                         throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
                     }
-                    out.write(buf, 0, n);
+
+                    try (InputStream in = c.getInputStream();
+                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            if (out.size() + n > maxResponseBytes) {
+                                throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
+                            }
+                            out.write(buf, 0, n);
+                        }
+                        return new String(out.toByteArray(), "UTF-8");
+                    }
                 }
-                return new String(out.toByteArray(), "UTF-8");
+            } catch (java.io.IOException networkError) {
+                if (attempt == 0) {
+                    retry = true;
+                } else {
+                    throw networkError;
+                }
+            } finally {
+                c.disconnect();
             }
-        } finally {
-            c.disconnect();
+
+            if (retry && attempt == 0) {
+                try {
+                    Thread.sleep(1000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new Exception("NHTSA request retry was interrupted.", interrupted);
+                }
+            }
         }
+        throw new Exception("NHTSA request failed after one retry.");
     }
 
     private void callback(String name, JSONObject payload) {
