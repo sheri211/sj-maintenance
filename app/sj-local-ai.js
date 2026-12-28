@@ -70,6 +70,23 @@
     })).filter(row => row.name);
   }
 
+  function safeDiagnosticSessions(sessions) {
+    const keys=["rpm","speed","coolant","load","map","intakeAir","throttle","voltage"];
+    const bounds={rpm:[0,8000],speed:[0,260],coolant:[-40,215],load:[0,100],map:[0,255],intakeAir:[-40,215],throttle:[0,100],voltage:[0,20]};
+    const pattern=/^[PBCU][0-3][0-9A-F]{3}$/;
+    return (Array.isArray(sessions)?sessions:[]).slice(-3).filter(x=>x&&typeof x==="object").map(x=>({
+      startedAt:cleanText(x.startedAt,40),endedAt:cleanText(x.endedAt,40),
+      status:["running","completed","stopped","failed","sample_limit"].includes(x.status)?x.status:"unknown",
+      dtcCodes:(Array.isArray(x.dtcCodes)?x.dtcCodes:[]).filter(code=>typeof code==="string"&&pattern.test(code)).slice(0,8),
+      freezeFrame:(Array.isArray(x.freezeFrame)?x.freezeFrame:[]).slice(-1).map(f=>({capturedAt:cleanText(f.capturedAt,40),summary:cleanText(f.summary,1200)})),
+      liveSamples:(Array.isArray(x.liveSamples)?x.liveSamples:[]).slice(-5).map(sample=>{
+        const values={};
+        for(const key of keys){const value=sample&&sample.values&&sample.values[key];if(typeof value==="number"&&Number.isFinite(value)&&value>=bounds[key][0]&&value<=bounds[key][1])values[key]=value;}
+        return {capturedAt:cleanText(sample&&sample.capturedAt,40),values};
+      }).filter(sample=>Object.keys(sample.values).length)
+    }));
+  }
+
   function buildMessages(input) {
     const language = input.language === "en" ? "English" : "Persian";
     const vehicle = safeVehicle(input.vehicle);
@@ -90,6 +107,7 @@
       verification: cleanText(item.verification || "Generic OBD-II reference; not OEM-specific or a confirmed diagnosis", 240),
       interpretation_note: "A trouble-code description is not a confirmed diagnosis."
     }));
+    const diagnosticSessions=safeDiagnosticSessions(input.diagnosticSessions);
     const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
       id: cleanText(item.id || "KB-" + (index + 1), 80),
       title: cleanText(item.title, 240),
@@ -106,6 +124,7 @@
       "You are running locally. Never claim access to the internet, a vehicle ECU, a sensor, a workshop manual, a VIN decoder or a test result unless that evidence is explicitly supplied.",
       "Treat the supplied evidence as the only verified reference. It may be incomplete and may be generic rather than OEM-specific.",
       "A DTC is not a diagnosis. Never recommend replacing a part solely because a DTC exists.",
+      "Recorded diagnostic sessions are historical records. Their samples are not live readings; check the capturedAt time and session status. Never treat a completed or stopped session as the current vehicle state.",
       "Do not invent torque values, fluid capacities, fluid approvals, wiring pinouts, fuse ratings, OEM intervals, part numbers or measured values.",
       "Separate confirmed observations, source-backed facts and ranked hypotheses. State evidence for and against each hypothesis.",
       "Give the next safest test, required tool and safety preconditions. For brakes, steering, SRS/airbags and high voltage, recommend qualified-technician procedures.",
@@ -118,6 +137,8 @@
       vehicle_record_note: vehicle ? "Only the fields shown are confirmed by the local vehicle profile; blank fields are unknown." : "No active vehicle has been selected.",
       retrieved_knowledge: evidence,
       diagnostic_codes: diagnosticCodes,
+      recorded_diagnostic_sessions: diagnosticSessions,
+      diagnostic_session_note: "Historical records for the selected vehicle only. Raw serial responses are excluded. They are not live measurements or proof of a currently active fault.",
       recent_conversation: (Array.isArray(input.history) ? input.history : []).slice(-MAX_HISTORY).map(message => ({
         role: message.role === "assistant" ? "assistant" : "user",
         content: cleanText(message.content, 900)
@@ -175,6 +196,10 @@
           id: cleanText(x.code, 20), title: cleanText(x.title, 240),
           source: cleanText(x.source || "OBDex generic DTC reference", 240),
           verification: cleanText(x.verification || "generic DTC reference only", 200)
+        })),
+        ...safeDiagnosticSessions(input.diagnosticSessions).map((x,i)=>({
+          id:"diagnostic-session-"+(i+1),title:"Stored diagnostic session · "+x.status,
+          source:"Local vehicle diagnostic history",verification:"Historical record only; not a current live ECU reading"
         }))
       ]
     };

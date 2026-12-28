@@ -46,6 +46,43 @@ function describeCode(code){
 function lastService(vehicleId,type){
  return data.services.filter(s=>s.vehicleId===vehicleId&&s.type===type).sort((a,b)=>String(b.date).localeCompare(a.date))[0];
 }
+function storedDiagnosticSessions(vehicleId){
+ const pattern=/^[PBCU][0-3][0-9A-F]{3}$/;
+ const bounds={rpm:[0,8000],speed:[0,260],coolant:[-40,215],load:[0,100],map:[0,255],intakeAir:[-40,215],throttle:[0,100],voltage:[0,20]};
+ return (Array.isArray(data.diagnostics)?data.diagnostics:[])
+  .filter(s=>s&&s.vehicleId===vehicleId).slice()
+  .sort((a,b)=>String(a.startedAt||"").localeCompare(String(b.startedAt||""))).slice(-3)
+  .map(session=>{
+   const lines=Array.isArray(session.lines)?session.lines:[];
+   const dtcCodes=[...new Set(lines.filter(x=>x&&x.eventType==="dtc-read")
+    .flatMap(x=>String(x.codes||"").split(",")).map(x=>x.trim().toUpperCase()).filter(x=>pattern.test(x)))].slice(0,8);
+   const freezeFrame=lines.filter(x=>x&&x.eventType==="freeze-frame").slice(-1).map(x=>({
+    capturedAt:String(x.capturedAt||"").slice(0,40),summary:String(x.summary||"").slice(0,1200)
+   }));
+   const liveSamples=lines.filter(x=>x&&x.eventType==="sample").slice(-5).map(x=>{
+    const values={};
+    for(const [key,range] of Object.entries(bounds)){
+     const value=x[key];
+     if(typeof value==="number"&&Number.isFinite(value)&&value>=range[0]&&value<=range[1])values[key]=value;
+    }
+    return {capturedAt:String(x.capturedAt||"").slice(0,40),values};
+   }).filter(x=>Object.keys(x.values).length);
+   return {
+    startedAt:String(session.startedAt||"").slice(0,40),endedAt:String(session.endedAt||"").slice(0,40),
+    status:["running","completed","stopped","failed","sample_limit"].includes(session.status)?session.status:"unknown",
+    dtcCodes,freezeFrame,liveSamples
+   };
+  });
+}
+function storedDiagnosticCodes(sessions){
+ return (sessions||[]).flatMap(s=>(s.dtcCodes||[]).map(code=>({
+  code,system:({P:"powertrain",C:"chassis",B:"body",U:"network"})[code[0]]||"unknown",
+  generic:code[1]==="0"||(code[0]==="P"&&code[1]==="2"),
+  source:"Stored vehicle diagnostic session",
+  verification:"Recorded in a prior OBD-II session; current fault state has not been re-read."
+ }))).slice(0,6);
+}
+
 /* Offline answer: structured, never invented. */
 function answer(question,vehicleId){
  const codes=[...new Set((normalize(question).match(/\b[pcbu][0-3][0-9a-f]{3}\b/g)||[]).map(c=>c.toUpperCase()))].slice(0,4).map(describeCode);
@@ -95,7 +132,7 @@ function vehicleContext(vehicleId){
   services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")}))};
 }
 const history=[];
-async function askOnline(question,vehicleId,offline){
+async function askOnline(question,vehicleId,offline,diagnosticSessions){
  const cfg=config(),endpoint=new URL(cfg.endpoint);
  if(endpoint.protocol!=="https:")throw Error("آدرس سرور باید https باشد.");
  let token=loadToken();
@@ -106,14 +143,15 @@ async function askOnline(question,vehicleId,offline){
   source:KB.source,verification:"راهنمای عمومی و ویرایشی SJ؛ تأیید اختصاصی سازنده یا خودرو نیست",
   provenance:{publisher:"SJ Maintenance editorial knowledge base",revision:KB.version,market_scope:"general; market unspecified",vehicle_fitment:"not vehicle-specific",verification_state:"editorial-general-not-OEM"}
  }));
- const diagnosticCodes=await enrichDtcEvidence(offline?.codes||[]);
+ const sessionCodes=storedDiagnosticCodes(diagnosticSessions);
+ const diagnosticCodes=await enrichDtcEvidence([...(offline?.codes||[]),...sessionCodes]);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const response=await fetch(endpoint.href,{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
-   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes,language})});
+   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes,diagnosticSessions,language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
-  return {...body,diagnosticEvidence:diagnosticCodes};
+  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions};
  }finally{clearTimeout(timer)}
 }
 
@@ -147,12 +185,14 @@ async function ask(question){
  bubble("user",esc(question));
  if(!window.SJBridge&&window.SJData&&/[pcbu][0-3۰-۳]/i.test(question))await SJData.loadTitles().catch(()=>{});
  const offline=answer(question,vehicleId);
+ const recordedSessions=vehicleId?storedDiagnosticSessions(vehicleId):[];
+ const sessionCodes=storedDiagnosticCodes(recordedSessions);
  if(cfg.localEnabled){
   const wait=bubble("bot","<p>در حال تحلیل با مدل محلی روی همین دستگاه…</p>");
   try{
    if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
    const knowledge=search(question).slice(0,5).map(h=>({id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,source:KB.source,verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست"}));
-   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence(offline.codes),history:history.slice(-6),language});
+   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
    const sources=(result.evidence||[]).map(x=>'<li>'+esc(x.title||x.id)+' · '+esc(x.verification||"منبع عمومی")+'</li>').join("");
@@ -168,11 +208,12 @@ async function ask(question){
  if(cfg.online&&cfg.endpoint){
   const wait=bubble("bot","<p>در حال فکر کردن…</p>");
   try{
-   const result=await askOnline(question,vehicleId,offline);
+   const result=await askOnline(question,vehicleId,offline,recordedSessions);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
    const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
-   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"");
+   const sessionEvidence=(result.diagnosticSessions||[]).map((s,i)=>'<li>جلسه '+(i+1)+' · '+esc(s.startedAt||"زمان نامشخص")+' · وضعیت: '+esc(s.status||"unknown")+' · کدهای ثبت‌شده: '+esc((s.dtcCodes||[]).join(", ")||"ندارد")+' · نمونه‌های تاریخی: '+esc((s.liveSamples||[]).length)+'</li>').join("");
+   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"");
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));

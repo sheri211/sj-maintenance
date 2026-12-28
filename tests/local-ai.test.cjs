@@ -62,6 +62,13 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
       causes: ["Ignition fault"], symptoms: ["Rough running"],
       source: "OBDex · CC0-1.0", verification: "Generic OBD-II reference"
     }],
+    diagnosticSessions: [{
+      startedAt:"2026-12-28T10:00:00.000Z",endedAt:"2026-12-28T10:01:00.000Z",
+      status:"completed",dtcCodes:["P0301"],
+      freezeFrame:[{capturedAt:"2026-12-28T10:00:15.000Z",summary:"RPM: 850 rpm"}],
+      liveSamples:[{capturedAt:"2026-12-28T10:00:20.000Z",values:{rpm:850,speed:0,voltage:13.8}}],
+      raw:"RAW_MUST_NOT_LEAVE",owner:"OWNER_MUST_NOT_LEAVE"
+    }],
     history: []
   });
   assert.equal(result.provider, "ollama-local");
@@ -74,7 +81,10 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /تعویض روغن/);
   assert.match(joined, /P0301/);
   assert.match(joined, /Misfire detected in cylinder 1/);
-  assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE/);
+  assert.match(joined, /recorded_diagnostic_sessions/);
+  assert.match(joined, /RPM: 850 rpm/);
+  assert.match(joined, /Historical records for the selected vehicle/);
+  assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE|RAW_MUST_NOT_LEAVE/);
 });
 
 test("refuses a model that is not installed locally", async () => {
