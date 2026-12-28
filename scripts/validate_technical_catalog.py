@@ -109,7 +109,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         errors.append(f"{where}: retrieved_at must be an ISO-8601 timestamp")
     digest = source.get("content_sha256")
     document_types = {"service_procedure", "wiring_diagram", "connector_pinout", "fuse_assignment", "exploded_view"}
-    if record_type in document_types and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
+    if isinstance(record_type, str) and record_type in document_types and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
         errors.append(f"{where}: document-backed records require source.content_sha256")
 
     verification = record.get("verification")

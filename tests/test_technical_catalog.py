@@ -121,6 +121,10 @@ class TechnicalCatalogTests(unittest.TestCase):
         self.assertTrue(any("unsupported record_type" in error for error in errors))
         self.assertTrue(any("invalid distribution state" in error for error in errors))
         self.assertTrue(any("data must be an object" in error for error in errors))
+        record["record_type"] = []
+        record["vehicle_applicability"]["fitment_status"] = []
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("invalid fitment_status" in error for error in errors))
 
     def test_malformed_manufacturer_fitment_returns_error_not_exception(self):
         record = valid_torque_record()
