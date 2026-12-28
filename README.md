@@ -192,3 +192,8 @@ The web build workflow creates an installable Progressive Web App package for su
 - PostgreSQL integration workflow #34 passed: https://github.com/sheri211/sj-maintenance/actions/runs/49906449827
 - Dependency Review remains skipped until GitHub Dependency Graph is enabled and repository variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is set.
 - Installation instructions: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+
+## Current work in progress — automatic sync and diagnostic session history
+
+The branch [`feature/automatic-cloud-sync`](https://github.com/sheri211/sj-maintenance/tree/feature/automatic-cloud-sync) contains a conflict-aware core-backup synchronizer, local-save/active-app polling, a database revision trigger migration, timestamped generic Android OBD session records, and new unit/CI tests. It is not yet a production sync deployment or a full multi-ECU diagnostic implementation. See [the branch status notes](docs/PROJECT_STATUS.md) and [cloud setup/security limitations](backend/README.md).
