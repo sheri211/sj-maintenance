@@ -88,7 +88,8 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /ترمزها/);
   assert.match(joined, /repair/);
   assert.match(joined, /user-recorded checklist states/);
-  assert.match(joined, /Local vehicle inspection history/);
+  assert.match(joined, /recent_inspection_records/);
+  assert.ok(result.evidence.some(item => item.id === "inspection-record-1" && item.source === "Local vehicle inspection history"));
   assert.doesNotMatch(joined, /INSPECTION_NOTE_MUST_NOT_LEAVE|INSPECTION_OWNER_MUST_NOT_LEAVE/);
   assert.match(joined, /P0301/);
   assert.match(joined, /Misfire detected in cylinder 1/);
