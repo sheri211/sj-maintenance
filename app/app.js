@@ -817,7 +817,10 @@ async function cloudEnsureSession(){
  if(!cloudSession.user||!cloudSession.user.id||!cloudSession.access_token)throw Error("نشست حساب معتبر نیست؛ دوباره وارد شوید.");
  return cloudSession;
 }
-async function cloudApiRequest(path,options={}){
+async function cloudAssertCurrentAccount(userId){
+ if(!cloudSession||!cloudSession.user||cloudSession.user.id!==userId)throw Error("حساب هنگام عملیات ابری تغییر کرده است؛ برای جلوگیری از جابه‌جایی اطلاعات، عملیات متوقف شد.");
+}
+function cloudApiRequest(path,options={}){
  const s=await cloudEnsureSession(),cfg=cloudConfig();
  if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("برای اتصال ابری، ابتدا آدرس HTTPS و کلید عمومی پروژه Supabase را ذخیره کنید.");
  const headers={apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(options.headers||{})};
@@ -960,10 +963,13 @@ $("cloudUpload").onclick=async()=>{
  try{
   if(!confirm("نسخه ابری حساب فعلی با تمام اطلاعات محلی این دستگاه جایگزین می‌شود. اگر قبلاً با حساب دیگری کار کرده‌ای، همه داده‌های محلی به حساب فعلی ارسال می‌شوند. ابتدا نسخه پشتیبان بگیر. ادامه می‌دهی؟"))return;
   const s=await cloudEnsureSession(),localSnapshot=JSON.parse(JSON.stringify(data));
+  cloudAssertCurrentAccount(s.user.id);
   const remote=await cloudReadRemote(s.user.id);
+  cloudAssertCurrentAccount(s.user.id);
   const row=remote
    ?await cloudUpdateRemote(s.user.id,remote.updated_at,localSnapshot)
    :await cloudInsertRemote(s.user.id,localSnapshot);
+  cloudAssertCurrentAccount(s.user.id);
   if(!row)throw Error("نسخه ابری هم‌زمان تغییر کرد؛ عملیات انجام نشد. دوباره همگام‌سازی کن.");
   cloudSaveBaseline(s.user.id,{updatedAt:row.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(localSnapshot)});
   localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
@@ -973,7 +979,10 @@ $("cloudUpload").onclick=async()=>{
 $("cloudDownload").onclick=async()=>{
  try{
   if(!confirm("اطلاعات فعلی این دستگاه با نسخه ابری جایگزین شود؟ پیش از ادامه از اطلاعات فعلی پشتیبان بگیر."))return;
-  const s=await cloudEnsureSession(),remote=await cloudReadRemote(s.user.id);
+  const s=await cloudEnsureSession();
+  cloudAssertCurrentAccount(s.user.id);
+  const remote=await cloudReadRemote(s.user.id);
+  cloudAssertCurrentAccount(s.user.id);
   if(!remote)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");
   const validatedRemote=validateCoreBackupData(remote.payload);
   cloudPersistLocalData(validatedRemote);
