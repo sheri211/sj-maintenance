@@ -75,7 +75,7 @@ class NhtsaComplaintsTests(unittest.TestCase):
         self.assertIn("setInstanceFollowRedirects(false)", helper)
         self.assertIn("setUseCaches(false)", helper)
         self.assertIn("4 * 1024 * 1024", helper)
-        self.assertIn("getContentLengthLong()", helper)
+        self.assertIn("getContentLength()", helper)
         self.assertIn("out.size() + n > maxResponseBytes", helper)
         self.assertIn("finally {", helper)
 
