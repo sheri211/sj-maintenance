@@ -1,70 +1,153 @@
-const http = require('http');
-const url = require('url');
+'use strict';
 
-// Mock VIN data - NEVER FAKE REAL API RESPONSES
-function getMockVINData(vin) {
-  if (!vin || vin.length !== 17) {
-    return { error: 'Invalid VIN format' };
-  }
+const http = require('node:http');
+const { URL } = require('node:url');
+
+const FIXTURE_PROVIDER = 'sj-maintenance-test-fixture';
+const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
+
+function fixtureMeta(dataset) {
   return {
-    vin: vin,
-    manufacturer: 'BMW',
-    model: '3 Series',
-    year: parseInt(vin.substring(10, 12)),
-    engineType: 'Gasoline/ICE',
-    fuelEconomy: { city: 28, highway: 39 },
-    warnings: []
+    synthetic: true,
+    provider: FIXTURE_PROVIDER,
+    dataset,
+    notice: 'Synthetic test fixture only. This is not a response from NHTSA or EPA.',
   };
 }
 
-// Mock NHTSA recall data - returns array as per API spec
+function normalizeVin(vin) {
+  return typeof vin === 'string' ? vin.trim().toUpperCase() : '';
+}
+
+function getMockVINData(vin) {
+  const normalizedVin = normalizeVin(vin);
+  if (!VIN_PATTERN.test(normalizedVin)) {
+    return {
+      meta: fixtureMeta('vin-decoding'),
+      error: { code: 'INVALID_VIN', message: 'A 17-character VIN is required.' },
+    };
+  }
+
+  return {
+    meta: fixtureMeta('vin-decoding'),
+    vin: normalizedVin,
+    decoded: {
+      make: 'TEST',
+      model: 'Synthetic fixture vehicle',
+      modelYear: '2000',
+    },
+  };
+}
+
 function getMockRecall(vin) {
-  return [];
+  const normalizedVin = normalizeVin(vin);
+  if (!VIN_PATTERN.test(normalizedVin)) {
+    return {
+      meta: fixtureMeta('recalls'),
+      error: { code: 'INVALID_VIN', message: 'A 17-character VIN is required.' },
+    };
+  }
+
+  return {
+    meta: fixtureMeta('recalls'),
+    vin: normalizedVin,
+    count: 0,
+    results: [],
+  };
 }
 
-// Mock EPA fuel economy data - returns object as per API spec  
-function getMockFuelEconomy(manufacturer, model) {
-  return { manufacturer, model, fuelType: 'Gasoline/ICE', city: 28, highway: 39, combined: 33 };
+function getMockFuelEconomy(make, model) {
+  const normalizedMake = typeof make === 'string' ? make.trim() : '';
+  const normalizedModel = typeof model === 'string' ? model.trim() : '';
+  if (!normalizedMake || !normalizedModel || normalizedMake.length > 100 || normalizedModel.length > 100) {
+    return {
+      meta: fixtureMeta('fuel-economy'),
+      error: { code: 'INVALID_QUERY', message: 'Make and model are required (maximum 100 characters each).' },
+    };
+  }
+
+  return {
+    meta: fixtureMeta('fuel-economy'),
+    make: normalizedMake,
+    model: normalizedModel,
+    records: [],
+  };
 }
 
-const PORT = 3456;
+function sendJson(response, statusCode, payload, extraHeaders = {}) {
+  response.writeHead(statusCode, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-sj-fixture': 'true',
+    ...extraHeaders,
+  });
+  response.end(JSON.stringify(payload));
+}
 
-const server = http.createServer((req, res) => {
-  const parsedUrl = url.parse(req.url, true);
-  const path = parsedUrl.pathname.split('/').slice(1).join('/');
-  
-  if (path === '/vPIC' || path.startsWith('/nhtsa/vPIC')) {
-    const vin = parsedUrl.query.vin;
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(getMockVINData(vin)));
-    return;
-  }
-  
-  if (path === '/recalls' || path.startsWith('/nhtsa/recalls')) {
-    const vin = parsedUrl.query.vin || '';
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(getMockRecall(vin)));
-    return;
-  }
-  
-  if (path === '/fuel-economy' || path.startsWith('/epa/fuel-economy')) {
-    const manufacturer = parsedUrl.query.manufacturer || 'BMW';
-    const model = parsedUrl.query.model || '3 Series';
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(getMockFuelEconomy(manufacturer, model)));
-    return;
-  }
-  
-  res.writeHead(404);
-  res.end(JSON.stringify({ error: 'Endpoint not found' }));
-});
+function createMockServer() {
+  return http.createServer((request, response) => {
+    let requestUrl;
+    try {
+      requestUrl = new URL(request.url || '/', 'http://127.0.0.1');
+    } catch {
+      sendJson(response, 400, { error: { code: 'INVALID_URL', message: 'Request URL is invalid.' } });
+      return;
+    }
 
-server.listen(PORT, () => {
-  console.log('Mock Server listening on http://127.0.0.1:' + PORT);
-  console.log('Available endpoints:');
-  console.log('  GET /vPIC?vin=...   - Mock NHTSA vPIC VIN decode');
-  console.log('  GET /recalls?vin=.. - Mock NHTSA recalls lookup');
-  console.log('  GET /fuel-economy?...- Mock EPA fuel economy data');
-});
+    if (request.method !== 'GET') {
+      sendJson(response, 405, { error: { code: 'METHOD_NOT_ALLOWED', message: 'Only GET is supported.' } }, { allow: 'GET' });
+      return;
+    }
 
-module.exports = { server, getMockVINData, getMockRecall, getMockFuelEconomy };
+    const pathname = requestUrl.pathname;
+    const vin = requestUrl.searchParams.get('vin');
+
+    if (pathname === '/vPIC' || pathname === '/nhtsa/vPIC') {
+      const result = getMockVINData(vin);
+      sendJson(response, result.error ? 400 : 200, result);
+      return;
+    }
+
+    if (pathname === '/recalls' || pathname === '/nhtsa/recalls') {
+      const result = getMockRecall(vin);
+      sendJson(response, result.error ? 400 : 200, result);
+      return;
+    }
+
+    if (pathname === '/fuel-economy' || pathname === '/epa/fuel-economy') {
+      const result = getMockFuelEconomy(
+        requestUrl.searchParams.get('make'),
+        requestUrl.searchParams.get('model'),
+      );
+      sendJson(response, result.error ? 400 : 200, result);
+      return;
+    }
+
+    sendJson(response, 404, { error: { code: 'NOT_FOUND', message: 'Fixture endpoint not found.' } });
+  });
+}
+
+if (require.main === module) {
+  const port = Number(process.env.MOCK_SERVER_PORT || 3456);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    process.stderr.write('MOCK_SERVER_PORT must be an integer between 1 and 65535.\n');
+    process.exitCode = 1;
+  } else {
+    const server = createMockServer();
+    server.listen(port, '127.0.0.1', () => {
+      process.stdout.write(`SJ synthetic test fixture listening on http://127.0.0.1:${port}\n`);
+    });
+    server.on('error', (error) => {
+      process.stderr.write(`Unable to start the synthetic fixture: ${error.message}\n`);
+      process.exitCode = 1;
+    });
+  }
+}
+
+module.exports = {
+  FIXTURE_PROVIDER,
+  createMockServer,
+  getMockVINData,
+  getMockRecall,
+  getMockFuelEconomy,
+};

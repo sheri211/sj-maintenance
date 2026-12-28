@@ -9,6 +9,11 @@ on:
       - "models/**"
       - "scripts/prepare_web_assets.py"
       - "tests/local-ai.test.cjs"
+      - "tests/sj-api-integration.test.cjs"
+      - "tests/live/nhtsa-api.smoke.test.mjs"
+      - "tests/test_nhtsa_complaints.py"
+      - "backend/sj-api-integration-scaffolding/**"
+      - "scripts/build_epa_bundle.py"
       - "docs/AUTOMOTIVE_AI_CORE_ARCHITECTURE.md"
       - "docs/LOCAL_AI_SETUP.md"
       - ".github/workflows/automotive-ai.yml"
@@ -50,7 +55,7 @@ jobs:
           set -euo pipefail
           for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs; do node --check "$f"; done
       - name: Run gateway, cloud sync and local AI tests
-        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs
+        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
       - name: Prepare offline web assets
         run: |
           set -euo pipefail

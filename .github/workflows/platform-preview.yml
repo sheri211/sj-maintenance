@@ -33,7 +33,7 @@ jobs:
           python scripts/build_open_data_bundle.py
           python -m unittest discover -s tests
           for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs; do node --check "$f"; done
-          node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs
+          node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
       - name: End-to-end tests in Chromium
         run: |
           set -euo pipefail
