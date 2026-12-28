@@ -74,7 +74,16 @@
       description: cleanText(item.title, 240),
       system: cleanText(item.system, 100),
       generic_standard: Boolean(item.generic),
+      description: cleanText(item.description, 1000),
+      causes: Array.isArray(item.causes) ? item.causes.slice(0, 8).map(x => cleanText(x, 240)) : [],
+      symptoms: Array.isArray(item.symptoms) ? item.symptoms.slice(0, 8).map(x => cleanText(x, 240)) : [],
+      sources: Array.isArray(item.sources) ? item.sources.slice(0, 4).map(x => ({
+        title: cleanText(x.title || x.name || "", 160),
+        url: cleanText(x.url || "", 500)
+      })) : [],
+      reviewed: cleanText(item.reviewed, 40),
       source: cleanText(item.source || "OBDex generic OBD-II / SJ code catalogue", 240),
+      verification: cleanText(item.verification || "Generic OBD-II reference; not OEM-specific or a confirmed diagnosis", 240),
       interpretation_note: "A trouble-code description is not a confirmed diagnosis."
     }));
     const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
@@ -152,12 +161,18 @@
       reply: reply.slice(0, 12000),
       model,
       provider: "ollama-local",
-      evidence: (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map(x => ({
-        id: cleanText(x.id, 80),
-        title: cleanText(x.title, 240),
-        source: cleanText(x.source || "SJ curated general automotive guidance", 240),
-        verification: cleanText(x.verification || "general guidance; not OEM-verified", 160)
-      }))
+      evidence: [
+        ...(Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map(x => ({
+          id: cleanText(x.id, 80), title: cleanText(x.title, 240),
+          source: cleanText(x.source || "SJ curated general automotive guidance", 240),
+          verification: cleanText(x.verification || "general guidance; not OEM-verified", 160)
+        })),
+        ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(x => ({
+          id: cleanText(x.code, 20), title: cleanText(x.title, 240),
+          source: cleanText(x.source || "OBDex generic DTC reference", 240),
+          verification: cleanText(x.verification || "generic DTC reference only", 200)
+        }))
+      ]
     };
   }
 
