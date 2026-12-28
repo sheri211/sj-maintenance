@@ -267,7 +267,7 @@ function qualityFindings() {
     // Those channels are normalized to 0..1, unlike rgb()'s 0..255 values.
     const srgb = v.match(/color\(\s*srgb\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)(?:\s*\/\s*([-+]?\d*\.?\d+))?\s*\)/i);
     if (srgb) return { c: srgb.slice(1, 4).map(Number).map(x => x * 255), a: srgb[4] === undefined ? 1 : Number(srgb[4]) };
-    const m = v.match(/[-+]?\\d*\\.?\\d+/g)?.map(Number) ?? [];
+    const m = v.match(/[-+]?\d*\.?\d+/g)?.map(Number) ?? [];
     if (m.length < 3) throw new Error(`Unsupported computed CSS color: ${v}`);
     return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 };
   };
