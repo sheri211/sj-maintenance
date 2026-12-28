@@ -1,127 +1,100 @@
 # SJ Maintenance — Project Status
 
-**Snapshot date:** 2026-12-17  
+**Last updated:** 2026-12-28  
 **Repository:** https://github.com/sheri211/sj-maintenance  
-**Current development branch:** `feature/deep-vehicle-systems`  
-**Verified application/CI snapshot commit:** `7b7c87356c8613ce9dd28e9123d40a24180fe7c4`  
-**Main branch:** `36854ef53e9c3820ef7633b1ac684b45a4f4a879` (unchanged)  
-**Pull Request:** #1 — open, Draft, not merged.
+**Default branch:** `main`  
+**Current main commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
+**Merged development source:** `claude/v2-platform` at `20edbcd009f6d7a70edca28f6a8cc14ae5719134`  
+**Promotion PR:** [#2 — merged](https://github.com/sheri211/sj-maintenance/pull/2)  
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 7](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7)
 
-## 1.5.0 platform preview (branch `claude/v2-platform`)
+> The cross-platform development source is now on the default branch and its CI preview packages are downloadable. The product is **not a complete production release**. The blockers below remain visible and must not be hidden by calling Preview 7 final.
 
-Adds a redesigned dark/light UI, Jalali dates, fuel log, on-device workshop, offline car assistant with an optional owner-hosted AI gateway, data search on non-Android builds, and desktop/iOS shells. Builds are published as GitHub pre-releases (`preview-*`); see [DOWNLOADS.md](DOWNLOADS.md). The capability matrix lists the limits. Sections below describe the earlier 1.4.5 snapshot.
+## Promotion and CI evidence
 
-> This is a verified development snapshot, not a declaration that the complete Global Automotive Intelligence Super App is finished or commercially ready.
+PR #2 merged into `main` on 2026-12-28. The merged head contains the 1.5.0 cross-platform development snapshot.
 
-## Verified CI and artifacts
+Platform Preview workflow #7 ran against source commit `20edbcd009f6d7a70edca28f6a8cc14ae5719134` and completed successfully:
+- Common tests and web end-to-end checks.
+- Android package.
+- Windows Electron package.
+- macOS Electron package.
+- Linux Electron package.
+- iOS unsigned package and simulator smoke test.
+- Preview release publication.
 
-| Deliverable | Version / run | Result | What the result proves |
-|---|---|---|---|
-| Android APK | 1.4.5 / versionCode 10 / Build #288 | Success | Android source validation, dataset and Python test gates, Gradle packaging and APK signature verification |
-| Web PWA | Workflow #21 | Success | JavaScript syntax, PWA manifest/offline-shell tests and installable ZIP assembly |
-| Backend schema | PostgreSQL workflow #34 | Success | Migrations 001 and 002 apply, migration 002 can be re-applied, static schema tests pass, and two-user RLS/billing/history integration tests pass |
+[Open the successful Platform Preview workflow](https://github.com/sheri211/sj-maintenance/actions/runs/50409726936).
 
-### Android artifact evidence
+CodeQL and PostgreSQL integration workflows also passed on that development source commit:
+- [CodeQL #41](https://github.com/sheri211/sj-maintenance/actions/runs/50409726957)
+- [Backend PostgreSQL integration #39](https://github.com/sheri211/sj-maintenance/actions/runs/50409726895)
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49906440822
-- Artifact ID: `17048473076`.
-- Application ID: `com.sj.maintenance`.
-- Version: `1.4.5`.
-- Version code: `10`.
-- APK SHA-256: `e4b3b0feab1362e6d1aa20a0d9cca44b745209db460a4c55d6325ecdc382a1ec`.
-- Signing certificate SHA-256: `afdf67b7e80c9b4c21fdde298e9d2fa27ef94a45e33f06d701cc2a49a522d9c8`.
-- `stable_owner_signing=false`; the APK uses a runner-generated Android Debug certificate. It is not a production-signing identity and must not be assumed update-compatible with another installed package.
+The source commit is merged, but a successful CI build is not a production security audit, physical device test, or signed-store release.
 
-The application source files used by Build #288 (`app/app.js`, `app/index.html`, `app/styles.css`, `app/build.gradle`, `MainActivity.java`, the shared icon source and the Android workflow) match the verified application/CI snapshot commit. Later commits in the same branch add documentation/API-contract and governance material, not different Android application source.
+## Downloadable artifacts
 
-### Web PWA artifact evidence
+Preview 7 includes:
+- Windows setup and portable executables.
+- Android APK.
+- iOS unsigned IPA.
+- macOS DMG.
+- Linux DEB and AppImage.
+- Web PWA ZIP.
+- SHA256 checksum manifest.
 
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49906449772
-- Artifact ID: `17050051792`.
-- Workflow archive SHA-256: `1920b471c071da5e0b7dc58666f897a85c29f2720e765eadc59099b49e016a1c`.
-- The install package contains the application HTML/CSS/JavaScript, Web App Manifest, Service Worker and the owner's shared WebP icon.
-- It provides the browser-local/offline app shell on supported browsers over HTTPS/localhost. It is not a native desktop/mobile application and does not provide native VCI/Bluetooth access, a production cloud API or global synchronization.
+See [the release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7) and [installation instructions](INSTALLATION.md).
 
-### Backend PostgreSQL evidence
-
-- Run: https://github.com/sheri211/sj-maintenance/actions/runs/49906449827
-- Migration 001 and the new multi-tenant migration 002 executed on PostgreSQL 16.
-- Migration 002 was applied a second time to check re-application/idempotency.
-- Static migration/policy tests passed.
-- Integration tests verified cross-tenant read/write denial, client-side VIP entitlement write denial, provider event write denial, and preservation of diagnostic-session tenant history when a vehicle is deleted.
-
-This validates the SQL migration and tested RLS behavior against a CI PostgreSQL instance. It does **not** create or deploy an owner-controlled Supabase project, production API, payment processor or customer environment.
+Signing restrictions:
+- Android uses a temporary runner-generated debug signing key unless the owner configures the four protected Android signing secrets. Such an APK is not guaranteed to update an existing copy.
+- The iOS IPA is unsigned and needs Apple signing/provisioning for normal installation.
+- Desktop packages are not commercially code-signed/notarized in the current preview.
 
 ## Implemented in code / CI-tested
 
-- Existing Android local-first vehicle garage, service history, reminders and vehicle inspections.
-- Pinned vehicle taxonomy and engine/generation data integrations, subject to source/license and coverage limits.
-- Generic offline OBD-II DTC/PID knowledge data.
-- ELM327 Bluetooth Classic/SPP path with a read-only command allowlist, selected standard PIDs and prompt-complete response handling. Physical adapter/vehicle validation is still pending.
-- One-shot and page-local live telemetry monitor for the four implemented generic PIDs: RPM, speed, coolant temperature and calculated engine load.
-- Selected generic Mode 02 Freeze Frame and Mode 03 DTC reads.
-- NHTSA vPIC / U.S.-scope recall and complaint lookup, with source-scope limitations.
-- Offline U.S.-market EPA configuration database when the official source is available during build.
-- Owner-supplied SJ launcher icon shared by Android and web.
-- Local technical document library with source/rights metadata and separate backup/restore.
-- Validated core backup/restore and Android AES-GCM/Keystore storage.
-- Versioned multi-tenant Supabase/PostgreSQL core schema and tested RLS policies.
-- Planned OpenAPI v1 contract, explicitly marked `planned-contract-only`.
-- Web PWA manifest, offline app-shell Service Worker and ZIP build workflow.
-- Product specification, architecture decisions, implementation roadmap, capability matrix, security baseline and release gates.
+- Personal vehicle garage, service history, reminders, condition inspection records, fuel log and dashboard.
+- Vehicle model/generation/engine catalogue data from pinned, attributed open sources, subject to their coverage and license terms.
+- NHTSA vPIC VIN decoding and U.S.-scope recalls/complaints lookup, with stated source limitations.
+- Generic OBD-II data dictionary and a restricted Android ELM327 Bluetooth Classic path.
+- Four generic live PIDs in the current monitor: engine RPM, vehicle speed, coolant temperature and calculated engine load.
+- Selected Mode 02 Freeze Frame fields and Mode 03 DTC read.
+- Offline Persian automotive knowledge retrieval.
+- Optional server-side OpenAI-compatible gateway implementation (not deployed).
+- Technical document library for user-imported material with source/rights metadata.
+- Local record backup/restore; Android record encryption with Android Keystore.
+- Electron desktop shell, iOS Swift/WKWebView shell and Web PWA packaging.
+- Supabase schema/auth client foundations and migrations with PostgreSQL CI/RLS tests.
 
 ## Not implemented or not production-ready
 
-The following must not be advertised as available professional or commercial features:
+1. Production Supabase deployment, production REST APIs, conflict-aware cloud sync and verified multi-device data consistency.
+2. Deployed AI gateway with owner-controlled OpenAI API credentials, account controls, privacy/retention policy and usage budgets.
+3. Permanent owner-controlled Android release keystore and signed update-safe production package.
+4. Apple-signed iOS package and tested distribution/install/upgrade path.
+5. Physical validation of the ELM327 path against named adapters, vehicles and ECUs.
+6. Broad multi-ECU diagnostics: ABS, SRS, TCM, BCM, UDS, CAN FD, DoIP, J2534, coding/programming and manufacturer security functions.
+7. Complete global vehicle/engine/ECU catalogue and exact VIN-specific configuration/parts-fitment data.
+8. Commercially licensed OEM manuals, wiring diagrams, parts data, torque tables, exploded views and verified step-by-step procedures for all requested brands/years/markets.
+9. Production security/penetration review, license audit, privacy review, backup disaster recovery and operational monitoring.
+10. Mojo implementation. Current code uses Java/WebView for Android, Swift/WKWebView for iOS, Electron for desktop, and shared web assets.
 
-1. Production Supabase deployment, production REST API, conflict-aware cloud sync and customer tenancy.
-2. Production payment gateway, verified provider webhooks, billing ledger and server-authoritative VIP subscriptions.
-3. Owner-controlled stable Android signing key, production release signing and tested update compatibility.
-4. Physical ELM327 and real vehicle test report for named adapters/vehicles.
-5. Full professional UDS implementation, broad multi-ECU scans, CAN FD, DoIP, J2534, LIN/FlexRay and manufacturer-specific service functions.
-6. ECU coding/programming or proprietary OEM security access.
-7. Certified SJ VCI hardware and compatibility matrix.
-8. Complete global vehicle/engine/ECU/repair database.
-9. Commercially licensed OEM manuals, wiring diagrams, parts data, torque tables and exploded-view corpus.
-10. Validated AI diagnostic assistant with source-grounded evaluation.
-11. Native iOS/iPadOS, Windows, macOS and Linux product clients.
-12. Production Workshop, Fleet, Marketplace, Expert Network, Academy and Enterprise modules.
-13. Independent production security/penetration audit and legal/data-license audit.
-14. Production website/domain, API hosting, monitoring, support and disaster recovery operations.
+## Owner-controlled items needed for true production completion
 
-## Owner-controlled dependencies
+These cannot safely be fabricated or supplied by repository code:
+- Android permanent keystore and protected GitHub Actions secrets.
+- Apple Developer signing/provisioning credentials for signed iOS distribution.
+- Owner-controlled cloud backend project, DNS/hosting, secrets and authentication configuration.
+- OpenAI API key and a deployed server endpoint, with separate API billing.
+- Actual OBD adapters and representative vehicles for physical validation.
+- Licensed OEM technical-data contracts or sources with redistribution rights.
 
-These require accounts, credentials, approvals, hardware or legal agreements that must belong to the product owner:
-
-- Create/own the Android signing keystore; preserve an encrypted backup; configure the four GitHub Actions signing secrets described in README.
-- Create an owner-controlled Supabase project and configure authentication, storage and production keys outside source control.
-- Onboard a payment merchant/provider for the intended legal entity and regions.
-- Obtain Apple/Google developer accounts if store distribution is required.
-- Provide physical VCI adapters and representative vehicles for test coverage.
-- Obtain OEM/licensed technical-data contracts or confirm compatible open-data rights.
-- Arrange independent security, privacy, tax and commercial legal review.
+Never put keystores, passwords, API keys, VINs, user records or personal backups into GitHub source control.
 
 ## Current release decision
 
-- Development artifacts are downloadable and can be evaluated within their stated boundaries.
-- The complete Super App is **not finished**.
-- Do not merge the Draft PR into `main`, call the product production-ready, or sell VIP professional diagnostic coverage until the applicable gates in `RELEASE_GATES.md` pass.
-- Do not uninstall an existing SJ app to test a Debug-signed APK unless the local data has been exported and safely checked.
+**Preview 7 is available for evaluation and personal testing within its documented limitations. It is not the requested fully finished automotive super-app.** Do not advertise complete OEM repair coverage, full multi-module diagnostics, cross-device cloud sync, or signed production distribution until the relevant gates in `docs/RELEASE_GATES.md` and `ARCHITECTURE-DECISION.md` pass.
 
+---
 
-## Additional security and installation controls
+## Historical notes
 
-- Android WebView hardening and Content Security Policy are included in the 1.4.5 application source used by Build #287.
-- CodeQL is configured for Java/Kotlin, JavaScript/TypeScript and Python. The earlier Java/Kotlin scan failed because CodeQL's build step omitted Android asset generation; the current workflow now prepares the same assets and uses Gradle 8.9. Its latest run (#20) is in progress at the current branch snapshot, so no successful Java/Kotlin security result is claimed yet.
-- Dependabot is configured for Gradle and GitHub Actions weekly updates.
-- Dependency Review is intentionally skipped until repository Dependency Graph is enabled and the Actions variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is set. GitHub reported that Dependency Review is unsupported while Dependency Graph is disabled.
-- Installation instructions: [docs/INSTALLATION.md](INSTALLATION.md).
-
-
-### WebView hardening and CodeQL result
-
-- Android WebView now disallows file-origin access to other file URLs and universal file-origin access, blocks mixed content, disables automatic popups/multiple windows and enables Safe Browsing on supported Android versions.
-- WebView debugging follows the Android debuggable application flag; release builds do not enable remote debugging.
-- The HTML shell declares a restrictive Content Security Policy: same-origin scripts, no plugin objects, no eval, controlled network/image sources and limited frame/media sources.
-- CodeQL workflow #25 passed Java/Kotlin, JavaScript/TypeScript and Python analysis on the verified snapshot.
-- Dependency Review workflow #8 was skipped because GitHub Dependency Graph is not enabled for this repository. It is not counted as a passing dependency review.
+Sections and reports below this point in earlier project snapshots described builds 1.4.x, the original development branch and the earlier Draft PR #1. They are retained for audit history only; the current branch, merged PR, preview artifact and release blockers are recorded above.
