@@ -1,20 +1,30 @@
-# دانلود SJ Maintenance 1.5.0 (نسخه پیش‌نمایش)
+# دانلود SJ Maintenance 1.5.0 — Preview 91
 
-پایین همین صفحه، بخش **Assets**، فایل دستگاه خودت را بزن.
+**نسخه قابل دانلود از GitHub:** [SJ Maintenance 1.5.0 Preview 91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91)
 
-| دستگاه | فایل | نصب |
+در صفحه Release، بخش **Assets**، فایل مناسب دستگاهت را انتخاب کن:
+
+| دستگاه | فایل | وضعیت نصب |
 |---|---|---|
-| اندروید ۶ به بالا | `...-Android.apk` | فایل را باز کن و «نصب از این منبع» را اجازه بده |
-| ویندوز | `...-Windows-Setup.exe` یا `...-Portable.exe` | اگر SmartScreen هشدار داد: More info ← Run anyway |
-| مک | `...-Mac.dmg` | بار اول: System Settings ← Privacy & Security ← Open Anyway |
-| لینوکس | `...AppImage` یا `...deb` | برای AppImage اجازه اجرا بده |
-| آیفون و آیپد | `...-iOS-unsigned.ipa` | امضا ندارد؛ با Sideloadly یا AltStore و Apple ID خودت نصب کن (حساب رایگان: هر ۷ روز تمدید) |
-| وب | `...-Web-PWA.zip` | روی هر هاست HTTPS باز کن |
+| Android 6+ | `SJ-Maintenance-1.5.0-Android.apk` | برای نصب دستی؛ با Debug key موقت امضا شده است |
+| Windows | `SJ-Maintenance-1.5.0-Windows-Setup.exe` | Setup؛ بدون گواهی امضای تجاری |
+| Windows | `SJ-Maintenance-1.5.0-Windows-Portable.exe` | نسخه قابل‌حمل؛ بدون گواهی امضای تجاری |
+| macOS | `SJ-Maintenance-1.5.0-Mac.dmg` | DMG ساخته شده؛ notarization انجام نشده |
+| Linux | `SJ-Maintenance-1.5.0-Linux-amd64.deb` یا `SJ-Maintenance-1.5.0-Linux-x86_64.AppImage` | پکیج‌های Linux |
+| iOS | `SJ-Maintenance-1.5.0-iOS-unsigned.ipa` | unsigned؛ برای نصب عادی App Store/TestFlight آماده نیست |
+| Web | `SJ-Maintenance-1.5.0-Web-PWA.zip` | روی HTTPS میزبانی شود |
+| Checksums | `SHA256SUMS.txt` | بررسی یکپارچگی فایل‌های انتشار |
 
-## پیش از نصب بخوان
+## پیش از نصب
 
-- **اگر برنامه قبلی را روی اندروید داری، اول از «پشتیبان‌گیری» فایل بگیر.** اگر امضای این APK با نصب قبلی فرق داشته باشد، اندروید به‌روزرسانی را قبول نمی‌کند و حذف برنامه قبلی داده‌ها را پاک می‌کند.
-- این نسخه آزمایشی است و فایل‌ها امضای تجاری فروشگاهی ندارند.
-- دیاگ زنده (ELM327 بلوتوث) فقط در اندروید است و هنوز روی خودرو و آداپتور واقعی آزمایش نشده.
-- دستیار بدون اینترنت از بانک دانش SJ جواب می‌دهد. پاسخ مدل زبانی به سرور خودت نیاز دارد (`backend/ai-gateway/README.md`).
-- فهرست توانمندی‌ها و محدودیت‌ها: `docs/CAPABILITY_MATRIX.md`.
+- این یک **Pre-release آزمایشی** است، نه نسخه پایدار/تولیدی.
+- Android APK با گواهی Debug موقت امضا شده است. اگر نسخه قبلی با کلید دیگری نصب شده، این APK به‌روزرسانی مستقیم آن را انجام نمی‌دهد. قبل از حذف نسخه قبلی، از اطلاعات پشتیبان بگیر.
+- Windows Setup/Portable امضای دیجیتال تجاری ندارند و ممکن است SmartScreen هشدار دهد. فقط از Release رسمی بالا دریافت کن.
+- macOS DMG notarize نشده و ممکن است Gatekeeper هشدار بدهد.
+- IPA آیفون بدون امضاست و نیازمند signing/provisioning معتبر خودت است.
+- دیاگ زنده ELM327 فقط در Android است و هنوز با آداپتور و خودروی واقعی اعتبارسنجی نشده است. تست CI از fixture پروتکل استفاده می‌کند.
+- دستیار هوشمند آفلاین مبتنی بر بانک دانش SJ روی پلتفرم‌های اصلی در دسترس است. مدل زبانی محلی Ollama در نسخه Desktop قابل استفاده است و باید جداگانه توسط کاربر نصب شود. دستیار محلی جایگزین داده فنی OEM تأییدشده نیست.
+- داده EPA در ساخت Preview 91 به دلیل پاسخ HTTP 503 منبع رسمی در دسترس نبود؛ برنامه نباید این داده را موجود یا معتبر نشان دهد.
+- توانمندی‌ها و محدودیت‌ها: [Capability Matrix](CAPABILITY_MATRIX.md).
+- موانع باقیمانده تولید: [Release Gates](RELEASE_GATES.md).
+

@@ -11,12 +11,27 @@ This file is the source of truth for what the current repository actually does. 
 - **Released:** passed product release gates and is shipped as a supported capability.
 - **Planned / Not implemented:** target only.
 
-## Current development baseline
+## Current release baseline — Preview 91
+
+**Branch:** `feature/automotive-ai-core` · **PR:** #12 (open, not merged) · **Release:** [preview-91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91) · **Release target:** `0ae4941f603cad772a798073ea632e883cb22e6`.
+
+The multi-platform preview workflow #91 passed all jobs, including Chromium E2E, Android APK, Windows/macOS/Linux Electron packaging, iOS unsigned IPA and simulator smoke test, and GitHub pre-release publication. Automotive AI quality gate #36, PWA #113 and CodeQL #96 also passed on that release target. This is CI evidence, not proof of production readiness or real-vehicle diagnostics.
+
+| Preview artifact | Verified state | Distribution limitation |
+|---|---|---|
+| Android APK | Built, signature-verified and released | Temporary Android Debug certificate; not update-safe against an install signed by another key |
+| Windows Setup / Portable | Built and released | Unsigned; Windows SmartScreen may warn |
+| macOS DMG | Built and released | Notarization skipped; Gatekeeper may warn |
+| Linux DEB / AppImage | Built and released | Linux Electron launch/storage E2E was skipped in workflow |
+| iOS IPA | Built and released; simulator workflow passed | Unsigned; not a normal App Store/TestFlight package |
+| Web PWA ZIP | Built and released | Requires HTTPS hosting for installable PWA behavior |
+
+**Current development baseline**
 
 | Area | Current status | Important limitation |
 |---|---|---|
-| Android application | Implemented; CI build #288 tested | Not a cross-platform release; current APK is Debug-signed, not owner-release-signed |
-| Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #19) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
+| Android application | Implemented; Preview 91 APK built and signature-verified | Current APK is signed with temporary Android Debug key, not the owner's persistent release key |
+| Web PWA app shell | Manifest, service worker, offline bundle and PWA ZIP passed Preview 91 CI/E2E | Static/browser-local capabilities; no deployed production API or native VCI |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
 | Service history | Implemented | Local-first |
@@ -45,15 +60,15 @@ This file is the source of truth for what the current repository actually does. 
 | Professional UDS | Planned / partial not supported | No complete tested implementation |
 | CAN FD / DoIP / J2534 | Not supported as a released feature | Requires native adapters, compatible hardware and tests |
 | ECU programming/coding | Not supported as universal feature | Requires licensed OEM flows, VCI and recovery safety |
-| iOS / Desktop / Linux | 1.5.0 preview shells: Electron (Windows, macOS, Linux) and Swift WKWebView (iOS) sharing the web UI; built by `platform-preview.yml`; Electron flow checked by `tests/e2e/desktop.mjs` | Not store-signed (macOS ad-hoc, IPA unsigned); no Bluetooth/OBD on these platforms; not tested on physical Apple or Windows devices |
-| AI diagnostic assistant | Existing deterministic offline guidance plus optional owner gateway; `feature/automotive-ai-core` adds Ollama loopback model discovery/chat, Electron IPC allowlist, local vehicle/service/DTC evidence context, a prompt-specialized `sj-auto-expert` Modelfile and local provider tests | The Modelfile is not fine-tuning; weights are user-installed; only the desktop local bridge is supported; generic DTC and editorial symptom data are not OEM-complete; no independent automotive accuracy evaluation or physical vehicle validation yet |
+| iOS / Desktop / Linux | Preview 91 successfully packaged Windows/macOS/Linux Electron and iOS Swift/WKWebView shells; Windows/macOS desktop E2E, iOS simulator smoke and packaging gates passed | Windows unsigned; macOS notarization skipped; iOS IPA unsigned; Linux desktop-launch test skipped; no Bluetooth/OBD on these platforms |
+| AI diagnostic assistant | Deterministic offline guidance plus optional cloud gateway; desktop-local Ollama model discovery/chat, restricted Electron IPC, vehicle/service/generic-DTC evidence context and local-only model policy are CI-tested in Preview 91 | Ollama weights are user-installed; Modelfile is not fine-tuning; no streaming/cancellation/resource preflight; local mode only on desktop; generic DTC/editorial data are not OEM-complete; no physical validation or full independent automotive evaluation |
 | Automotive AI knowledge pipeline | Existing pinned VehiclesDB, ODbL vehicle-makes-models, OBDex and US government bundles; new local retrieval passes selected vehicle context and exact generic DTC records to Ollama | No full global service manual, wiring/torque/parts corpus or universal VIN fitment; commercial/OEM sources require contracts; applicability coverage is not complete |
 | UI/UX refresh | `feature/automotive-ai-core` adds flatter global surfaces and compact AI local-model controls | This is an initial visual cleanup, not yet a complete screen-by-screen redesign across every module/platform |
 | Workshop/Fleet/Marketplace | Workshop basics implemented on device: customers, work orders, parts stock, payments, invoices, monthly report (e2e-tested) | Single device and user; not tax/accounting software; Fleet and Marketplace not implemented |
 | Fuel log, consumption, dashboard insights | Implemented (e2e-tested) | Depends on user-entered odometer readings |
 | Vehicle names and DTC/PID search without Android | VehiclesDB (CC BY 4.0) and OBDex (CC0) shipped as JSON; Iranian model names list (names only) | Names only for vehicles; generic codes only; Iranian list is unverified |
 | Protected storage on desktop/iOS | OS keychain encryption on Windows/macOS/Linux keyring; iOS Data Protection file | Linux without a keyring and plain browsers use unencrypted localStorage; technical library (IndexedDB) is not app-encrypted |
-| CodeQL static analysis | Workflow #25 passed for Java/Kotlin, JavaScript/TypeScript and Python | Static analysis only; not a penetration test or security certification |
+| CodeQL static analysis | Workflow #96 passed for Java/Kotlin, JavaScript/TypeScript and Python on the Preview 91 code target | Static analysis only; not a penetration test or security certification |
 | Dependency Review | Workflow #8 skipped by configuration | Enable GitHub Dependency Graph and set `SJ_ENABLE_DEPENDENCY_REVIEW=true` |
 | Production security audit | Not completed | Independent review required |
 | Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #288) | Owner keystore and four protected GitHub Actions secrets required |

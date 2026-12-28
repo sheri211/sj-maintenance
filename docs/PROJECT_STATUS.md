@@ -6,9 +6,23 @@
 **Current main commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
 **Merged development source:** `claude/v2-platform` at `20edbcd009f6d7a70edca28f6a8cc14ae5719134`  
 **Promotion PR:** [#2 — merged](https://github.com/sheri211/sj-maintenance/pull/2)  
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 7](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7)
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91)
 
-> The cross-platform development source is now on the default branch and its CI preview packages are downloadable. The product is **not a complete production release**. The blockers below remain visible and must not be hidden by calling Preview 7 final.
+> The cross-platform foundation is merged into `main`. The current automotive AI and UI hardening is on the open feature PR #12. Preview 91 is a complete multi-platform **pre-release** build for evaluation; it is **not the final production release**. The remaining gates below are real blockers, not cosmetic tasks.
+
+## Latest feature-branch build — Preview 91
+
+- Working branch: `feature/automotive-ai-core`.
+- PR #12: https://github.com/sheri211/sj-maintenance/pull/12 (open; not merged).
+- Release target: `0ae4941f603cad772a798073ea632e883cb22e6f`.
+- [Preview 91 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91).
+- [Platform Preview workflow #91](https://github.com/sheri211/sj-maintenance/actions/runs/52296594652) — all jobs passed: common tests + Chromium E2E, Android APK, Windows, macOS and Linux Electron packages, iOS unsigned IPA + simulator test, and publication.
+- [Automotive AI quality gate #36](https://github.com/sheri211/sj-maintenance/actions/runs/52296603675), [PWA #113](https://github.com/sheri211/sj-maintenance/actions/runs/52296603704) and [CodeQL #96](https://github.com/sheri211/sj-maintenance/actions/runs/52296603668) passed on the release target.
+- The release contains Android, Windows Setup/Portable, macOS DMG, Linux DEB/AppImage, iOS unsigned IPA, Web PWA ZIP and SHA256SUMS.
+- Release signing is not production-ready: Android used the temporary Android Debug key, Windows executables are unsigned, macOS notarization was skipped, and the iOS IPA is unsigned.
+- The EPA bulk endpoint returned HTTP 503 during release packaging. The app must show the EPA catalog as unavailable when the data pack is absent; the workflow did not fabricate EPA data.
+
+The current working source is therefore ahead of `main`; it must not be represented as already merged or stable.
 
 ## Promotion and CI evidence
 
@@ -33,7 +47,7 @@ The source commit is merged, but a successful CI build is not a production secur
 
 ## Downloadable artifacts
 
-Preview 7 includes:
+Preview 91 includes:
 - Windows setup and portable executables.
 - Android APK.
 - iOS unsigned IPA.
@@ -42,12 +56,24 @@ Preview 7 includes:
 - Web PWA ZIP.
 - SHA256 checksum manifest.
 
-See [the release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7) and [installation instructions](INSTALLATION.md).
+See [the release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91) and [installation instructions](INSTALLATION.md).
 
 Signing restrictions:
 - Android uses a temporary runner-generated debug signing key unless the owner configures the four protected Android signing secrets. Such an APK is not guaranteed to update an existing copy.
 - The iOS IPA is unsigned and needs Apple signing/provisioning for normal installation.
 - Desktop packages are not commercially code-signed/notarized in the current preview.
+
+
+## Preview 91 release facts
+
+- Android build is APK-signature verified but uses a temporary Debug certificate because owner-controlled signing secrets were not configured. It is not guaranteed to update any previously installed copy.
+- Windows Setup and Portable executables were built successfully but have no code-signing certificate.
+- macOS DMG was built successfully; notarization was skipped because credentials/options were not configured.
+- iOS artifact is unsigned and is not an App Store/TestFlight-ready build.
+- The Linux Electron package was built; its desktop launch/storage E2E step is skipped on Linux by the workflow.
+- No physical ELM327/vehicle validation was performed. The E2E OBD test uses a mock protocol fixture to test persistence, not hardware compatibility.
+- Local Ollama AI is implemented only for the desktop shell. The model weights are installed separately by the owner; the included Modelfile is prompt-specialization, not fine-tuning.
+- The EPA data source returned HTTP 503 on this build. EPA records are deliberately not included in this release.
 
 ## Implemented in code / CI-tested
 
@@ -91,7 +117,7 @@ Never put keystores, passwords, API keys, VINs, user records or personal backups
 
 ## Current release decision
 
-**Preview 7 is available for evaluation and personal testing within its documented limitations. It is not the requested fully finished automotive super-app.** Do not advertise complete OEM repair coverage, full multi-module diagnostics, cross-device cloud sync, or signed production distribution until the relevant gates in `docs/RELEASE_GATES.md` and `ARCHITECTURE-DECISION.md` pass.
+**Preview 91 is available for evaluation and personal testing within its documented limitations. It is not the requested fully finished automotive super-app.** Do not advertise complete OEM repair coverage, full multi-module diagnostics, cross-device cloud sync, or signed production distribution until the relevant gates in `docs/RELEASE_GATES.md` and `ARCHITECTURE-DECISION.md` pass.
 
 ---
 
