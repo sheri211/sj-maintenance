@@ -55,6 +55,10 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
             self.assertIn(field, ai)
             self.assertIn(field, local_ai)
         self.assertIn("vinWmi", local_ai)
+        self.assertIn("window.SJTechnicalRetrieval", ai)
+        self.assertIn("technicalKnowledge(question,vehicleId)", ai)
+        self.assertIn("technicalEvidence:technicalKnowledge(question,vehicleId)", ai)
+        self.assertIn("technical_record", local_ai)
         safe_vehicle = local_ai.split("const keys =", 1)[1].split(";", 1)[0]
         self.assertNotIn('"vin"', safe_vehicle)
         self.assertNotIn('"plate"', safe_vehicle)

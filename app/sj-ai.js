@@ -4,6 +4,7 @@
  */
 (()=>{
 const KB=window.SJKnowledge;
+const TECHNICAL_RETRIEVAL=window.SJTechnicalRetrieval||null;
 const LEVEL={stop:["bad","ادامه رانندگی را متوقف کن"],soon:["warn","به‌زودی بررسی شود"],plan:["ok","نگهداری و آگاهی"]};
 const CFG_KEY="sj-ai-config-v1";
 
@@ -83,6 +84,14 @@ function storedDiagnosticCodes(sessions){
  }))).slice(0,6);
 }
 
+/* Only licensed, verified and exact-fitment records can enter technical evidence. */
+function technicalKnowledge(question,vehicleId){
+ if(!TECHNICAL_RETRIEVAL)return [];
+ const vehicle=vehicleId?vehicleContext(vehicleId):null;
+ return TECHNICAL_RETRIEVAL.search(question,vehicle,3)
+  .map(hit=>TECHNICAL_RETRIEVAL.toKnowledge(hit)).filter(Boolean);
+}
+
 /* Offline answer: structured, never invented. */
 function answer(question,vehicleId){
  const codes=[...new Set((normalize(question).match(/\b[pcbu][0-3][0-9a-f]{3}\b/g)||[]).map(c=>c.toUpperCase()))].slice(0,4).map(describeCode);
@@ -102,7 +111,8 @@ function answer(question,vehicleId){
   codes,notes,
   entry:best?best.entry:null,
   confidence:!best?"":best.score>=11?"بالا":best.score>=7?"متوسط":"کم",
-  related:hits.slice(1,4).map(h=>h.entry)
+  related:hits.slice(1,4).map(h=>h.entry),
+  technicalEvidence:technicalKnowledge(question,vehicleId)
  };
 }
 
@@ -117,6 +127,13 @@ function renderAnswer(a){
   html+='<p>در بانک دانش من مورد مطمئنی برای این پرسش پیدا نشد و حدس نمی‌زنم. لطفاً دقیق‌تر بگو: چه علامتی می‌بینی یا می‌شنوی، چه زمانی (سرد/گرم، ترمز، سرعت) و کدام چراغ روشن است؟</p>';
  }
  if(a.notes.length)html+='<h4>از پرونده خودروی تو</h4>'+list(a.notes);
+ const technical=(a.technicalEvidence||[]).map(item=>{
+  const p=item.provenance||{},record=item.technical_record||{};
+  const details=[p.publisher,p.document_revision,p.market_scope,p.generation,p.platform_code,p.engine_code,p.transmission_code,p.ecu_module,p.vehicle_fitment,p.verification_state,p.source_url].filter(Boolean).map(esc).join(" · ");
+  const data=record.data&&typeof record.data==="object"?"<details><summary>داده ساختاریافته منبع</summary><pre>"+esc(JSON.stringify(record.data,null,2))+"</pre></details>":"";
+  return "<li><strong>"+esc(item.title||item.id)+"</strong><br>"+details+data+"</li>";
+ }).join("");
+ if(technical)html+='<div class="src"><strong>رکوردهای فنی بازیابی‌شده و دارای منبع</strong><ul>'+technical+'</ul></div>';
  if(a.entry||a.codes.length)html+='<div class="src">منبع: '+esc(a.codes[0]?.source||KB.source)+(a.confidence?" · میزان تطابق با پرسش: "+a.confidence:"")+' · تشخیص قطعی نیست.</div>';
  return html;
 }
@@ -161,11 +178,13 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions){
  /* The signed-in Supabase session is only ever sent to that same Supabase project. */
  if(!token&&typeof cloudConfig==="function"&&cloudConfig().url&&new URL(cloudConfig().url).origin===endpoint.origin)token=(await cloudEnsureSession()).access_token;
  const selectedVehicle=vehicleContext(vehicleId);
- const knowledge=search(question).slice(0,3).map(h=>({
+ const technical=technicalKnowledge(question,vehicleId);
+ const editorial=search(question).slice(0,Math.max(0,5-technical.length)).map(h=>({
   id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,
   source:KB.source,verification:"راهنمای عمومی و ویرایشی SJ؛ تأیید اختصاصی سازنده یا خودرو نیست",
   provenance:{publisher:"SJ Maintenance editorial knowledge base",revision:KB.version,market_scope:"general; market unspecified",vehicle_fitment:"not vehicle-specific",verification_state:"editorial-general-not-OEM"}
  }));
+ const knowledge=[...technical,...editorial].slice(0,5);
  const sessionCodes=storedDiagnosticCodes(diagnosticSessions);
  const diagnosticCodes=await enrichDtcEvidence([...(offline?.codes||[]),...sessionCodes]);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
@@ -174,7 +193,7 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions){
    body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
-  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[]};
+  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[],technicalEvidence:knowledge.filter(item=>item&&item.technical_record)};
  }finally{clearTimeout(timer)}
 }
 
@@ -214,18 +233,14 @@ async function ask(question){
   const wait=bubble("bot","<p>در حال تحلیل با مدل محلی روی همین دستگاه…</p>");
   try{
    if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
-   const knowledge=search(question).slice(0,5).map(h=>({
+   const technical=technicalKnowledge(question,vehicleId);
+   const editorial=search(question).slice(0,Math.max(0,5-technical.length)).map(h=>({
     id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,
     checks:h.entry.checks,advice:h.entry.advice,source:KB.source,
     verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست",
-    provenance:{
-     publisher:"SJ Maintenance editorial knowledge base",
-     revision:KB.version,
-     market_scope:"general; market unspecified",
-     vehicle_fitment:"not vehicle-specific",
-     verification_state:"editorial-general-not-OEM"
-    }
+    provenance:{publisher:"SJ Maintenance editorial knowledge base",revision:KB.version,market_scope:"general; market unspecified",vehicle_fitment:"not vehicle-specific",verification_state:"editorial-general-not-OEM"}
    }));
+   const knowledge=[...technical,...editorial].slice(0,5);
    const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
@@ -253,7 +268,7 @@ async function ask(question){
    const sessionEvidence=(result.diagnosticSessions||[]).map((s,i)=>'<li>جلسه '+(i+1)+' · '+esc(s.startedAt||"زمان نامشخص")+' · وضعیت: '+esc(s.status||"unknown")+' · کدهای ثبت‌شده: '+esc((s.dtcCodes||[]).join(", ")||"ندارد")+' · نمونه‌های تاریخی: '+esc((s.liveSamples||[]).length)+'</li>').join("");
    const inspectionEvidence=(result.inspectionEvidence||[]).map((record,i)=>'<li>بازرسی '+(i+1)+' · '+esc(record.date||"تاریخ نامشخص")+' · '+esc(record.km||"کیلومتر نامشخص")+' · '+(record.checks||[]).map(check=>esc(check.item)+": "+esc(check.status)).join("، ")+'</li>').join("");
    const technicalEvidence=(result.technicalEvidence||[]).map(item=>{const p=item.provenance||{};return '<li><strong>'+esc(item.title||item.id)+'</strong> · '+[p.publisher,p.record_type,p.document_revision,p.market_scope,p.generation,p.platform_code,p.engine_code,p.transmission_code,p.ecu_module,p.vehicle_fitment,p.verification_state,p.source_url].filter(Boolean).map(esc).join(" · ")+'</li>'}).join("");
-   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"")+(inspectionEvidence?'<div class="src"><strong>چک‌لیست‌های بازرسی ثبت‌شده توسط کاربر (نه اندازه‌گیری مستقل)</strong><ul>'+inspectionEvidence+'</ul></div>':"");+(technicalEvidence?'<div class="src"><strong>رکوردهای فنی بازیابی‌شده و دارای منبع</strong><ul>'+technicalEvidence+'</ul></div>':"");
+   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"")+(inspectionEvidence?'<div class="src"><strong>چک‌لیست‌های بازرسی ثبت‌شده توسط کاربر (نه اندازه‌گیری مستقل)</strong><ul>'+inspectionEvidence+'</ul></div>':"")+(technicalEvidence?'<div class="src"><strong>رکوردهای فنی بازیابی‌شده و دارای منبع</strong><ul>'+technicalEvidence+'</ul></div>':"");
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));

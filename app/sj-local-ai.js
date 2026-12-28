@@ -58,7 +58,7 @@
   function safeVehicle(vehicle) {
     if (!vehicle || typeof vehicle !== "object") return null;
     // Explicit allowlist: never send VIN, plate, owner identity, address or customer details.
-    const keys = ["make", "model", "year", "modelYear", "generation", "platformCode", "engine", "engineCode", "transmission", "transmissionCode", "trim", "market", "drivetrain", "bodyStyle", "km"];
+    const keys = ["make", "model", "year", "modelYear", "generation", "platformCode", "engine", "engineCode", "transmission", "transmissionCode", "trim", "market", "drivetrain", "bodyStyle", "ecuModule", "vinWmi", "km"];
     const out = {};
     for (const key of keys) {
       if (vehicle[key] !== undefined && vehicle[key] !== null && String(vehicle[key]).trim()) {
