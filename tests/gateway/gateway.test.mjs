@@ -61,6 +61,19 @@ test("bounds streamed request bodies even when Content-Length is absent", async 
   assert.ok(chunksSent <= 2);
 });
 
+test("accepts a valid bounded request with an explicit Content-Length header", async () => {
+  const body = JSON.stringify(good);
+  const request = new Request("http://x/", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + TOKEN,
+      "Content-Length": String(new TextEncoder().encode(body).byteLength)
+    },
+    body
+  });
+  assert.equal((await handle(request, env, provider)).status, 200);
+});
+
 test("vehicle context is allowlisted, bounded and includes only user-recorded inspection checks", () => {
   const rawVehicle = {
     make:"MVM",model:"315",year:"1392",engine:"SQR477F",transmission:"Manual",km:"120000",

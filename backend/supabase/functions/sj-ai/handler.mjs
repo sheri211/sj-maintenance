@@ -46,7 +46,7 @@ const MAX_BODY = 32 * 1024;
 async function readBoundedBody(request, maxBytes) {
   const declaredLength = request.headers.get("content-length");
   if (declaredLength !== null) {
-    if (!/^(0|[1-9]\\d*)$/.test(declaredLength)) return { status: 400 };
+    if (!/^(0|[1-9]\d*)$/.test(declaredLength)) return { status: 400 };
     const declaredBytes = Number(declaredLength);
     if (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes) return { status: 413 };
   }
