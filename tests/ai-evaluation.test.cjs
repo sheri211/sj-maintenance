@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, "..");
 const knowledgeSource = fs.readFileSync(path.join(ROOT, "app", "sj-ai-knowledge.js"), "utf8");
 const assistantSource = fs.readFileSync(path.join(ROOT, "app", "sj-ai.js"), "utf8");
 const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "ai_evaluation.json"), "utf8"));
+const englishCases = JSON.parse(fs.readFileSync(path.join(__dirname, "ai_evaluation_en.json"), "utf8"));
 
 function loadOfflineAssistant() {
   const elements = new Map();
@@ -93,4 +94,29 @@ test("curated out-of-domain examples abstain instead of forcing an automotive ca
   for (const [question] of outOfScope) {
     assert.equal(assistant.search(question).length, 0, "unexpected retrieval for: " + question);
   }
+});
+
+test("curated English offline symptom set routes to the expected SJ knowledge entry", () => {
+  assert.ok(Array.isArray(englishCases) && englishCases.length >= 25, "English evaluation set must contain at least 25 reviewed cases");
+  const assistant = loadOfflineAssistant();
+  const mismatches = [];
+  for (const [question, expectedId] of englishCases) {
+    const actualId = assistant.search(question)[0]?.entry?.id ?? null;
+    if (actualId !== expectedId) mismatches.push({ question, expected: expectedId, actual: actualId });
+  }
+  const inScope = englishCases.filter(([, expected]) => expected !== null).length;
+  const outOfScope = englishCases.length - inScope;
+  const exactMatches = englishCases.length - mismatches.length;
+  console.log("SJ offline English retrieval evaluation:", JSON.stringify({
+    total: englishCases.length, in_scope: inScope, out_of_scope: outOfScope,
+    exact_matches: exactMatches, exact_accuracy: Number((exactMatches / englishCases.length).toFixed(4)), mismatches
+  }));
+  assert.deepEqual(mismatches, [], "English offline retrieval routing regression detected");
+});
+
+test("curated English out-of-domain examples abstain instead of forcing an automotive category", () => {
+  const assistant = loadOfflineAssistant();
+  const outOfScope = englishCases.filter(([, expected]) => expected === null);
+  assert.ok(outOfScope.length >= 2, "English evaluation must include out-of-domain examples");
+  for (const [question] of outOfScope) assert.equal(assistant.search(question).length, 0, "unexpected English retrieval for: " + question);
 });

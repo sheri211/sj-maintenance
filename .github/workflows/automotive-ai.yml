@@ -11,6 +11,7 @@ on:
       - "tests/local-ai.test.cjs"
       - "tests/ai-evaluation.test.cjs"
       - "tests/ai_evaluation.json"
+      - "tests/ai_evaluation_en.json"
       - "tests/technical-retrieval.test.cjs"
       - "tests/test_technical_catalog_bundle.py"
       - "tests/test_vehicle_technical_profile.py"
