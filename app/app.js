@@ -795,9 +795,11 @@ function cloudLoadSession(){
  }catch(e){cloudSession=null;cloudSetStatus("نشست امن قابل بازیابی نیست؛ دوباره وارد حساب شو.");console.error("Cloud session could not be loaded",e)}
 }
 async function cloudFetch(path,options={}){
- const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");
+ const cfg=cloudConfig(),base=trimSlash(cfg.url);
+ if(!base||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");
+ if(!base.startsWith("https://"))throw Error("برای جلوگیری از ارسال گذرواژه یا Refresh Token بدون رمزنگاری، فقط آدرس HTTPS مجاز است.");
  const headers={apikey:cfg.key,"Content-Type":"application/json",...(options.headers||{})};
- const res=await fetch(trimSlash(cfg.url)+path,{...options,headers});
+ const res=await fetch(base+path,{...options,headers});
  const text=await res.text();let body={};
  try{body=text?JSON.parse(text):{}}catch{body={message:text}}
  if(!res.ok)throw Error(body.msg||body.message||body.error_description||body.error||("HTTP "+res.status));
