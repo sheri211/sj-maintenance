@@ -110,3 +110,20 @@ test("reports unavailable Ollama instead of fabricating a response", async () =>
   const api = loadApi(async () => { throw new Error("connection refused"); });
   await assert.rejects(() => api.listModels(), /connection refused/);
 });
+
+test("Electron main-process policy rejects cloud and remote Ollama models", () => {
+  const available = [
+    { name: "qwen3.5:4b" },
+    { name: "gemma4:cloud" },
+    { name: "llama3.2:latest", remote_host: "ollama.com" },
+    { model: "mistral:7b" },
+    { name: "" },
+    null
+  ];
+  assert.equal(available.filter(isLocalOllamaModel).length, 2);
+  assert.equal(hasInstalledLocalModel(available, "qwen3.5:4b"), true);
+  assert.equal(hasInstalledLocalModel(available, "gemma4:cloud"), false);
+  assert.equal(hasInstalledLocalModel(available, "llama3.2:latest"), false);
+  assert.equal(hasInstalledLocalModel(available, "missing-model"), false);
+  assert.equal(hasInstalledLocalModel(available, ""), false);
+});
