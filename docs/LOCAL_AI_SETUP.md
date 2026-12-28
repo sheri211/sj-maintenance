@@ -22,7 +22,19 @@ If `qwen3.5:4b` is not listed, install it (this downloads model weights):
 ollama pull qwen3.5:4b
 ```
 
-From the root of the cloned SJ Maintenance repository, create the automotive profile:
+From the root of the cloned SJ Maintenance repository, run the setup script:
+
+```powershell
+.\scripts\install-sj-local-ai.ps1
+```
+
+The script verifies Ollama, starts its local server if needed, confirms the base model and creates the profile. It does not download model weights unless you explicitly add `-PullBaseModel`:
+
+```powershell
+.\scripts\install-sj-local-ai.ps1 -PullBaseModel
+```
+
+Manual alternative:
 
 ```powershell
 ollama create sj-auto-expert -f ".\models\SJ-Auto-Expert.Modelfile"
