@@ -1,0 +1,51 @@
+# Independent source audit — 2026-12-28
+
+**Reviewed branch:** `feature/automotive-ai-core`  
+**Reviewed source HEAD:** `f89e72323622509104b2e88e7db617a652ed1932`  
+**Pull request:** #12 (open; not merged)
+
+## Scope and workspace state
+
+The owner-supplied source snapshot and its LOCAL-GIT-DIAGNOSTICS.txt were reviewed in an isolated copy. The diagnostics identify the expected SJ-Maintenance-Work checkout, branch and origin. At snapshot time, local and remote HEAD were both f89e723, the working tree was clean, and previous local changes remained in stash@{0}. The audit did not modify the owner's Windows working tree.
+
+## Independent automated verification
+
+After adding the atomic data-refresh regression tests in an isolated audit copy:
+
+- Python unittest suite: **146 passed, 0 failed**.
+- Node suites: **40 tests; 37 passed, 0 failed, 3 skipped**. The skipped tests are separately gated live NHTSA requests.
+- Source registry validator: passed (20 sources; 5 approved-status entries).
+- OEM coverage validator: passed (4 manufacturers; 6 technical domains; no OEM-completeness claim).
+- DTC source policy validator: passed (one quarantined candidate; no unapproved OEM DTC bundle).
+- Technical catalog validator: passed with **zero approved records**; this is not a complete repair database.
+- JavaScript syntax checks for the app, desktop and AI gateway: passed.
+
+Live NHTSA requests could not be independently confirmed from the isolated audit environment because outbound requests failed at the network layer. This is not evidence that the official NHTSA services are unavailable. Android/iOS builds, full desktop packaging and complete browser E2E were not executed as part of this source-only audit.
+
+## Data-refresh safety defect and remediation
+
+The data bundle builder previously deleted the current OBDex SQLite database before it had confirmed that all source files could be downloaded, parsed and validated. It could also replace the last-known-good vehicle taxonomy with a non-empty but invalid/truncated JSON response before the shape/count checks ran.
+
+The remediation stages incoming OBDex sources and SQLite output, validates record shapes/counts and SQLite integrity before replacement, and stages/validates the vehicle taxonomy before replacement. The build manifest is also written through a same-directory temporary file and atomic replacement. Six regression tests cover failed downloads, invalid OBDex YAML, valid SQLite replacement, invalid vehicle taxonomy, valid vehicle taxonomy replacement and manifest serialization failure.
+
+The success-path test explicitly closes its SQLite connection in a finally block. This addresses the Windows WinError 32 observed when TemporaryDirectory tried to remove a still-open database file. The isolated suite passed after that test correction; the owner should still rerun it on Windows after syncing the commit.
+
+## Repository hygiene
+
+Commit f89e723 included api-test-results.log and epa-build-test.log. The first is a ten-test synthetic mock-server report, not a live NHTSA run. The second contains a Windows filesystem path and an SSL certificate-chain traceback. They are generated local diagnostics, not application source; this commit removes them from the branch and ignores those exact filenames.
+
+## Product capability boundaries
+
+The code provides a meaningful cross-platform preview, but it does not establish production readiness. The local Ollama provider is implemented in the Electron desktop shell only. The Android OBD-II path is limited to generic read-only functions and has not been validated on physical ELM327 hardware or a real vehicle. NHTSA recalls and complaints are make/model/year aggregates, not VIN-specific eligibility determinations; complaints are not confirmed defects. The EPA dataset is U.S.-market fuel-economy information, not repair specifications. The technical-record catalog has no approved records. Supabase migrations and client foundations exist, but no owner production project is deployed and the OpenAPI document is a contract, not a live backend.
+
+## Remaining owner-controlled / external gates
+
+- Persistent Android signing key and protected CI secrets.
+- Apple signing/provisioning and desktop signing/notarization.
+- Production Supabase provisioning, reviewed RLS configuration and deployment.
+- Physical ELM327/vehicle validation.
+- Licensed OEM repair, wiring, torque, capacity and parts datasets.
+- Production billing provider setup, legal review and independent security audit.
+- Production backup/restore drill.
+
+This audit is not a penetration test, legal opinion, OEM data certification, hardware test or production release approval.
