@@ -41,6 +41,20 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn('if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))', request)
         self.assertIn("fetch(trimSlash(cfg.url)+path", request)
 
+    def test_local_data_is_bound_to_an_account_before_automatic_upload(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        sync = app[app.index('async function cloudRunSync('):app.index("function cloudScheduleSync()")]
+        self.assertIn('const CLOUD_OWNER_KEY="sj-cloud-data-owner-v1"', app)
+        self.assertIn("const boundOwner=localStorage.getItem(CLOUD_OWNER_KEY)", sync)
+        self.assertIn("boundOwner!==sessionUserId", sync)
+        self.assertIn("!boundOwner&&!existingBaseline&&!SJCloudSyncCore.isEmptyData(localSnapshot)", sync)
+        self.assertIn("localStorage.setItem(CLOUD_OWNER_KEY,sessionUserId)", sync)
+        upload = app[app.index('$("cloudUpload").onclick='):app.index('$("cloudDownload").onclick=')]
+        download = app[app.index('$("cloudDownload").onclick='):app.index('window.addEventListener("online"')]
+        self.assertIn("localStorage.setItem(CLOUD_OWNER_KEY,s.user.id)", upload)
+        self.assertIn("localStorage.setItem(CLOUD_OWNER_KEY,s.user.id)", download)
+        self.assertIn("همه داده‌های محلی به حساب فعلی ارسال می‌شوند", upload)
+
     def test_revision_migration_is_database_owned(self):
         migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
