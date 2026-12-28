@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
+const { isLocalOllamaModel, hasInstalledLocalModel } = require("../desktop/local-ai-policy");
 
 const source = fs.readFileSync(require("node:path").join(__dirname, "../app/sj-local-ai.js"), "utf8");
 
