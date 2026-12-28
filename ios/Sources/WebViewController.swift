@@ -8,6 +8,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     // prompt() is the only synchronous call from the page to the app; it carries the storage bridge.
     private let bridge = """
     window.SJStore={load:()=>JSON.parse(prompt("sj:load")),save:text=>prompt("sj:save",text)==="ok"};
+    window.SJSessionStore={load:()=>JSON.parse(prompt("sj:session-load")),save:text=>prompt("sj:session-save",text)==="ok"};
     window.print=()=>window.webkit.messageHandlers.sjPrint.postMessage("");
     """
 
@@ -70,6 +71,8 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         switch prompt {
         case "sj:load": completionHandler(Storage.load())
         case "sj:save": completionHandler(Storage.save(defaultText ?? "") ? "ok" : "failed")
+        case "sj:session-load": completionHandler(Storage.loadSession())
+        case "sj:session-save": completionHandler(Storage.saveSession(defaultText ?? "") ? "ok" : "failed")
         default: completionHandler(nil)
         }
     }
