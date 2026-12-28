@@ -26,6 +26,14 @@ class ObdLiveDataMonitorTests(unittest.TestCase):
         self.assertIn('liveDataHistory.push(sample)', js)
         self.assertIn('if(liveDataHistory.length>60)liveDataHistory.shift()', js)
 
+    def test_ui_does_not_claim_abs_srs_or_transmission_support(self):
+        html = APP_HTML.read_text(encoding="utf-8")
+        self.assertIn("Transmission / TCM", html)
+        self.assertIn("ABS / ESP", html)
+        self.assertIn("SRS / Airbag", html)
+        self.assertIn("Not supported", html)
+        self.assertIn("پشتیبانی کامل ABS، SRS یا TCM را از ELM327 عمومی نمی‌توان فرض کرد", html)
+
     def test_obd_requests_are_serialized_and_monitor_stops_on_navigation(self):
         js = APP_JS.read_text(encoding="utf-8")
         self.assertIn('let obdRequestQueue=Promise.resolve()', js)
