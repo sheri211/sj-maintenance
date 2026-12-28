@@ -91,7 +91,7 @@ function saveToken(token){if(window.SJBridge&&SJBridge.secureAiSave){if(!SJBridg
 /* Only non-identifying vehicle facts leave the device: no plate, VIN, notes or customer data. */
 function vehicleContext(vehicleId){
  const v=data.vehicles.find(x=>x.id===vehicleId);if(!v)return null;
- return {make:String(v.make),model:String(v.model),year:String(v.year||""),engine:String(v.engine||""),km:String(SJGarage.currentKm(v)||""),
+ return {make:String(v.make),model:String(v.model),year:String(v.year||""),engine:String(v.engine||""),transmission:String(v.transmission||""),trim:String(v.trim||""),market:String(v.market||""),km:String(SJGarage.currentKm(v)||""),
   services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")}))};
 }
 const history=[];
@@ -125,6 +125,24 @@ async function ask(question){
  bubble("user",esc(question));
  if(!window.SJBridge&&window.SJData&&/[pcbu][0-3۰-۳]/i.test(question))await SJData.loadTitles().catch(()=>{});
  const offline=answer(question,vehicleId);
+ if(cfg.localEnabled){
+  const wait=bubble("bot","<p>در حال تحلیل با مدل محلی روی همین دستگاه…</p>");
+  try{
+   if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
+   const knowledge=search(question).slice(0,5).map(h=>({id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,source:KB.source,verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست"}));
+   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,history:history.slice(-6),language});
+   history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
+   const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
+   const sources=(result.evidence||[]).map(x=>'<li>'+esc(x.title||x.id)+' · '+esc(x.verification||"منبع عمومی")+'</li>').join("");
+   wait.innerHTML=safety+'<div class="text">'+esc(result.reply).replace(/\n/g,"<br>")+'</div><div class="src">مدل محلی Ollama · '+esc(result.model)+' · داده‌های ارسالی فقط به سرویس محلی همین دستگاه می‌روند.</div>'+(sources?'<div class="src"><strong>زمینه دانش بازیابی‌شده</strong><ul>'+sources+'</ul></div>':"");
+   chips(offline.related.length?offline.related.map(e=>e.title):STARTERS);
+   return;
+  }catch(err){
+   wait.innerHTML='<p class="muted">هوش مصنوعی محلی پاسخ نداد ('+esc(err.message)+'). پاسخ موجود در بانک دانش SJ:</p>'+renderAnswer(offline);
+   chips(offline.related.length?offline.related.map(e=>e.title):STARTERS);
+   return;
+  }
+ }
  if(cfg.online&&cfg.endpoint){
   const wait=bubble("bot","<p>در حال فکر کردن…</p>");
   try{
@@ -143,11 +161,31 @@ $("aiChips").onclick=e=>{const b=e.target.closest(".chip");if(b)ask(b.textConten
 $("aiSettingsBtn").onclick=()=>{
  const form=$("aiSettings"),cfg=config();form.classList.toggle("hidden");
  form.elements.endpoint.value=cfg.endpoint||"";form.elements.online.checked=!!cfg.online;form.elements.token.value=loadToken();
+ form.elements.localEnabled.checked=!!cfg.localEnabled;
+ refreshLocalModels(cfg.localModel||"");
 };
+async function refreshLocalModels(selected=""){
+ const status=$("localAiStatus"),select=$("aiSettings").elements.localModel;
+ if(!status||!select||!window.SJLocalAI)return;
+ status.textContent="در حال بررسی Ollama محلی…";
+ try{
+  const models=await SJLocalAI.listModels();
+  select.innerHTML='<option value="">انتخاب مدل محلی</option>'+models.map(m=>'<option value="'+esc(m.name)+'">'+esc(m.name)+'</option>').join("");
+  const preferred=selected||models.find(m=>m.name==="qwen3.5:4b")?.name||models[0]?.name||"";
+  select.value=preferred;
+  status.textContent=models.length?models.length+" مدل محلی شناسایی شد.":"Ollama وصل است اما مدلی نصب نشده است.";
+ }catch(err){
+  select.innerHTML='<option value="">مدلی دریافت نشد</option>';
+  status.textContent="اتصال ناموفق: "+err.message;
+ }
+}
+$("refreshLocalModels").onclick=()=>refreshLocalModels($("aiSettings").elements.localModel.value);
 $("aiSettings").onsubmit=e=>{
- e.preventDefault();const f=new FormData(e.target),endpoint=String(f.get("endpoint")).trim(),online=f.get("online")==="on";
+ e.preventDefault();const f=new FormData(e.target),endpoint=String(f.get("endpoint")||"").trim(),online=f.get("online")==="on";
+ const localEnabled=f.get("localEnabled")==="on",localModel=String(f.get("localModel")||"").trim();
  if(online&&!endpoint.startsWith("https://")){alert("برای پاسخ آنلاین آدرس https سرور لازم است.");return}
- try{saveToken(String(f.get("token")).trim());localStorage.setItem(CFG_KEY,JSON.stringify({endpoint,online}));e.target.classList.add("hidden")}
+ if(localEnabled&&!localModel){alert("برای فعال‌سازی AI محلی ابتدا Ollama را بررسی و یک مدل نصب‌شده انتخاب کن.");return}
+ try{saveToken(String(f.get("token")||"").trim());localStorage.setItem(CFG_KEY,JSON.stringify({endpoint,online,localEnabled,localModel}));e.target.classList.add("hidden")}
  catch(err){alert(err.message)}
 };
 function fillVehicles(){
