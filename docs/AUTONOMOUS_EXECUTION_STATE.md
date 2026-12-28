@@ -1,73 +1,117 @@
 # SJ Maintenance — Autonomous Execution State
 
-**Date:** 2026-12-28  
+**Checkpoint date:** 2026-12-28  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Branch:** `feature/automotive-ai-core`  
 **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged  
-**Verified remote baseline before this checkpoint:** `3bbf896b3dc501f122a519cc07c7b74ae1cd61e6`
+**Latest verified implementation HEAD before this checkpoint:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`
 
-## Last completed checkpoint
+## Workspace and change-control status
 
-The remote branch identity and PR were verified against GitHub. The feature branch points to `3bbf896b3dc501f122a519cc07c7b74ae1cd61e6`; PR #12 remains open against `main`. No merge, force-push, production release, paid action or change to `main` was performed.
+The GitHub remote and PR were verified. The branch head matches PR #12. All changes in this execution were made on `feature/automotive-ai-core` using non-forced fast-forward updates. `main` was not changed. The PR was not merged and no public production release or paid action was performed.
 
-The previous Phase 2 commit added a mock HTTP server and a test file, but inspection found material defects: importing the mock server started a fixed-port listener; its route parsing stripped the leading slash and then compared against routes with a leading slash; the test's HTTP callback was not awaited, ignored the response body and did not fail the process for HTTP errors. The test did not use `node:test`.
+The current Codex screen supplied by the owner showed `~\\Desktop\\SJ-Codex-Lab`, which is not the SJ Maintenance repository. Do not run SJ Maintenance instructions from that window. The correct local Windows path remains `C:\\Users\\sj\\Desktop\\SJ-Maintenance-Work`. The Windows create/read/delete write test passed previously; the sandbox's earlier write error is not an owner-controlled filesystem blocker.
 
-## Work completed in this checkpoint
+## Work completed since baseline 3bbf896
 
-- Replaced the mock server with a factory-based, loopback-only test fixture. It does not listen on import.
-- Added explicit synthetic provenance to fixture payloads and removed fabricated MPG figures and real-looking BMW data.
-- Added strict query validation, HTTP status codes, JSON headers, 404 and 405 handling.
-- Replaced the previous test implementation with awaited `node:test` cases using an ephemeral port and guaranteed server teardown.
-- Added opt-in live NHTSA smoke tests for vPIC, recalls-by-vehicle and complaints-by-vehicle. They are skipped unless `SJ_LIVE_API_TESTS=1`.
-- Added the fixture and live-test files to the Automotive AI quality gate and Platform Preview test commands.
-- Added Python regression assertions for the existing native NHTSA vPIC and recall integration and its request timeouts.
-- Updated Phase 2 documentation and this checkpoint.
+### Test fixture and integration test corrections
 
-## Local verification performed for the patch
+- Replaced the prior mock server with a factory-based test fixture. Importing the module does not open a port; tests use an ephemeral loopback port and close the listener.
+- Marked every response as synthetic and removed real-looking BMW identity and invented MPG values.
+- Added validation and explicit HTTP responses for malformed input, unsupported methods and unknown routes.
+- Replaced callback-style logging with awaited `node:test` cases that assert status, headers and JSON bodies. Test failures return a non-zero process exit.
+- Added live NHTSA smoke-test cases for vPIC, recalls-by-vehicle and complaints-by-vehicle.
+- Added those tests to the Automotive AI quality workflow and added an advisory live-test step. The advisory step does not block offline quality gates, but its failure is surfaced as a workflow warning.
+- Added one retry for transient server statuses and network errors in the live test helper.
 
-Runtime used: Node.js v22.16.0 in the isolated validation container.
+### Native Android NHTSA transport hardening
 
-Command:
-`node --test tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs`
+The existing Android adapter already called the official NHTSA vPIC extended VIN decoder, recalls-by-vehicle and ODI complaints-by-vehicle endpoints. This checkpoint improved the shared HTTP helper to:
+- accept HTTPS only and allow only `vpic.nhtsa.dot.gov` and `api.nhtsa.gov`;
+- disable automatic redirects and HTTP caching;
+- retain 12-second connect and 20-second read timeouts;
+- cap response bodies at 4 MiB;
+- retry one time for transient HTTP 408/500/502/503/504 responses or an I/O failure;
+- use `getContentLength()` for compatibility with the app's minSdk 23.
 
-Result: **10 passed, 0 failed, 3 skipped**. The three skipped cases are opt-in live NHTSA requests. No live API connectivity is claimed by this result.
+The recall and complaints endpoints use make/model/model-year aggregation. They do **not** confirm individual VIN recall applicability; complaints are owner-submitted reports, not verified defects.
 
-Python regression tests, full repository tests, Android/desktop/iOS builds and GitHub CI for the new commit remain pending until the pushed commit's workflows complete.
+### Documentation and provider separation
 
-## Verified existing public data integrations
+- Phase 2 documentation describes the real Android NHTSA calls and the official FuelEconomy.gov bulk-data builder.
+- The mock HTTP server is documented as test-only and must not be used as a production provider.
+- The generic OpenAPI contract remains `planned-contract-only`; it is not evidence of a deployed production REST backend.
+- This checkpoint and `docs/EXECUTION_BLOCKERS.md` track owner-owned requirements separately from engineering work.
 
-- NHTSA vPIC extended VIN decoder exists in Android `MainActivity.java`.
-- NHTSA recalls-by-vehicle and ODI complaints-by-vehicle exist; their scope is make/model/model-year aggregation, not VIN-specific confirmation.
-- EPA/FuelEconomy.gov ingestion exists through `scripts/build_epa_bundle.py`, which downloads official bulk data and builds an attributed local SQLite catalog.
-- The generic OpenAPI contract remains planned-only; do not represent it as a deployed backend.
+## Verification evidence
+
+### Latest exact commit at checkpoint: `4c866944ce6159a323f29df7d0ed3a0fa54c362f`
+
+The following GitHub Actions state was observed while the run was still active:
+- Backend PostgreSQL integration (PR run `52342618775`): **success**.
+- Automotive AI quality gate (push run `52342612665`): source-policy validation, Python regression suite, JavaScript syntax and offline Node tests had completed successfully; live NHTSA smoke tests and final asset preparation were still in progress.
+- Build SJ Maintenance Web PWA (PR run `52342618651`): in progress.
+- CodeQL (PR run `52342618647`): in progress.
+- Build SJ Maintenance APK (push run `52342612506`): in progress.
+- Platform Preview (push run `52342612455`): in progress.
+- Dependency Review was skipped by repository workflow configuration.
+
+### Earlier live NHTSA result (commit 33e3db9)
+
+The first advisory live run tested the endpoints from a GitHub runner. vPIC passed; the recalls endpoint returned HTTP 504 and the complaints request timed out. The step was configured as non-blocking, so those failures did not fail the overall offline quality job. The workflow was subsequently changed to display an explicit warning, and the live helper gained one retry. Do not describe the earlier run as a 3/3 live pass.
+
+A direct public recalls request for Acura RDX model year 2012 returned two matching model-year records. This is a make/model/year result, not VIN-specific verification.
+
+### Earlier test correction
+
+An initial CI run caught an over-escaped JSON content-type regular expression in the new test file. It was replaced with a direct content-type substring assertion and the later offline Node test run passed. The test was not removed or weakened.
+
+## Confirmed integration boundaries
+
+- **NHTSA:** real public API calls exist in Android `MainActivity.java` for vPIC VIN decoding, recalls and ODI complaints.
+- **EPA/FuelEconomy.gov:** `scripts/build_epa_bundle.py` downloads the official public dataset and creates the local SQLite bundle. A prior build saw HTTP 503 and correctly treated the dataset as unavailable; a successful fresh download still needs verification.
+- **OBD-II:** generic read-only ELM327 support exists, but physical adapter/vehicle coverage has not been validated.
+- **Supabase:** schema/migration foundations and tests exist; production project deployment and operational validation are not complete.
+- **Backend:** OpenAPI remains a planned contract, not a deployed backend service.
+- **OEM data:** no complete, licensed global OEM repair/wiring/torque catalogue is present.
 
 ## Current stage
 
-**In progress:** confirm the new commit on the remote branch, wait for its exact-head CI workflows to complete, inspect any failed logs, and correct genuine failures without weakening tests.
+**In progress:** validate the exact `4c866944ce6159a323f29df7d0ed3a0fa54c362f` Actions run, inspect any failures, and continue the independently executable engineering work. Do not create a final completion report while CI, provider verification, platform validation and production blockers remain open.
 
-## Remaining work
+## Remaining engineering work (not owner-only blockers)
 
-1. Confirm the branch head and PR #12 point to the new commit.
-2. Review exact-head Actions results for Automotive AI quality, Platform Preview, backend integration, PWA and CodeQL.
-3. Run opt-in live NHTSA smoke tests from a network-enabled environment.
-4. Review Android HTTP response-size handling and API rate-limit/backoff behavior.
-5. Verify an EPA bulk-data build on a successful official endpoint response.
-6. Continue backend/Supabase, UI and platform improvements based on the verified architecture.
-7. Update `docs/EXECUTION_BLOCKERS.md` only with genuine owner-controlled prerequisites.
-8. Create the final completion report only after the remaining technically executable work has been verified.
+1. Complete exact-head CI and resolve genuine failures.
+2. Confirm one-retry live NHTSA tests and record endpoint-level results.
+3. Re-run the EPA bulk-data builder successfully against the official source and verify the resulting SQLite integrity/manifest.
+4. Continue implementing backend routes, authentication/authorization, tenant isolation and Supabase deployment automation without using production secrets in client code.
+5. Review the NHTSA adapter's user-facing retry/error behaviour and rate limiting.
+6. Continue Android, Windows, iOS and PWA verification, including platform launch and encrypted-storage checks.
+7. Reassess fleet/marketplace and subscription implementation as engineering tasks; do not treat unfinished code as a request for the owner to supply credentials.
 
-## Owner-controlled blockers
+## Owner-controlled items
 
-See `docs/EXECUTION_BLOCKERS.md`. These include signing credentials, production Supabase provisioning, hardware-in-loop ELM327 validation, licensed OEM source agreements and independent production audits. A Windows filesystem write/read/delete smoke test passed in the owner session; a prior Codex sandbox write error is not treated as an owner action blocker.
+See `docs/EXECUTION_BLOCKERS.md`. These are limited to credentials/accounts, legal agreements, physical hardware, production environment provisioning and independent external sign-off. Never request passwords or private keys in chat and never commit secrets.
 
-## Exact resume command for the local Windows workspace
+## Safe local resume commands
+
+Run in a new PowerShell window; do not use the Codex session currently opened in `SJ-Codex-Lab`.
 
 ```powershell
-Set-Location "C:\Users\sj\Desktop\SJ-Maintenance-Work"
-git fetch origin
+Set-Location "C:\\Users\\sj\\Desktop\\SJ-Maintenance-Work"
+Get-Location
+git rev-parse --show-toplevel
+git remote get-url origin
+git branch --show-current
 git status --short --branch
-git log -5 --oneline
-git rev-parse origin/feature/automotive-ai-core
+git fetch origin feature/automotive-ai-core
+git rev-list --left-right --count HEAD...FETCH_HEAD
 ```
 
-Preserve any uncommitted local work. If the remote branch has advanced, inspect the diff before synchronizing; do not reset or force-push.
+Only fast-forward the local branch after confirming the working tree is clean and the current branch is `feature/automotive-ai-core`:
+
+```powershell
+git merge --ff-only FETCH_HEAD
+```
+
+Never reset, clean, rebase destructively or overwrite uncommitted local work.

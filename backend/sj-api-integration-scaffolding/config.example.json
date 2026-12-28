@@ -1,16 +1,21 @@
-﻿{
-  "nhtsa": {
-    "baseUrl": "https://api.nhtsa.gov/v1",
-    "apiKey": "NHTSA_PUBLIC_KEY_PLACEHOLDER",
-    "testVIN": "1G1YY27G835042596"
+{
+  "providers": {
+    "nhtsa": {
+      "authentication": "none",
+      "vpicBaseUrl": "https://vpic.nhtsa.dot.gov/api/vehicles",
+      "recallsBaseUrl": "https://api.nhtsa.gov/recalls",
+      "complaintsBaseUrl": "https://api.nhtsa.gov/complaints",
+      "marketScope": "United States"
+    },
+    "fuelEconomy": {
+      "authentication": "none",
+      "bulkDatasetUrl": "https://www.fueleconomy.gov/feg/epadata/vehicles.csv.zip",
+      "marketScope": "United States"
+    }
   },
-  "deepseek": {
-    "baseUrl": "https://api.deepseek.com/v1",
-    "apiKey": "<INSERT_OWNER_PROVIDED_DEEPSEEK_KEY>",
-    "allowedUsers": ["<EMAIL_FROM_OWNER>"]
-  },
-  "openai": {
-    "baseUrl": "https://api.example.invalid",
-    "apiKey": "<INSERT_OWNER_PROVIDED_OPENAI_KEY>"
+  "testFixture": {
+    "bindHost": "127.0.0.1",
+    "port": 3456,
+    "syntheticData": true
   }
 }

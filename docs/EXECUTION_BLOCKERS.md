@@ -1,56 +1,39 @@
-﻿# SJ Maintenance — Execution Blockers Registry
+# SJ Maintenance — Owner-Controlled Blockers Registry
 
----
-Last updated: 2026-12-28 (Tehran time)
-Working branch: feature/automotive-ai-core
-Last verified baseline before this checkpoint: 3bbf896b3dc501f122a519cc07c7b74ae1cd61e6
-Associated PR: #12 (https://github.com/sheri211/sj-maintenance/pull/12)
+**Last updated:** 2026-12-28  
+**Repository:** https://github.com/sheri211/sj-maintenance  
+**Working branch:** `feature/automotive-ai-core`  
+**Verified implementation HEAD before this registry update:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`  
+**Associated PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged
 
----
+## Purpose and rules
 
-## Owner-Controlled Blockers
+This file records only actions that genuinely require the repository owner, a physical device, a paid account, a legal decision or an independent external party. Incomplete application code, missing tests, backend features and ordinary engineering work are **not** owner blockers and must continue to be implemented.
 
-| # | Blocker ID | Description | Required Action | Status |
-|---|-----------|-------------|---------------|--------|
-| 01 | ANDROID-KEYS | Android permanent keystore for signed releases | Provide production keystore file + 4 GitHub Actions secrets (ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEYSTORE_ALIAS, ANDROID_KEYSTORE_PASSPHRASE) via Secrets UI or encrypted config file | Open |
+Never send passwords, private keys, signing keys or service-role credentials in chat. Put secrets only in the relevant protected GitHub Actions secret store or deployment secret manager. Never commit secrets.
 
-| 02 | APPLE-IOS | Apple Developer signing credentials for iOS distribution | Provide Apple ID, Team ID, Bundle Identifier, Provisioning Profile, and App Store Connect credentials via Secrets UI or Info.plist + provisioning config | Open |
-| 03 | SUPABASE-PROD | Production cloud project + service-role key | Provision Supabase production project, run migrations (001+003), configure RLS policies, provide service_role key via environment variables only | Open |
+## Owner-controlled requirements
 
-| 04 | OPENAI-CREDS | Owner API key + deployed endpoint with billing configured | Provide OpenAI API key (not to be committed), deploy gateway server endpoint, configure separate API billing account and privacy policy terms | Open |
-| 05 | ELIM327-HW | Physical adapter/vehicle validation for E2E OBD testing | Provide test ELM327 adapters and representative vehicles (BMW, Audi, Mercedes) with accessible ECUs, document actual PIDs and responses | Open |
+| ID | Requirement | Exact owner action | Impact | Status |
+|---|---|---|---|---|
+| ANDROID-KEYS | Stable Android signing identity | Create/secure a release keystore and configure GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Do not upload the keystore to the repository. | Required for update-safe signed Android builds. Without it, CI creates a runner-generated debug key that cannot safely update an existing installation. | Open |
+| APPLE-SIGNING | iOS distribution signing | Provide/authorize an Apple Developer Team, distribution signing certificate/private key, provisioning profile and App Store Connect API credentials through protected secrets when App Store distribution is intended. Never provide an Apple ID password in chat. | Current iOS CI builds are unsigned; signed distribution is blocked. | Open |
+| SUPABASE-PROD | Production cloud environment | Provision the production Supabase project and authorize deployment. Provide project URL and public anon key as configuration; service-role key must be stored only as a server-side secret. Approve production migrations and RLS rollout. | Production login, cloud sync and multi-device backup cannot be declared operational until deployment and RLS tests pass. | Open |
+| CLOUD-AI-CREDENTIALS | Optional paid cloud AI provider | Select a provider, configure its API key in the server/deployment secret store and approve billing/privacy terms. No provider key is needed for local-only AI. | Blocks only the optional cloud AI route, not local Ollama operation. | Open |
+| ELM327-HARDWARE | Physical OBD-II validation | Supply representative ELM327 adapters and access to vehicles/ECUs for hardware-in-loop testing. | Generic read-only OBD support cannot be certified against physical adapters/vehicles without this validation. | Open |
+| OEM-LICENSES | OEM repair-data rights | Obtain redistribution/use rights from OEMs or authorized distributors for repair procedures, wiring diagrams, torque data, parts fitment and other proprietary technical material. | Blocks commercial redistribution of those licensed datasets; does not block work on public/open datasets. | Open |
+| PAYMENT-PROVIDER | Production subscriptions | Select and create the merchant/payment-provider account, complete required merchant verification and provide sandbox credentials through protected secrets. Production payment activation still requires explicit owner authorization. | Blocks live VIP billing/entitlement activation. Billing code remains engineering work. | Open |
+| SECURITY-AUDIT | Independent production security review | Commission an independent penetration test and provide the final remediation/approval evidence. | Required before claiming production security clearance. | Open |
+| LEGAL-LICENSE-REVIEW | Legal/licensing sign-off | Obtain legal review for redistribution/commercial use of bundled third-party data and dependencies where the project requires a formal legal opinion. | Blocks legal clearance for distribution of any dataset/dependency whose terms require that sign-off; automated license inventory remains engineering work. | Open |
+| PRODUCTION-RESTORE-DRILL | Production disaster-recovery acceptance | After production cloud infrastructure is provisioned, authorize and witness a full cloud-to-device restore drill and approve the measured recovery objectives. | Required before claiming production backup/disaster-recovery readiness. Local automated backup tests remain engineering work. | Open |
 
-| 06 | OEM-LICENSES | Licensed OEM data contracts (repair procedures, wiring, torque tables) | Secure legal agreements with OEMs or authorized distributors for redistribution of repair manuals, wiring diagrams, parts data | Open |
----
+## Owner actions not currently required
 
-## Supplementary Blockers (CAPABILITY_MATRIX.md)
+- No filesystem permission escalation is required: the Windows create/read/delete write test passed.
+- No NHTSA API key is required for the public vPIC, recall or complaints endpoints.
+- No API purchase is required for the public NHTSA endpoints or the public FuelEconomy.gov bulk dataset.
+- No production release, PR merge or payment is authorized by this registry.
 
-| # | Blocker ID | Description | Required Action | Status |
-|---|-----------|-------------|---------------|--------|
-| 07 | VIP-SUBSCRIBE | Production billing/entitlement system for VIP tier access | Implement production billing service, configure entitlement validation endpoint, provide test payment processor credentials | Open |
+## Verification policy
 
-| 08 | FLEET-MARKETPLACE | Fleet management and parts marketplace features (multi-user, tax/accounting) | Implement user organization system, configure marketplace inventory API, provide merchant portal authentication credentials | Open |
-| 09 | SECURITY-AUDIT | Production security/penetration review completed | Complete external penetration test, bug bounty program completion, third-party audit report filed | Open |
-
-| 10 | LICENSE-AUDIT | Full dependency license audit and compliance clearance | Obtain commercial open-source licenses for all major dependencies (Android SDK, iOS frameworks) or use approved OSS alternatives | Open |
-
-| 11 | BACKUP-DRILL | Production backup disaster recovery test validated | Execute full restore drill from cloud to physical device, validate data integrity and recovery time objectives | Open |
-
----
-| 12 | ANDROID-SIGN-GATE | Android update-safe signed package with permanent keystore | Verify keystore + secrets configured, re-sign APK, test update mechanism installs correctly on physical device | Open |
-
----
-## Blocker Summary Statistics
-
-- Total blockers: 12
-- All blockers marked: Open (require owner action)
-- None have been completed to production standard
----
-
-## Verification Notes
-
-**No blocker can be marked complete without:**
-- Actual owner action (secrets, credentials, hardware, contracts)
-- Verification evidence of completion
-
-**Never commit secrets, passwords, API keys, or production credentials to this repository.** Use environment variables and GitHub Actions Secrets instead.
+A requirement may be marked complete only after the owner action is performed and independently verified. An artifact being generated, a workflow passing, or a credential being present in a local environment does not by itself prove production readiness.
