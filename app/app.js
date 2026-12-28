@@ -296,7 +296,7 @@ function validateExtraCollection(key,rows){
   if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.id!=="string"||!SAFE_ID.test(row.id)||ids.has(row.id))throw Error("رکورد نامعتبر یا تکراری در بخش "+key+".");
   ids.add(row.id);
   for(const [field,v] of Object.entries(row)){
-   const lines=field==="lines"&&Array.isArray(v)&&v.length<=500&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
+   const lines=field==="lines"&&Array.isArray(v)&&v.length<=2400&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
    if(!plain(v)&&!lines)throw Error("فیلد نامعتبر در بخش "+key+".");
   }
  }
