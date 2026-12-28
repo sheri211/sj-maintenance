@@ -209,11 +209,26 @@ async function ask(question){
   const wait=bubble("bot","<p>در حال تحلیل با مدل محلی روی همین دستگاه…</p>");
   try{
    if(!window.SJLocalAI)throw Error("ماژول هوش مصنوعی محلی بارگذاری نشده است.");
-   const knowledge=search(question).slice(0,5).map(h=>({id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,source:KB.source,verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست"}));
+   const knowledge=search(question).slice(0,5).map(h=>({
+    id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,
+    checks:h.entry.checks,advice:h.entry.advice,source:KB.source,
+    verification:"راهنمای عمومی SJ؛ تأیید اختصاصی سازنده نیست",
+    provenance:{
+     publisher:"SJ Maintenance editorial knowledge base",
+     revision:KB.version,
+     market_scope:"general; market unspecified",
+     vehicle_fitment:"not vehicle-specific",
+     verification_state:"editorial-general-not-OEM"
+    }
+   }));
    const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
-   const sources=(result.evidence||[]).map(x=>'<li>'+esc(x.title||x.id)+' · '+esc(x.verification||"منبع عمومی")+'</li>').join("");
+   const sources=(result.evidence||[]).map(x=>{
+    const p=x.provenance||{};
+    const details=[x.source,x.verification,p.publisher,p.revision?( "نسخه "+p.revision):"",p.market_scope,p.vehicle_fitment].filter(Boolean);
+    return '<li>'+esc(x.title||x.id)+' · '+details.map(esc).join(" · ")+'</li>';
+   }).join("");
    wait.innerHTML=safety+'<div class="text">'+esc(result.reply).replace(/\n/g,"<br>")+'</div><div class="src">مدل محلی Ollama · '+esc(result.model)+' · داده‌های ارسالی فقط به سرویس محلی همین دستگاه می‌روند.</div>'+(sources?'<div class="src"><strong>زمینه دانش بازیابی‌شده</strong><ul>'+sources+'</ul></div>':"");
    chips(offline.related.length?offline.related.map(e=>e.title):STARTERS);
    return;

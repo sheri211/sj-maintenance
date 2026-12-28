@@ -12,6 +12,19 @@
     return String(value == null ? "" : value).slice(0, limit);
   }
 
+  function safeKnowledgeProvenance(item) {
+    const raw = item && item.provenance && typeof item.provenance === "object" && !Array.isArray(item.provenance)
+      ? item.provenance
+      : {};
+    return {
+      publisher: cleanText(raw.publisher || item.source || "SJ curated general automotive guidance", 160),
+      revision: cleanText(raw.revision || "unknown", 80),
+      market_scope: cleanText(raw.market_scope || "unspecified", 120),
+      vehicle_fitment: cleanText(raw.vehicle_fitment || "not vehicle-specific", 120),
+      verification_state: cleanText(raw.verification_state || item.verification || "not OEM-verified", 120)
+    };
+  }
+
   function safeVehicle(vehicle) {
     if (!vehicle || typeof vehicle !== "object") return null;
     // Explicit allowlist: never send VIN, plate, owner identity, address or customer details.
@@ -127,7 +140,8 @@
       checks: Array.isArray(item.checks) ? item.checks.slice(0, 8).map(x => cleanText(x, 240)) : [],
       advice: cleanText(item.advice, 900),
       source: cleanText(item.source || "SJ curated general automotive guidance", 240),
-      verification: cleanText(item.verification || "general guidance; not OEM-verified", 160)
+      verification: cleanText(item.verification || "general guidance; not OEM-verified", 160),
+      provenance: safeKnowledgeProvenance(item)
     }));
     const system = [
       "You are SJ Automotive Intelligence, a careful automotive diagnostic assistant.",
@@ -205,7 +219,8 @@
         ...(Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map(x => ({
           id: cleanText(x.id, 80), title: cleanText(x.title, 240),
           source: cleanText(x.source || "SJ curated general automotive guidance", 240),
-          verification: cleanText(x.verification || "general guidance; not OEM-verified", 160)
+          verification: cleanText(x.verification || "general guidance; not OEM-verified", 160),
+          provenance: safeKnowledgeProvenance(x)
         })),
         ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(x => ({
           id: cleanText(x.code, 20), title: cleanText(x.title, 240),

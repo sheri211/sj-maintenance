@@ -59,7 +59,14 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
       id: "oil-light", title: "چراغ فشار روغن", level: "stop",
       causes: ["کمبود روغن"], checks: ["موتور را خاموش کن"],
       advice: "تا مشخص شدن علت موتور را روشن نکن.",
-      source: "SJ KB", verification: "general guidance"
+      source: "SJ KB", verification: "general guidance",
+      provenance: {
+        publisher: "SJ Maintenance editorial knowledge base",
+        revision: "2026.12",
+        market_scope: "general; market unspecified",
+        vehicle_fitment: "not vehicle-specific",
+        verification_state: "editorial-general-not-OEM"
+      }
     }],
     diagnosticCodes: [{
       code: "P0301", title: "Cylinder 1 misfire", system: "powertrain",
@@ -88,6 +95,9 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /ترمزها/);
   assert.match(joined, /repair/);
   assert.match(joined, /user-recorded checklist states/);
+  assert.match(joined, /editorial-general-not-OEM/);
+  assert.match(joined, /general; market unspecified/);
+  assert.match(joined, /not vehicle-specific/);
   assert.match(joined, /recent_inspection_records/);
   assert.ok(result.evidence.some(item => item.id === "inspection-record-1" && item.source === "Local vehicle inspection history"));
   assert.doesNotMatch(joined, /INSPECTION_NOTE_MUST_NOT_LEAVE|INSPECTION_OWNER_MUST_NOT_LEAVE/);
@@ -96,6 +106,11 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /recorded_diagnostic_sessions/);
   assert.match(joined, /RPM: 850 rpm/);
   assert.match(joined, /Historical records for the selected vehicle/);
+  assert.ok(result.evidence.some(item =>
+    item.id === "oil-light" &&
+    item.provenance?.verification_state === "editorial-general-not-OEM" &&
+    item.provenance?.vehicle_fitment === "not vehicle-specific"
+  ));
   assert.ok(result.evidence.some(item => item.id === "inspection-record-1"));
   assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE|RAW_MUST_NOT_LEAVE/);
 });
