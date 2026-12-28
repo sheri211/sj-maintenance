@@ -11,6 +11,8 @@ const APP_SHELL = [
   "./sj-garage.js",
   "./sj-workshop.js",
   "./sj-ai-knowledge.js",
+  "./sj-technical-catalog.js",
+  "./sj-technical-retrieval.js",
   "./sj-local-ai.js",
   "./sj-ai.js",
   "./fonts/vazirmatn-arabic-wght-normal.woff2",

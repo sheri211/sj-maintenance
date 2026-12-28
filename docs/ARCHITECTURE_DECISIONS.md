@@ -90,3 +90,16 @@ Candidate stack:
 - Database: PostgreSQL server, SQLite local and IndexedDB web.
 
 Before large-scale migration, create a small vertical slice and benchmark build complexity, Bluetooth/USB access, packaging, testing and maintenance. Do not rewrite everything before that evaluation.
+
+
+## ADR-014 — Fail-closed technical-record retrieval (2026-12-28)
+
+**Status:** Accepted; runtime retrieval and platform asset generation implemented. Verified OEM data coverage remains empty.
+
+Platform builds now embed the versioned `data/technical-records/catalog.json` together with `data/sources.json` into a generated `sj-technical-catalog.js` asset. The catalogue is validated with the existing provenance-first validator before it is embedded for Android, PWA, desktop and iOS builds.
+
+The browser retrieval layer is fail-closed. It accepts only records with a registered source, registered scope and HTTPS source host; verified review evidence; explicit distribution rights; and either an exact make/model/Gregorian model-year/market plus every declared configuration field, or a separately labelled generic OBD DTC/PID reference. Non-Gregorian or ambiguous year values do not match Gregorian OEM ranges. Quarantined, metadata-only, unverified, unlicensed, source-scope-mismatched and partial-fitment records are not returned to the assistant.
+
+Retrieved entries carry publisher, source URL, document revision, retrieval and review timestamps, content hash, licence/attribution, vehicle market/configuration, verification state and fitment label. Local and optional remote assistants receive bounded provenance and structured record data. The PWA service worker caches the catalogue and retrieval engine as app-shell assets.
+
+**Important limitation:** the current catalogue contains zero approved technical records. This implementation supplies a retrieval path and regression coverage, not OEM data coverage. The generic editorial knowledge base remains explicitly non-OEM. The server treats all client-supplied evidence as reference data and does not claim independent source verification. Adding a real record still requires source rights, exact applicability, independent review and passing catalogue validation.

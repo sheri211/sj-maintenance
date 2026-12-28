@@ -14,19 +14,45 @@ import sqlite3
 import sys
 from pathlib import Path
 
-APP = Path(__file__).resolve().parents[1] / "app"
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "app"
 DATA = APP / "src" / "main" / "assets" / "data"
 DTC_FIELDS = ["code", "category", "title_en", "title_de", "description_en", "components_json", "causes_json",
               "symptoms_json", "sources_json", "reviewed"]
 FILES = [
     "index.html", "styles.css", "sj-iran-models.js", "sj-data.js", "sj-cloud-sync.js", "app.js", "sj-ui.js", "sj-garage.js", "sj-workshop.js",
-    "sj-ai-knowledge.js", "sj-local-ai.js", "sj-ai.js", "manifest.webmanifest", "sw.js", "icon.svg",
+    "sj-ai-knowledge.js", "sj-technical-catalog.js", "sj-technical-retrieval.js", "sj-local-ai.js", "sj-ai.js", "manifest.webmanifest", "sw.js", "icon.svg",
     "fonts/vazirmatn-arabic-wght-normal.woff2", "fonts/vazirmatn-latin-wght-normal.woff2", "fonts/OFL.txt",
 ]
 
 
 def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def write_technical_catalog(out: Path) -> None:
+    """Embed the versioned catalogue only after the repository's fail-closed validation."""
+    catalog = json.loads((ROOT / "data" / "technical-records" / "catalog.json").read_text(encoding="utf-8"))
+    registry = json.loads((ROOT / "data" / "sources.json").read_text(encoding="utf-8"))
+    if not isinstance(catalog, dict) or catalog.get("schema_version") != 2 or not isinstance(catalog.get("records"), list):
+        raise ValueError("Technical-record catalogue has an unsupported schema.")
+    if not isinstance(registry, dict) or not isinstance(registry.get("sources"), list):
+        raise ValueError("Technical source registry is malformed.")
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts.validate_technical_catalog import validate_catalog
+
+    errors = validate_catalog(catalog, registry)
+    if errors:
+        raise ValueError("Technical-record catalogue validation failed: " + "; ".join(errors[:12]))
+
+    payload = {"catalog": catalog, "source_registry": registry}
+    target = out / "sj-technical-catalog.js"
+    target.write_text(
+        "window.SJTechnicalCatalog = " + json.dumps(payload, ensure_ascii=True, separators=(",", ":")) + ";",
+        encoding="utf-8",
+    )
 
 
 def export_data(out: Path, source: Path = DATA) -> None:
@@ -77,6 +103,7 @@ def prepare(out: Path, with_data: bool = False) -> None:
         shutil.copyfile(APP / name, target)
     encoded = (APP / "brand" / "sj-maintenance-launcher.webp.base64").read_text(encoding="ascii")
     (out / "icon.webp").write_bytes(base64.b64decode(encoded.strip(), validate=True))
+    write_technical_catalog(out)
     if with_data:
         export_data(out / "data")
 

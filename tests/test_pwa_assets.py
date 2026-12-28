@@ -22,6 +22,14 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn('rel="manifest" href="manifest.webmanifest"', html)
         self.assertIn('navigator.serviceWorker.register("./sw.js")', js)
 
+    def test_technical_catalogue_assets_are_loaded_and_cached(self):
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        sw = (APP / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('src="sj-technical-catalog.js"', html)
+        self.assertIn('src="sj-technical-retrieval.js"', html)
+        self.assertIn('"./sj-technical-catalog.js"', sw)
+        self.assertIn('"./sj-technical-retrieval.js"', sw)
+
     def test_service_worker_caches_only_app_shell_and_skips_api(self):
         sw = (APP / "sw.js").read_text(encoding="utf-8")
         for path in ('"./index.html"', '"./styles.css"', '"./app.js"', '"./manifest.webmanifest"', '"./icon.webp"'):

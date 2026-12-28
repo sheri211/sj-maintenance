@@ -33,9 +33,14 @@ jobs:
         with:
           node-version: '22'
       - name: Validate JavaScript
-        run: node --check app/app.js
+        run: |
+          node --check app/app.js
+          node --check app/sj-technical-retrieval.js
+          node --test tests/technical-retrieval.test.cjs
       - name: Validate PWA manifest and offline shell
-        run: python -m unittest discover -s tests -p test_pwa_assets.py -v
+        run: |
+          python -m unittest discover -s tests -p test_pwa_assets.py -v
+          python -m unittest discover -s tests -p test_technical_catalog_bundle.py -v
       - name: Assemble web install package
         run: |
           set -euo pipefail

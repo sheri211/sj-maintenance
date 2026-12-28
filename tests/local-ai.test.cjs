@@ -66,6 +66,11 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
         market_scope: "general; market unspecified",
         vehicle_fitment: "not vehicle-specific",
         verification_state: "editorial-general-not-OEM"
+      },
+      technical_record: {
+        record_type: "torque_spec",
+        applicability: { make: "Test", model: "Fixture", market: "DE", fitment_status: "exact_oem" },
+        data: { fastener_location: "TEST FIXTURE ONLY", torque_nm: 10 }
       }
     }],
     diagnosticCodes: [{
@@ -98,6 +103,9 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /editorial-general-not-OEM/);
   assert.match(joined, /general; market unspecified/);
   assert.match(joined, /not vehicle-specific/);
+  assert.match(joined, /technical_record/);
+  assert.match(joined, /TEST FIXTURE ONLY/);
+  assert.match(joined, /torque_nm/);
   assert.match(joined, /recent_inspection_records/);
   assert.ok(result.evidence.some(item => item.id === "inspection-record-1" && item.source === "Local vehicle inspection history"));
   assert.doesNotMatch(joined, /INSPECTION_NOTE_MUST_NOT_LEAVE|INSPECTION_OWNER_MUST_NOT_LEAVE/);
@@ -109,7 +117,8 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.ok(result.evidence.some(item =>
     item.id === "oil-light" &&
     item.provenance?.verification_state === "editorial-general-not-OEM" &&
-    item.provenance?.vehicle_fitment === "not vehicle-specific"
+    item.provenance?.vehicle_fitment === "not vehicle-specific" &&
+    item.technical_record?.data?.torque_nm === 10
   ));
   assert.ok(result.evidence.some(item => item.id === "inspection-record-1"));
   assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE|RAW_MUST_NOT_LEAVE/);

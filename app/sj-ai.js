@@ -142,8 +142,12 @@ function vehicleContext(vehicleId){
   }));
  return {
   make:String(v.make),model:String(v.model),year:String(v.year||""),
-  engine:String(v.engine||""),transmission:String(v.transmission||""),
-  trim:String(v.trim||""),market:String(v.market||""),km:String(SJGarage.currentKm(v)||""),
+  modelYear:String(v.modelYear||v.model_year||""),
+  generation:String(v.generation||""),platformCode:String(v.platformCode||v.platform_code||""),
+  engine:String(v.engine||""),engineCode:String(v.engineCode||v.engine_code||""),
+  transmission:String(v.transmission||""),transmissionCode:String(v.transmissionCode||v.transmission_code||""),
+  trim:String(v.trim||""),market:String(v.market||""),drivetrain:String(v.drivetrain||""),bodyStyle:String(v.bodyStyle||v.body_style||""),
+  km:String(SJGarage.currentKm(v)||""),
   services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")})),
   inspections
  };
