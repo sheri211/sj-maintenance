@@ -111,6 +111,22 @@ class TechnicalCatalogTests(unittest.TestCase):
         errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
         self.assertTrue(any("manufacturer-specific DTC cannot use" in error for error in errors))
 
+    def test_malformed_record_types_return_validation_errors_not_exceptions(self):
+        record = valid_torque_record()
+        record["data"] = []
+        record["record_type"] = []
+        record["distribution"] = []
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("unsupported record_type" in error for error in errors))
+        self.assertTrue(any("invalid distribution state" in error for error in errors))
+        self.assertTrue(any("data must be an object" in error for error in errors))
+
+    def test_date_fields_require_timezone_aware_iso_timestamps(self):
+        record = valid_torque_record()
+        record["source"]["retrieved_at"] = "2026-12-28"
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("retrieved_at must be an ISO-8601 timestamp" in error for error in errors))
+
     def test_document_asset_requires_hash_even_for_non_public_distribution(self):
         record = valid_torque_record()
         record["record_type"] = "wiring_diagram"

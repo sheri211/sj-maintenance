@@ -37,11 +37,11 @@ def _positive_number(value: Any) -> bool:
 
 
 def _date(value: Any) -> bool:
-    if not _text(value):
+    if not _text(value) or "T" not in value:
         return False
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return True
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.tzinfo is not None
     except ValueError:
         return False
 
@@ -71,7 +71,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
     if not _text(record.get("record_id")):
         errors.append(f"{where}: record_id is required")
     record_type = record.get("record_type")
-    if record_type not in RECORD_TYPES:
+    if not isinstance(record_type, str) or record_type not in RECORD_TYPES:
         errors.append(f"{where}: unsupported record_type {record_type!r}")
 
     app = record.get("vehicle_applicability")
@@ -88,7 +88,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
     if year_end is not None and (not isinstance(year_end, int) or isinstance(year_end, bool) or year_end < (year if isinstance(year, int) else 1886)):
         errors.append(f"{where}: model_year_end must be null or >= model_year_start")
     fitment = app.get("fitment_status")
-    if fitment not in {"exact_oem", "manufacturer_bulletin", "verified_secondary", "partial_match", "generic_reference", "unverified"}:
+    if not isinstance(fitment, str) or fitment not in {"exact_oem", "manufacturer_bulletin", "verified_secondary", "partial_match", "generic_reference", "unverified"}:
         errors.append(f"{where}: invalid fitment_status")
     if record_type in EXACT_TYPES and not _has_exact_configuration(app):
         errors.append(f"{where}: {record_type} needs generation, platform_code, engine_code or transmission_code for exact applicability")
@@ -103,7 +103,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         errors.append(f"{where}: source_id is not present in data/sources.json")
     if not str(source.get("source_url", "")).startswith("https://"):
         errors.append(f"{where}: source_url must be HTTPS")
-    if source.get("license_status") not in LICENSE_STATES:
+    if not isinstance(source.get("license_status"), str) or source.get("license_status") not in LICENSE_STATES:
         errors.append(f"{where}: invalid source license_status")
     if not _date(source.get("retrieved_at")):
         errors.append(f"{where}: retrieved_at must be an ISO-8601 timestamp")
@@ -117,7 +117,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         errors.append(f"{where}: verification must be an object")
         verification = {}
     vstatus = verification.get("status")
-    if vstatus not in {"verified", "partially_verified", "unverified", "rejected", "quarantined", "superseded"}:
+    if not isinstance(vstatus, str) or vstatus not in {"verified", "partially_verified", "unverified", "rejected", "quarantined", "superseded"}:
         errors.append(f"{where}: invalid verification.status")
     if not _date(verification.get("reviewed_at")):
         errors.append(f"{where}: reviewed_at must be an ISO-8601 timestamp")
@@ -125,7 +125,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         errors.append(f"{where}: review_method is required")
 
     distribution = record.get("distribution")
-    if distribution not in DISTRIBUTION:
+    if not isinstance(distribution, str) or distribution not in DISTRIBUTION:
         errors.append(f"{where}: invalid distribution state")
     if distribution == "shippable":
         registry_status = str((source_def or {}).get("status", ""))
@@ -137,7 +137,8 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: shippable record must be independently verified")
         if record_type in EXACT_TYPES and fitment not in EXACT_FITMENT:
             errors.append(f"{where}: shippable technical data requires verified exact fitment")
-        if record_type == "dtc_definition" and record.get("data", {}).get("diagnostic_scope") == "manufacturer_specific":
+        record_data = record.get("data")
+        if record_type == "dtc_definition" and isinstance(record_data, dict) and record_data.get("diagnostic_scope") == "manufacturer_specific":
             if fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
                 errors.append(f"{where}: manufacturer-specific DTC needs exact vehicle applicability")
     elif distribution == "local_only":
@@ -192,9 +193,9 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
     elif record_type == "fluid_capacity":
         if not _positive_number(data.get("capacity_value")):
             errors.append(f"{where}: capacity_value must be > 0")
-        if data.get("capacity_unit") not in {"L", "mL", "kg", "g"}:
+        if not isinstance(data.get("capacity_unit"), str) or data.get("capacity_unit") not in {"L", "mL", "kg", "g"}:
             errors.append(f"{where}: capacity_unit must be L, mL, kg or g")
-        if data.get("capacity_type") not in {"dry_fill", "service_refill", "filter_change", "system_capacity"}:
+        if not isinstance(data.get("capacity_type"), str) or data.get("capacity_type") not in {"dry_fill", "service_refill", "filter_change", "system_capacity"}:
             errors.append(f"{where}: capacity_type must distinguish dry fill/service refill/filter change/system capacity")
         if not isinstance(data.get("filter_included"), bool):
             errors.append(f"{where}: filter_included must be boolean")
@@ -209,7 +210,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         if not _text(data.get("fastener_reuse_rule")) or not _text(data.get("lubrication_condition")):
             errors.append(f"{where}: fastener reuse and lubrication conditions must be explicit")
     elif record_type == "dtc_definition":
-        if data.get("diagnostic_scope") not in {"generic_obd", "manufacturer_specific"}:
+        if not isinstance(data.get("diagnostic_scope"), str) or data.get("diagnostic_scope") not in {"generic_obd", "manufacturer_specific"}:
             errors.append(f"{where}: diagnostic_scope must distinguish generic from manufacturer-specific")
         for key in ("enable_conditions", "possible_causes", "test_plan"):
             if not isinstance(data.get(key), list):
