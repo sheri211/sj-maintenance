@@ -67,10 +67,13 @@ def _date(value: Any) -> bool:
 def _https_host(value: Any) -> str | None:
     if not _text(value):
         return None
-    parsed = urlparse(value)
-    if parsed.scheme != "https" or not parsed.hostname:
+    try:
+        parsed = urlparse(value)
+        if parsed.scheme != "https" or not parsed.hostname:
+            return None
+        return parsed.hostname.lower()
+    except ValueError:
         return None
-    return parsed.hostname.lower()
 
 
 def _has_exact_configuration(applicability: dict[str, Any]) -> bool:
@@ -211,7 +214,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
                 errors.append(f"{where}: shippable record requires source.{key}")
         publication_date = source.get("publication_date")
         try:
-            if not isinstance(publication_date, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", publication_date):
+            if not isinstance(publication_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", publication_date):
                 raise ValueError("not a date")
             datetime.strptime(publication_date, "%Y-%m-%d")
         except ValueError:
@@ -248,12 +251,12 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             if not valid_fitment or fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
                 errors.append(f"{where}: manufacturer-specific DTC needs exact vehicle applicability")
     elif distribution == "local_only":
-        if license_status not in {"licensed_private_access", "user_owned_local_only"}:
+        if not isinstance(license_status, str) or license_status not in {"licensed_private_access", "user_owned_local_only"}:
             errors.append(f"{where}: local_only requires private-access or user-owned source rights")
         if is_user_import and license_status != "user_owned_local_only":
             errors.append(f"{where}: user_import must be classified user_owned_local_only")
     elif distribution == "metadata_only":
-        if license_status not in {"metadata_only", "permission_required", "unknown"}:
+        if not isinstance(license_status, str) or license_status not in {"metadata_only", "permission_required", "unknown"}:
             errors.append(f"{where}: metadata_only requires metadata/permission/unknown rights")
     elif distribution == "quarantined":
         if vstatus != "quarantined":

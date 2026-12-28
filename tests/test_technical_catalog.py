@@ -194,6 +194,20 @@ class TechnicalCatalogTests(unittest.TestCase):
         self.assertTrue(any("data must be an object" in error for error in errors))
         self.assertTrue(any("invalid fitment_status" in error for error in errors))
 
+    def test_malformed_local_license_status_returns_error_not_exception(self):
+        record = valid_torque_record()
+        record["distribution"] = "local_only"
+        record["source"]["license_status"] = []
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("invalid source license_status" in error for error in errors))
+        self.assertTrue(any("local_only requires" in error for error in errors))
+
+    def test_malformed_url_returns_error_not_exception(self):
+        record = valid_torque_record()
+        record["source"]["source_url"] = "https://[invalid"
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("valid HTTPS URL" in error for error in errors))
+
     def test_malformed_registry_is_reported_as_data_error(self):
         errors = validate_catalog({"schema_version": 2, "records": []}, {"sources": None})
         self.assertTrue(any("source registry sources must be a list" in error for error in errors))
