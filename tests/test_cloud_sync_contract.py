@@ -1,0 +1,61 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CloudSyncContractTests(unittest.TestCase):
+    def test_browser_sync_module_is_shipped_to_every_platform(self):
+        index = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
+        prepare = (ROOT / "scripts" / "prepare_web_assets.py").read_text(encoding="utf-8")
+        service_worker = (ROOT / "app" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('src="sj-cloud-sync.js"', index)
+        self.assertIn('"sj-cloud-sync.js"', prepare)
+        self.assertIn('"./sj-cloud-sync.js"', service_worker)
+
+    def test_sync_uses_revision_compare_and_swap_and_conflict_state(self):
+        core = (ROOT / "app" / "sj-cloud-sync.js").read_text(encoding="utf-8")
+        self.assertIn('reason: "both-changed"', core)
+        self.assertIn('reason: "compare-and-swap-race"', core)
+        self.assertIn('reason: "remote-missing"', core)
+        self.assertIn("updateRemote(userId, baseline.updatedAt, localData)", core)
+
+    def test_ui_runs_auto_sync_only_after_auth_and_when_visible_online(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('cloudSyncPollTimer=setInterval', app)
+        self.assertIn('document.visibilityState==="hidden"||!navigator.onLine', app)
+        self.assertIn('window.addEventListener("online"', app)
+        self.assertIn('$("cloudAutoSync").checked=cfg.autoSync!==false', app)
+
+    def test_credentials_use_public_anon_key_and_never_request_service_role(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        backend = (ROOT / "backend" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Public anon / publishable key", (ROOT / "app" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("service-role key", backend)
+        self.assertNotIn("service_role", app.lower())
+
+    def test_revision_migration_is_database_owned(self):
+        migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
+        self.assertIn("clock_timestamp()", migration)
+        self.assertIn("before update on public.sj_user_backups", migration.lower())
+        self.assertIn("003_sj_backup_revision.sql", workflow)
+        self.assertIn("sj_backup_revision_integration.sql", workflow)
+
+    def test_sync_payload_includes_diagnostic_history(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('"diagnostics"', app)
+        self.assertIn('eventType:"sample"', app)
+        self.assertIn('capturedAt:new Date(sample.time).toISOString()', app)
+        self.assertIn('renderDiagnosticHistory()', app)
+
+    def test_sync_docs_disclose_unencrypted_payload_and_active_app_polling(self):
+        backend = (ROOT / "backend" / "README.md").read_text(encoding="utf-8").lower()
+        self.assertIn("not end-to-end encrypted", backend)
+        self.assertIn("computer sleeps", backend)
+        self.assertIn("conflict", backend)
+
+
+if __name__ == "__main__":
+    unittest.main()
