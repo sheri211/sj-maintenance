@@ -74,12 +74,12 @@ test("curated Persian offline symptom set routes to the expected SJ knowledge en
   const inScope = cases.filter(([, expected]) => expected !== null).length;
   const outOfScope = cases.length - inScope;
   const correct = cases.length - mismatches.length;
-  const exactAccuracy = correct / cases.length;
+  const exactRoutingMatchRate = correct / cases.length;
 
   console.log(
-    "SJ offline retrieval evaluation:",
+    "SJ offline retrieval regression set (not diagnostic accuracy):",
     JSON.stringify({ total: cases.length, in_scope: inScope, out_of_scope: outOfScope,
-      exact_matches: correct, exact_accuracy: Number(exactAccuracy.toFixed(4)),
+      exact_matches: correct, exact_routing_match_rate: Number(exactRoutingMatchRate.toFixed(4)),
       mismatches })
   );
 
