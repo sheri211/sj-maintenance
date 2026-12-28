@@ -55,6 +55,17 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn("localStorage.setItem(CLOUD_OWNER_KEY,s.user.id)", download)
         self.assertIn("همه داده‌های محلی به حساب فعلی ارسال می‌شوند", upload)
 
+    def test_preflight_returns_do_not_leave_the_sync_mutex_locked(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        sync = app[app.index("async function cloudRunSync("):app.index("function cloudScheduleSync()")]
+        self.assertLess(sync.index("if(!sessionUserId)"), sync.index("cloudSyncBusy=true"))
+        self.assertLess(sync.index("if(boundOwner&&boundOwner!==sessionUserId)"), sync.index("cloudSyncBusy=true"))
+        self.assertLess(sync.index("if(!boundOwner&&!existingBaseline"), sync.index("cloudSyncBusy=true"))
+        self.assertIn("finally{", sync)
+        save = app[app.index("function cloudSaveSession("):app.index("function cloudLoadSession()")]
+        self.assertGreater(save.index("cloudSession=s"), save.index("SJBridge.secureSessionSave(serialized)"))
+        self.assertGreater(save.index("cloudSession=s"), save.index("SJSessionStore.save(serialized)"))
+
     def test_revision_migration_is_database_owned(self):
         migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
