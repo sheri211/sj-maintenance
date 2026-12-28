@@ -767,6 +767,7 @@ $("importTechFile").onchange=async e=>{
 
 const CLOUD_CFG="sj-cloud-config-v1";
 const CLOUD_SYNC_META="sj-cloud-sync-meta-v1";
+const CLOUD_OWNER_KEY="sj-cloud-data-owner-v1";
 let cloudSession=null,cloudSyncTimer=null,cloudSyncPollTimer=null,cloudSyncBusy=false,cloudSyncRequested=false;
 function trimSlash(u){return String(u||"").replace(/\/+$/,"")}
 function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {autoSync:true}}}
@@ -873,8 +874,19 @@ async function cloudRunSync(reason="manual"){
  if(reason!=="manual"&&cfg.autoSync===false)return;
  cloudSyncBusy=true;
  const sessionUserId=cloudSession.user&&cloudSession.user.id;
+ if(!sessionUserId){cloudSetStatus("شناسه حساب معتبر نیست؛ دوباره وارد شوید.");return}
+ const boundOwner=localStorage.getItem(CLOUD_OWNER_KEY);
+ const existingBaseline=cloudLoadBaseline(sessionUserId);
  const localSnapshot=JSON.parse(JSON.stringify(data));
  const localFingerprint=SJCloudSyncCore.fingerprint(localSnapshot);
+ if(boundOwner&&boundOwner!==sessionUserId){
+  cloudSetStatus("اطلاعات محلی این دستگاه به حساب دیگری متصل است. برای جلوگیری از انتقال ناخواسته، همگام‌سازی خودکار متوقف شد؛ ابتدا آگاهانه «جایگزینی نسخه ابری» یا «بازیابی نسخه ابری» را انتخاب کن.");
+  return;
+ }
+ if(!boundOwner&&!existingBaseline&&!SJCloudSyncCore.isEmptyData(localSnapshot)){
+  cloudSetStatus("این دستگاه هنوز به حساب ابری متصل نشده و داده محلی دارد. برای اولین اتصال، از دکمه «جایگزینی نسخه ابری» یا «بازیابی نسخه ابری» استفاده کن تا مقصد داده با تأیید تو مشخص شود.");
+  return;
+ }
  try{
   const result=await SJCloudSyncCore.synchronize({
    userId:sessionUserId,localData:localSnapshot,
@@ -887,6 +899,7 @@ async function cloudRunSync(reason="manual"){
    },
    onStatus:(state,message)=>cloudSetStatus(message)
   });
+  if(["uploaded","downloaded","unchanged"].includes(result.state))localStorage.setItem(CLOUD_OWNER_KEY,sessionUserId);
   const timestamp=result.updatedAt?new Date(result.updatedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"";
   if(result.state!=="conflict"&&timestamp)cloudSetStatus("همگام‌سازی "+(result.state==="uploaded"?"ارسال شد":result.state==="downloaded"?"دریافت شد":"تأیید شد")+" · "+timestamp);
  }catch(e){cloudSetStatus("همگام‌سازی ناموفق: "+e.message)}
@@ -943,7 +956,7 @@ $("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
-  if(!confirm("نسخه ابری با اطلاعات فعلی همین دستگاه جایگزین شود؟ ابتدا از اطلاعات محلی نسخه پشتیبان بگیر. این کار فقط پس از تأیید تو انجام می‌شود."))return;
+  if(!confirm("نسخه ابری حساب فعلی با تمام اطلاعات محلی این دستگاه جایگزین می‌شود. اگر قبلاً با حساب دیگری کار کرده‌ای، همه داده‌های محلی به حساب فعلی ارسال می‌شوند. ابتدا نسخه پشتیبان بگیر. ادامه می‌دهی؟"))return;
   const s=await cloudEnsureSession(),localSnapshot=JSON.parse(JSON.stringify(data));
   const remote=await cloudReadRemote(s.user.id);
   const row=remote
@@ -951,6 +964,7 @@ $("cloudUpload").onclick=async()=>{
    :await cloudInsertRemote(s.user.id,localSnapshot);
   if(!row)throw Error("نسخه ابری هم‌زمان تغییر کرد؛ عملیات انجام نشد. دوباره همگام‌سازی کن.");
   cloudSaveBaseline(s.user.id,{updatedAt:row.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(localSnapshot)});
+  localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
   cloudSetStatus("نسخه همین دستگاه با تأیید تو در ابر ذخیره شد.");
  }catch(e){cloudSetStatus("ارسال پشتیبان ناموفق: "+e.message)}
 };
@@ -962,6 +976,7 @@ $("cloudDownload").onclick=async()=>{
   const validatedRemote=validateCoreBackupData(remote.payload);
   cloudPersistLocalData(validatedRemote);
   cloudSaveBaseline(s.user.id,{updatedAt:remote.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(data)});
+  localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
   cloudSetStatus("نسخه ابری بازیابی شد و مبنای همگام‌سازی تنظیم شد.");
  }catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}
 };
