@@ -43,12 +43,15 @@ class CoreBackupTests(unittest.TestCase):
         self.assertIn("lastPersistedData=serialized", js)
         self.assertIn("return false;", js)
 
-    def test_cloud_restore_uses_same_record_validation_before_persisting(self):
+    def test_cloud_restore_validates_remote_payload_before_persisting_and_updates_sync_baseline(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
-        handler = js[js.index('$("cloudDownload").onclick='):js.index("renderAll();dbHealth();")]
-        self.assertIn("const validatedRemote=validateCoreBackupData(remote)", handler)
-        self.assertIn("data=validatedRemote", handler)
-        self.assertLess(handler.index("validateCoreBackupData(remote)"), handler.index("secureSave(restoredJson)"))
+        handler = js[js.index('$("cloudDownload").onclick='):js.index('window.addEventListener("online"')]
+        self.assertIn("const s=await cloudEnsureSession(),remote=await cloudReadRemote(s.user.id)", handler)
+        self.assertIn("const validatedRemote=validateCoreBackupData(remote.payload)", handler)
+        self.assertIn("cloudPersistLocalData(validatedRemote)", handler)
+        self.assertIn("cloudSaveBaseline(s.user.id", handler)
+        self.assertLess(handler.index("validateCoreBackupData(remote.payload)"), handler.index("cloudPersistLocalData(validatedRemote)"))
+        self.assertIn("return {payload:validateCoreBackupData(row.payload),updated_at:row.updated_at}", js)
 
 
 if __name__ == "__main__":
