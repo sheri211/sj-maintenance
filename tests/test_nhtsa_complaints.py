@@ -78,6 +78,11 @@ class NhtsaComplaintsTests(unittest.TestCase):
         self.assertIn("getContentLength()", helper)
         self.assertIn("out.size() + n > maxResponseBytes", helper)
         self.assertIn("finally {", helper)
+        self.assertIn("for (int attempt = 0; attempt < 2; attempt++)", helper)
+        self.assertIn("code == 504", helper)
+        self.assertIn("code == 503", helper)
+        self.assertIn("catch (java.io.IOException networkError)", helper)
+        self.assertIn("Thread.sleep(1000L)", helper)
 
 
 if __name__ == "__main__":
