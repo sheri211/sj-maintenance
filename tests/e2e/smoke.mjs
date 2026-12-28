@@ -139,6 +139,10 @@ await page.evaluate(() => {
     "010D": "41 0D 32",
     "0105": "41 05 5A",
     "0104": "41 04 80",
+    "010B": "41 0B 64",
+    "010F": "41 0F 50",
+    "0111": "41 11 80",
+    "0142": "41 42 2E E0",
     "03": "43 01 33",
     "0202": "42 02 01 33",
     "020C": "42 0C 1A F8",
@@ -176,6 +180,10 @@ assert.equal(diagnosticData.diagnostics[0].vehicleId, vehicleId);
 assert.equal(diagnosticData.diagnostics[0].lines.filter(x => x.eventType === "sample").length, 1);
 assert.ok(Date.parse(diagnosticData.diagnostics[0].startedAt));
 assert.ok(Date.parse(diagnosticData.diagnostics[0].lines[0].capturedAt));
+assert.equal(diagnosticData.diagnostics[0].lines[0].map, 100);
+assert.equal(diagnosticData.diagnostics[0].lines[0].intakeAir, 40);
+assert.ok(diagnosticData.diagnostics[0].lines[0].throttle > 50);
+assert.equal(diagnosticData.diagnostics[0].lines[0].voltage, 12);
 
 await page.click("#readDtc");
 await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 2);
