@@ -49,7 +49,9 @@ def _text(value: Any) -> bool:
 
 
 def _positive_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    return value > 0 and value not in (float("inf"), float("-inf"))
 
 
 def _date(value: Any) -> bool:
@@ -207,8 +209,13 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         for key in required_source_evidence:
             if not _text(source.get(key)):
                 errors.append(f"{where}: shippable record requires source.{key}")
-        if not _date(source.get("publication_date") + "T00:00:00Z") if _text(source.get("publication_date")) else True:
-            errors.append(f"{where}: source.publication_date must be YYYY-MM-DD")
+        publication_date = source.get("publication_date")
+        try:
+            if not isinstance(publication_date, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", publication_date):
+                raise ValueError("not a date")
+            datetime.strptime(publication_date, "%Y-%m-%d")
+        except ValueError:
+            errors.append(f"{where}: source.publication_date must be a valid YYYY-MM-DD date")
         if not isinstance(digest, str) or not SHA256.fullmatch(digest):
             errors.append(f"{where}: shippable record requires source.content_sha256")
         if source_def is not None:
@@ -231,7 +238,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         evidence_ids = verification.get("evidence_ids")
         if not isinstance(evidence_ids, list) or not evidence_ids or any(not _text(x) for x in evidence_ids):
             errors.append(f"{where}: shippable record requires non-empty evidence_ids")
-        if review_method in {"automated_structure_only", "user_import"}:
+        if not isinstance(review_method, str) or review_method in {"automated_structure_only", "user_import"}:
             errors.append(f"{where}: structure checks or user import alone cannot verify shippable technical data")
         if valid_record_type and record_type in EXACT_TYPES and (
             not valid_fitment or fitment not in EXACT_FITMENT
@@ -306,21 +313,26 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         if not _positive_number(data.get("torque_nm")):
             errors.append(f"{where}: torque_nm must be > 0")
         stages = data.get("tightening_stages")
-        if not isinstance(stages, list) or not stages or any(not isinstance(x, dict) for x in stages):
-            errors.append(f"{where}: tightening_stages must be a non-empty list of stage objects")
+        if not isinstance(stages, list) or not stages or any(
+            not isinstance(x, dict) or not _positive_number(x.get("stage"))
+            or not (_positive_number(x.get("torque_nm")) or _positive_number(x.get("angle_degrees")))
+            for x in stages
+        ):
+            errors.append(f"{where}: tightening_stages need a positive stage number and torque_nm or angle_degrees")
         if not _text(data.get("fastener_reuse_rule")) or not _text(data.get("lubrication_condition")):
             errors.append(f"{where}: fastener reuse and lubrication conditions must be explicit")
     elif record_type == "dtc_definition":
-        if data.get("diagnostic_scope") not in {"generic_obd", "manufacturer_specific"}:
+        diagnostic_scope = data.get("diagnostic_scope")
+        if not isinstance(diagnostic_scope, str) or diagnostic_scope not in {"generic_obd", "manufacturer_specific"}:
             errors.append(f"{where}: diagnostic_scope must distinguish generic from manufacturer-specific")
         for key in ("enable_conditions", "possible_causes", "test_plan"):
             if not isinstance(data.get(key), list):
                 errors.append(f"{where}: data.{key} must be a list")
-        if data.get("diagnostic_scope") == "manufacturer_specific" and (
+        if diagnostic_scope == "manufacturer_specific" and (
             not valid_fitment or fitment not in EXACT_FITMENT
         ):
             errors.append(f"{where}: manufacturer-specific DTC cannot use generic/partial fitment")
-        if data.get("diagnostic_scope") == "generic_obd" and valid_fitment and fitment != "generic_reference":
+        if diagnostic_scope == "generic_obd" and valid_fitment and fitment != "generic_reference":
             errors.append(f"{where}: generic OBD DTC must be labelled generic_reference")
     elif record_type == "pid_definition":
         if not isinstance(data.get("mode"), (str, int)) or isinstance(data.get("mode"), bool) or not isinstance(data.get("response_bytes"), int) or isinstance(data.get("response_bytes"), bool) or data.get("response_bytes", 0) <= 0:
@@ -334,7 +346,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: pins must be a non-empty list")
         else:
             identifiers = [str(x.get("pin_number", "")) for x in pins if isinstance(x, dict)]
-            if len(identifiers) != len(pins) or len(set(identifiers)) != len(identifiers):
+            if len(identifiers) != len(pins) or any(not value for value in identifiers) or len(set(identifiers)) != len(identifiers):
                 errors.append(f"{where}: every connector pin needs a unique pin_number")
             if any(not _text(x.get("signal")) for x in pins if isinstance(x, dict)):
                 errors.append(f"{where}: every connector pin needs a signal/function")
@@ -356,6 +368,8 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             for key in ("make", "model", "model_year", "market"):
                 if not _text(fitment_key.get(key)) and not (
                     key == "model_year" and isinstance(fitment_key.get(key), int)
+                    and not isinstance(fitment_key.get(key), bool)
+                    and 1886 <= fitment_key.get(key) <= 2200
                 ):
                     errors.append(f"{where}: fitment_key.{key} is required")
             if not any(_text(fitment_key.get(k)) for k in ("engine_code", "transmission_code", "platform_code", "generation")):

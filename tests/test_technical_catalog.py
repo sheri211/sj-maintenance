@@ -152,6 +152,17 @@ class TechnicalCatalogTests(unittest.TestCase):
         errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
         self.assertTrue(any("manufacturer-specific DTC" in error for error in errors))
 
+    def test_malformed_diagnostic_scope_returns_error_not_exception(self):
+        record = valid_torque_record()
+        record["record_type"] = "dtc_definition"
+        record["data"] = {
+            "code": "TEST", "diagnostic_scope": [],
+            "system": "test", "module": "test", "description": "test fixture",
+            "enable_conditions": [], "possible_causes": [], "test_plan": [],
+        }
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("diagnostic_scope must distinguish" in error for error in errors))
+
     def test_generic_obd_dtc_must_not_claim_vehicle_specific_fitment(self):
         record = valid_torque_record()
         record["record_type"] = "dtc_definition"
