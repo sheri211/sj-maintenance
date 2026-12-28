@@ -820,7 +820,7 @@ async function cloudEnsureSession(){
 async function cloudAssertCurrentAccount(userId){
  if(!cloudSession||!cloudSession.user||cloudSession.user.id!==userId)throw Error("حساب هنگام عملیات ابری تغییر کرده است؛ برای جلوگیری از جابه‌جایی اطلاعات، عملیات متوقف شد.");
 }
-function cloudApiRequest(path,options={}){
+async function cloudApiRequest(path,options={}){
  const s=await cloudEnsureSession(),cfg=cloudConfig();
  if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("برای اتصال ابری، ابتدا آدرس HTTPS و کلید عمومی پروژه Supabase را ذخیره کنید.");
  const headers={apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(options.headers||{})};
