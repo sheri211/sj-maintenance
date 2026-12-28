@@ -5,7 +5,7 @@ name: Platform preview release
 on:
   workflow_dispatch:
   push:
-    branches: [claude/v2-platform]
+    branches: [claude/v2-platform, feature/automatic-cloud-sync]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
           python scripts/build_open_data_bundle.py
           python -m unittest discover -s tests
           for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs; do node --check "$f"; done
-          node --test tests/gateway/*.test.mjs
+          node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs
       - name: End-to-end tests in Chromium
         run: |
           set -euo pipefail
