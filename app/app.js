@@ -538,29 +538,35 @@ function parseFreezeFrameDtc(response){
 }
 function pidValue(response,pid){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const marker="41"+pid;if(!h.includes(marker))return null;const p=h.indexOf(marker)+4;const a=parseInt(h.substr(p,2),16);if(!Number.isFinite(a))return null;const b=parseInt(h.substr(p+2,2),16);return {a,b:Number.isFinite(b)?b:0,raw:h}}
 const livePidSpecs=[
- {cmd:"010C",pid:"0C",key:"rpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
- {cmd:"010D",pid:"0D",key:"speed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
- {cmd:"0105",pid:"05",key:"coolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
- {cmd:"0104",pid:"04",key:"load",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"}
+ {cmd:"010C",pid:"0C",key:"rpm",elementId:"pidRpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
+ {cmd:"010D",pid:"0D",key:"speed",elementId:"pidSpeed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
+ {cmd:"0105",pid:"05",key:"coolant",elementId:"pidCoolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
+ {cmd:"0104",pid:"04",key:"load",elementId:"pidLoad",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
+ {cmd:"010B",pid:"0B",key:"map",elementId:"pidMap",label:"فشار منیفولد",unit:"kPa",max:255,format:v=>Math.round(v)+" kPa"},
+ {cmd:"010F",pid:"0F",key:"intakeAir",elementId:"pidIntakeAir",label:"دمای هوای ورودی",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
+ {cmd:"0111",pid:"11",key:"throttle",elementId:"pidThrottle",label:"زاویه دریچه گاز",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
+ {cmd:"0142",pid:"42",key:"voltage",elementId:"pidVoltage",label:"ولتاژ ECU",unit:"V",min:0,max:20,format:v=>v.toFixed(2)+" V"}
 ];
 function parseLivePidValue(response,pid,key){
  const v=pidValue(response,pid);if(!v)return null;
  if(key==="rpm")return Math.round((v.a*256+v.b)/4);
- if(key==="speed")return v.a;
- if(key==="coolant")return v.a-40;
- if(key==="load")return v.a*100/255;
+ if(key==="speed"||key==="map")return v.a;
+ if(key==="coolant"||key==="intakeAir")return v.a-40;
+ if(key==="load"||key==="throttle")return v.a*100/255;
+ if(key==="voltage")return (v.a*256+v.b)/1000;
  return null;
 }
 function updateLiveMetrics(values){
  for(const spec of livePidSpecs){
-  const element=$(spec.key==="rpm"?"pidRpm":spec.key==="speed"?"pidSpeed":spec.key==="coolant"?"pidCoolant":"pidLoad");
+  const element=$(spec.elementId);
+  if(!element)continue;
   const value=values[spec.key];
   element.textContent=Number.isFinite(value)?spec.format(value):"پاسخ ندارد";
  }
 }
 function renderLiveDataChart(){
  const svg=$("liveDataChart");if(!svg)return;
- const width=640,left=118,right=625,top=10,rowHeight=35;
+ const width=640,left=118,right=625,top=8,rowHeight=31;
  const series=livePidSpecs.map((spec,index)=>{
   const values=liveDataHistory.map(x=>x[spec.key]);
   const points=[];let segment="";
@@ -593,9 +599,7 @@ async function readObdSnapshot(){
   const sample={time:Date.now(),...values};
   liveDataHistory.push(sample);if(liveDataHistory.length>60)liveDataHistory.shift();
   if(activeDiagnosticSession){
-   activeDiagnosticSession.lines.push({eventType:"sample",capturedAt:new Date(sample.time).toISOString(),
-    rpm:values.rpm===undefined?null:values.rpm,speed:values.speed===undefined?null:values.speed,
-    coolant:values.coolant===undefined?null:values.coolant,load:values.load===undefined?null:values.load});
+   activeDiagnosticSession.lines.push({eventType:"sample",capturedAt:new Date(sample.time).toISOString(),...values});
    if(activeDiagnosticSession.lines.length>MAX_DIAGNOSTIC_SAMPLES)activeDiagnosticSession.lines.shift();
    if(activeDiagnosticSession.lines.length%10===0)save();
    if(activeDiagnosticSession.lines.length>=MAX_DIAGNOSTIC_SAMPLES)liveDataRunning=false;
@@ -611,7 +615,7 @@ $("readObd").onclick=async()=>{
  try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);save()}
  catch(e){$("obdStatus").textContent=e.message;return}
  $("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";
- try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از ۴ پارامتر پاسخ معتبر داشتند؛ جلسه با زمان دقیق ذخیره شد.";finishDiagnosticSession("completed")}
+ try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از "+livePidSpecs.length+" پارامتر پاسخ معتبر داشتند؛ جلسه با زمان دقیق ذخیره شد.";finishDiagnosticSession("completed")}
  catch(e){finishDiagnosticSession("failed");$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
 };
 $("startLiveData").onclick=async()=>{
@@ -624,7 +628,7 @@ $("startLiveData").onclick=async()=>{
  while(liveDataRunning){
   try{
    const result=await readObdSnapshot();
-   setLiveDataStatus(result.validCount+" از ۴ پارامتر · آخرین نمونه: "+new Date().toLocaleTimeString());
+   setLiveDataStatus(result.validCount+" از "+livePidSpecs.length+" پارامتر · آخرین نمونه: "+new Date().toLocaleTimeString());
   }catch(e){
    setLiveDataStatus("پایش متوقف شد: "+e.message);liveDataRunning=false;break;
   }
