@@ -1,4 +1,4 @@
-# Builds every platform from one commit and publishes them together as a GitHub pre-release.
+# Builds every platform from one commit and publishes them together as a GitHub pre-release.\n# feature/automotive-ai-core uses this path for preview packaging after its quality gate.
 # The tag is preview-<n> on purpose: v* tags are reserved for the owner-signed production workflows.
 name: Platform preview release
 
