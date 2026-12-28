@@ -579,7 +579,7 @@ public class MainActivity extends Activity {
             int code = c.getResponseCode();
             if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
 
-            long contentLength = c.getContentLengthLong();
+            long contentLength = c.getContentLength();
             if (contentLength > maxResponseBytes) {
                 throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
             }
