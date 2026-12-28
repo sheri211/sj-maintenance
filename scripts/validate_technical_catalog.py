@@ -139,7 +139,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: shippable technical data requires verified exact fitment")
         record_data = record.get("data")
         if record_type == "dtc_definition" and isinstance(record_data, dict) and record_data.get("diagnostic_scope") == "manufacturer_specific":
-            if fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
+            if not isinstance(fitment, str) or fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
                 errors.append(f"{where}: manufacturer-specific DTC needs exact vehicle applicability")
     elif distribution == "local_only":
         if source.get("license_status") not in {"licensed_private_access", "user_owned_local_only"}:
@@ -215,7 +215,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         for key in ("enable_conditions", "possible_causes", "test_plan"):
             if not isinstance(data.get(key), list):
                 errors.append(f"{where}: data.{key} must be a list")
-        if data.get("diagnostic_scope") == "manufacturer_specific" and fitment not in EXACT_FITMENT:
+        if data.get("diagnostic_scope") == "manufacturer_specific" and (not isinstance(fitment, str) or fitment not in EXACT_FITMENT):
             errors.append(f"{where}: manufacturer-specific DTC cannot use generic/partial fitment")
     elif record_type == "pid_definition":
         if not isinstance(data.get("mode"), (str, int)) or not isinstance(data.get("response_bytes"), int) or data.get("response_bytes", 0) <= 0:

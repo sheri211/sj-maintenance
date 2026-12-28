@@ -122,6 +122,19 @@ class TechnicalCatalogTests(unittest.TestCase):
         self.assertTrue(any("invalid distribution state" in error for error in errors))
         self.assertTrue(any("data must be an object" in error for error in errors))
 
+    def test_malformed_manufacturer_fitment_returns_error_not_exception(self):
+        record = valid_torque_record()
+        record["record_type"] = "dtc_definition"
+        record["vehicle_applicability"]["fitment_status"] = []
+        record["data"] = {
+            "code": "TEST-CODE", "diagnostic_scope": "manufacturer_specific",
+            "system": "test", "module": "test", "description": "test fixture",
+            "enable_conditions": [], "possible_causes": [], "test_plan": [],
+        }
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("invalid fitment_status" in error for error in errors))
+        self.assertTrue(any("exact vehicle applicability" in error for error in errors))
+
     def test_date_fields_require_timezone_aware_iso_timestamps(self):
         record = valid_torque_record()
         record["source"]["retrieved_at"] = "2026-12-28"
