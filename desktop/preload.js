@@ -13,3 +13,10 @@ if (ipcRenderer.sendSync("sj:secure")) {
     save: text => ipcRenderer.sendSync("sj:session-save", text),
   });
 }
+
+
+// The local model bridge is deliberately limited to the main-process loopback allowlist.
+contextBridge.exposeInMainWorld("SJDesktopAI", {
+  models: () => ipcRenderer.invoke("sj:local-ai-models"),
+  chat: payload => ipcRenderer.invoke("sj:local-ai-chat", payload)
+});
