@@ -1,27 +1,36 @@
 # SJ Maintenance
 
-Android-first, local-first vehicle maintenance and diagnostics workspace.
+A personal vehicle-care workspace with an offline-first vehicle record, maintenance history, inspection checklists, vehicle-data catalogue, limited Android OBD-II reading, an offline Persian automotive assistant, and desktop/mobile application shells.
 
-**Current development build:** 1.4.5 (`versionCode 10`) on `feature/deep-vehicle-systems`. This is a tested development build, not yet a production release.
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 7](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7)  
+**Default branch:** `main` · **Merged commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
+**Release status:** development preview — **not a production-ready final release**.
 
-## نسخه ۱.۵.۰ (پیش‌نمایش چندسکویی)
+## دانلود مستقیم
 
-دانلود: [صفحه Releases](https://github.com/sheri211/sj-maintenance/releases) · راهنمای نصب: [docs/DOWNLOADS.md](docs/DOWNLOADS.md)
+| دستگاه | فایل |
+|---|---|
+| Windows Installer | [SJ-Maintenance-1.5.0-Windows-Setup.exe](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Windows-Setup.exe) |
+| Windows Portable | [SJ-Maintenance-1.5.0-Windows-Portable.exe](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Windows-Portable.exe) |
+| Android | [SJ-Maintenance-1.5.0-Android.apk](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Android.apk) |
+| iOS (unsigned) | [SJ-Maintenance-1.5.0-iOS-unsigned.ipa](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-iOS-unsigned.ipa) |
+| Web PWA | [SJ-Maintenance-1.5.0-Web-PWA.zip](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Web-PWA.zip) |
 
-- رابط جدید تیره/روشن، تاریخ شمسی، سوخت و مصرف، هشدارهای هوشمند
-- تعمیرگاه روی دستگاه: مشتری، دستور کار، انبار، دریافت، فاکتور، گزارش ماهانه
-- دستیار خودرو آفلاین؛ مدل زبانی اختیاری از طریق سرور خودتان: [backend/ai-gateway](backend/ai-gateway/README.md)
-- جستجوی مدل خودرو و کد خطا در همه نسخه‌ها
-- دسکتاپ: `desktop/` (Electron) · iOS: `ios/` (XcodeGen + Swift)
+The Windows, Android, iOS, macOS and Linux packages were produced by Platform Preview workflow #7 from commit `20edbcd009f6d7a70edca28f6a8cc14ae5719134`; all seven jobs succeeded. These are preview artifacts, not signed commercial/store releases. The iOS IPA is unsigned. The Android package uses a temporary CI debug key unless owner signing secrets are configured. Back up app data before switching signing identities.
 
-```bash
-python3 scripts/build_open_data_bundle.py          # داده‌های آزاد
-cd desktop && npm ci && npm run prepare-web && npm start
-node tests/e2e/smoke.mjs                           # نیازمند playwright
-node --test tests/gateway/*.test.mjs
-```
+## مهم: محدودیت‌های نسخه پیش‌نمایش
 
-## Implemented in this branch
+- Cloud sync بین دستگاه‌ها هنوز سرویس تولیدی و conflict-aware نیست؛ زیرساخت و migrationهای Supabase وجود دارند اما پروژه واقعی مالک پیکربندی نشده است.
+- دستیار آفلاین در برنامه وجود دارد؛ اتصال مدل زبانی OpenAI به gateway نیاز دارد و gateway باید روی سرور تحت کنترل مالک deploy و با کلید API پیکربندی شود.
+- دیاگ ELM327 فقط روی Android و برای چند PID عمومی و خواندن خطا/Freeze Frame محدود است. آزمایش روی آداپتور و خودروی واقعی هنوز انجام نشده است.
+- بانک جهانی و کامل تعمیرات OEM، نقشه انفجاری، محل پیچ‌ها، گشتاورها، نقشه سیم‌کشی و تطبیق قطعه برای تمام VINها در مخزن موجود نیست.
+- پشتیبانی OBD روی iOS و Windows پیاده‌سازی نشده است.
+- این پیاده‌سازی از Web UI مشترک، Java/WebView برای Android، Swift/WKWebView برای iOS و Electron برای دسکتاپ استفاده می‌کند. در کد فعلی Mojo استفاده نشده است.
+- اطلاعات شخصی خودروها را در GitHub commit نکنید. GitHub محل سورس و انتشار فایل نصب است؛ Sync نیاز به backend امن و پیکربندی‌شده دارد.
+
+## Current development build history
+
+## Implemented in the merged 1.5.0 preview
 
 - Garage, service history, reminders, vehicle-condition inspection checklists and dashboard. Inspection records support per-system status, odometer/date, notes, secure local persistence and backup/restore; they do not claim OEM inspection certification.
 - Vehicle catalog search from the upstream SQLite catalog and VehiclesDB make/model taxonomy.
