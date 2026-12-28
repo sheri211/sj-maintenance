@@ -48,7 +48,12 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
       transmission: "Manual", km: "120000",
       vin: "VIN_MUST_NOT_LEAVE", plate: "PLATE_MUST_NOT_LEAVE",
       owner: "OWNER_MUST_NOT_LEAVE",
-      services: [{ type: "تعویض روغن", date: "2026-01-01", km: "115000", note: "PRIVATE_NOTE" }]
+      services: [{ type: "تعویض روغن", date: "2026-01-01", km: "115000", note: "PRIVATE_NOTE" }],
+      inspections: [{
+        date:"2026-12-20",km:"119000",
+        checks:[{item:"ترمزها",status:"repair"},{item:"لاستیک‌ها",status:"good"}],
+        notes:"INSPECTION_NOTE_MUST_NOT_LEAVE",owner:"INSPECTION_OWNER_MUST_NOT_LEAVE"
+      }]
     },
     knowledge: [{
       id: "oil-light", title: "چراغ فشار روغن", level: "stop",
@@ -79,6 +84,12 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   const joined = body.messages.map(message => message.content).join("\n");
   assert.match(joined, /MVM/);
   assert.match(joined, /تعویض روغن/);
+  assert.match(joined, /recent_inspection_records/);
+  assert.match(joined, /ترمزها/);
+  assert.match(joined, /repair/);
+  assert.match(joined, /user-recorded checklist states/);
+  assert.match(joined, /Local vehicle inspection history/);
+  assert.doesNotMatch(joined, /INSPECTION_NOTE_MUST_NOT_LEAVE|INSPECTION_OWNER_MUST_NOT_LEAVE/);
   assert.match(joined, /P0301/);
   assert.match(joined, /Misfire detected in cylinder 1/);
   assert.match(joined, /recorded_diagnostic_sessions/);

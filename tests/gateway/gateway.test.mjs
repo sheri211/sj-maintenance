@@ -35,6 +35,41 @@ test("validates the request", async () => {
   assert.equal((await handle(ask("x".repeat(40000)), env, provider)).status, 413);
 });
 
+test("vehicle context is allowlisted, bounded and includes only user-recorded inspection checks", () => {
+  const rawVehicle = {
+    make:"MVM",model:"315",year:"1392",engine:"SQR477F",transmission:"Manual",km:"120000",
+    vin:"VIN_MUST_NOT_LEAVE",plate:"PLATE_MUST_NOT_LEAVE",owner:"OWNER_MUST_NOT_LEAVE",
+    services:[{type:"تعویض روغن",date:"2026-01-01",km:"115000",note:"PRIVATE_SERVICE_NOTE"}],
+    inspections:[{
+      date:"2026-12-20",km:"119000",
+      checks:[{item:"ترمزها",status:"repair"},{item:"لاستیک‌ها",status:"good"}],
+      notes:"PRIVATE_INSPECTION_NOTE",customer:"PRIVATE_CUSTOMER"
+    }]
+  };
+  const input=validate({...good,vehicle:rawVehicle});
+  assert.equal(input.vehicle.make,"MVM");
+  assert.equal(input.vehicle.services.length,1);
+  assert.equal(input.vehicle.inspections[0].checks.length,2);
+  assert.equal("vin" in input.vehicle,false);
+  assert.equal("plate" in input.vehicle,false);
+  assert.equal("owner" in input.vehicle,false);
+  assert.equal("notes" in input.vehicle.inspections[0],false);
+  assert.equal(validate({...good,vehicle:{...rawVehicle,inspections:Array.from({length:4},()=>rawVehicle.inspections[0])}}),null);
+  assert.equal(validate({...good,vehicle:{...rawVehicle,inspections:[{date:"2026-12-20",km:"1",checks:[{item:"ترمز",status:"unknown"}]}]}}),null);
+});
+
+test("vehicle inspection evidence is bounded in the escaped model context", () => {
+  const input=validate({...good,vehicle:{
+    make:"MVM",model:"315",year:"1392",
+    inspections:[{date:"2026-12-20",km:"119000",checks:[{item:"ترمزها",status:"repair"}],notes:"PRIVATE_INSPECTION_NOTE"}]
+  }});
+  const request=buildRequest(env,input);
+  assert.match(request.body.system,/<vehicle>/);
+  assert.match(request.body.system,/ترمزها/);
+  assert.match(request.body.system,/repair/);
+  assert.doesNotMatch(request.body.system,/PRIVATE_INSPECTION_NOTE/);
+});
+
 test("validates and bounds diagnostic-code reference records", () => {
   const valid = validate({
     ...good,

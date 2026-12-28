@@ -128,8 +128,25 @@ function saveToken(token){if(window.SJBridge&&SJBridge.secureAiSave){if(!SJBridg
 /* Only non-identifying vehicle facts leave the device: no plate, VIN, notes or customer data. */
 function vehicleContext(vehicleId){
  const v=data.vehicles.find(x=>x.id===vehicleId);if(!v)return null;
- return {make:String(v.make),model:String(v.model),year:String(v.year||""),engine:String(v.engine||""),transmission:String(v.transmission||""),trim:String(v.trim||""),market:String(v.market||""),km:String(SJGarage.currentKm(v)||""),
-  services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")}))};
+ const inspectionLabels={brakes:"ترمزها",tires:"لاستیک‌ها",lights:"چراغ‌ها",fluids:"مایعات و روغن‌ها",leaks:"نشتی‌ها",battery:"باتری",steering:"فرمان و تعلیق",safety:"تجهیزات ایمنی"};
+ const inspectionStates=new Set(["not_checked","good","monitor","repair"]);
+ const inspections=(Array.isArray(data.inspections)?data.inspections:[])
+  .filter(row=>row&&row.vehicleId===v.id)
+  .slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,3)
+  .map(row=>({
+   date:String(row.date||"").slice(0,32),
+   km:String(row.odometer||"").slice(0,32),
+   checks:Object.entries(row.checks||{})
+    .filter(([key,status])=>inspectionLabels[key]&&inspectionStates.has(status))
+    .slice(0,8).map(([key,status])=>({item:inspectionLabels[key],status}))
+  }));
+ return {
+  make:String(v.make),model:String(v.model),year:String(v.year||""),
+  engine:String(v.engine||""),transmission:String(v.transmission||""),
+  trim:String(v.trim||""),market:String(v.market||""),km:String(SJGarage.currentKm(v)||""),
+  services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")})),
+  inspections
+ };
 }
 const history=[];
 async function askOnline(question,vehicleId,offline,diagnosticSessions){
@@ -138,6 +155,7 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions){
  let token=loadToken();
  /* The signed-in Supabase session is only ever sent to that same Supabase project. */
  if(!token&&typeof cloudConfig==="function"&&cloudConfig().url&&new URL(cloudConfig().url).origin===endpoint.origin)token=(await cloudEnsureSession()).access_token;
+ const selectedVehicle=vehicleContext(vehicleId);
  const knowledge=search(question).slice(0,3).map(h=>({
   id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,
   source:KB.source,verification:"راهنمای عمومی و ویرایشی SJ؛ تأیید اختصاصی سازنده یا خودرو نیست",
@@ -148,10 +166,10 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const response=await fetch(endpoint.href,{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
-   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes,diagnosticSessions,language})});
+   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
-  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions};
+  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[]};
  }finally{clearTimeout(timer)}
 }
 
@@ -213,7 +231,8 @@ async function ask(question){
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
    const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
    const sessionEvidence=(result.diagnosticSessions||[]).map((s,i)=>'<li>جلسه '+(i+1)+' · '+esc(s.startedAt||"زمان نامشخص")+' · وضعیت: '+esc(s.status||"unknown")+' · کدهای ثبت‌شده: '+esc((s.dtcCodes||[]).join(", ")||"ندارد")+' · نمونه‌های تاریخی: '+esc((s.liveSamples||[]).length)+'</li>').join("");
-   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"");
+   const inspectionEvidence=(result.inspectionEvidence||[]).map((record,i)=>'<li>بازرسی '+(i+1)+' · '+esc(record.date||"تاریخ نامشخص")+' · '+esc(record.km||"کیلومتر نامشخص")+' · '+(record.checks||[]).map(check=>esc(check.item)+": "+esc(check.status)).join("، ")+'</li>').join("");
+   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"")+(inspectionEvidence?'<div class="src"><strong>چک‌لیست‌های بازرسی ثبت‌شده توسط کاربر (نه اندازه‌گیری مستقل)</strong><ul>'+inspectionEvidence+'</ul></div>':"");
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));

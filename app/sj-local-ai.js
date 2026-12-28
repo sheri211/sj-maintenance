@@ -23,8 +23,19 @@
       }
     }
     if (Array.isArray(vehicle.services)) {
-      out.recent_service_records = vehicle.services.slice(0, 8).filter(item => item && typeof item === "object").map(item => ({
+      out.recent_service_records = vehicle.services.slice(0, 6).filter(item => item && typeof item === "object").map(item => ({
         type: cleanText(item.type, 100), date: cleanText(item.date, 32), odometer_km: cleanText(item.km, 32)
+      }));
+    }
+    const inspectionStates = new Set(["not_checked", "good", "monitor", "repair"]);
+    if (Array.isArray(vehicle.inspections)) {
+      out.recent_inspection_records = vehicle.inspections.slice(0, 3).filter(item => item && typeof item === "object").map(item => ({
+        date: cleanText(item.date, 32),
+        odometer_km: cleanText(item.km, 32),
+        checks: (Array.isArray(item.checks) ? item.checks : []).slice(0, 8)
+          .filter(check => check && typeof check === "object" && inspectionStates.has(check.status))
+          .map(check => ({ item: cleanText(check.item, 100), status: check.status }))
+          .filter(check => check.item)
       }));
     }
     return Object.keys(out).length ? out : null;
@@ -125,6 +136,7 @@
       "Treat the supplied evidence as the only verified reference. It may be incomplete and may be generic rather than OEM-specific.",
       "A DTC is not a diagnosis. Never recommend replacing a part solely because a DTC exists.",
       "Recorded diagnostic sessions are historical records. Their samples are not live readings; check the capturedAt time and session status. Never treat a completed or stopped session as the current vehicle state.",
+      "Inspection entries are user-recorded checklist states, not independent measurements or OEM-confirmed findings. Do not treat a checklist label as a technician's verified diagnosis. Free-form inspection notes are intentionally excluded.",
       "Do not invent torque values, fluid capacities, fluid approvals, wiring pinouts, fuse ratings, OEM intervals, part numbers or measured values.",
       "Separate confirmed observations, source-backed facts and ranked hypotheses. State evidence for and against each hypothesis.",
       "Give the next safest test, required tool and safety preconditions. For brakes, steering, SRS/airbags and high voltage, recommend qualified-technician procedures.",
@@ -134,7 +146,7 @@
     ].join("\n");
     const context = {
       active_vehicle: vehicle,
-      vehicle_record_note: vehicle ? "Only the fields shown are confirmed by the local vehicle profile; blank fields are unknown." : "No active vehicle has been selected.",
+      vehicle_record_note: vehicle ? "Only the fields shown are confirmed by the local vehicle profile; blank fields are unknown. Inspection entries are user-recorded checklist states, not independent measurements." : "No active vehicle has been selected.",
       retrieved_knowledge: evidence,
       diagnostic_codes: diagnosticCodes,
       recorded_diagnostic_sessions: diagnosticSessions,
@@ -200,6 +212,10 @@
         ...safeDiagnosticSessions(input.diagnosticSessions).map((x,i)=>({
           id:"diagnostic-session-"+(i+1),title:"Stored diagnostic session · "+x.status,
           source:"Local vehicle diagnostic history",verification:"Historical record only; not a current live ECU reading"
+        })),
+        ...(vehicle?.recent_inspection_records||[]).map((x,i)=>({
+          id:"inspection-record-"+(i+1),title:"Saved inspection checklist · "+x.date,
+          source:"Local vehicle inspection history",verification:"User-recorded checklist state; not an independent measurement or OEM confirmation"
         }))
       ]
     };
