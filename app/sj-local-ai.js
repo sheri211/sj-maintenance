@@ -59,7 +59,11 @@
       payload = await localRequest("/api/tags");
     }
     const rows = Array.isArray(payload && payload.models) ? payload.models : [];
-    return rows.map(row => ({
+    return rows.filter(row => {
+      const name = String(row.name || row.model || "");
+      // Ollama cloud models are not accepted in the local-only provider.
+      return name && !/:cloud(?:$|:)/i.test(name) && !row.remote_host;
+    }).map(row => ({
       name: cleanText(row.name || row.model, 160),
       size: Number(row.size || 0),
       modifiedAt: cleanText(row.modified_at || "", 80)
