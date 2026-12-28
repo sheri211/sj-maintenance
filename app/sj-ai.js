@@ -95,20 +95,25 @@ function vehicleContext(vehicleId){
   services:data.services.filter(s=>s.vehicleId===v.id).sort((a,b)=>String(b.date).localeCompare(a.date)).slice(0,6).map(s=>({type:String(s.type),date:String(s.date||""),km:String(s.odometer||"")}))};
 }
 const history=[];
-async function askOnline(question,vehicleId){
+async function askOnline(question,vehicleId,offline){
  const cfg=config(),endpoint=new URL(cfg.endpoint);
  if(endpoint.protocol!=="https:")throw Error("آدرس سرور باید https باشد.");
  let token=loadToken();
  /* The signed-in Supabase session is only ever sent to that same Supabase project. */
  if(!token&&typeof cloudConfig==="function"&&cloudConfig().url&&new URL(cloudConfig().url).origin===endpoint.origin)token=(await cloudEnsureSession()).access_token;
- const knowledge=search(question).slice(0,3).map(h=>({title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice}));
+ const knowledge=search(question).slice(0,3).map(h=>({
+  id:h.entry.id,title:h.entry.title,level:h.entry.level,causes:h.entry.causes,checks:h.entry.checks,advice:h.entry.advice,
+  source:KB.source,verification:"راهنمای عمومی و ویرایشی SJ؛ تأیید اختصاصی سازنده یا خودرو نیست",
+  provenance:{publisher:"SJ Maintenance editorial knowledge base",revision:KB.version,market_scope:"general; market unspecified",vehicle_fitment:"not vehicle-specific",verification_state:"editorial-general-not-OEM"}
+ }));
+ const diagnosticCodes=await enrichDtcEvidence(offline?.codes||[]);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const response=await fetch(endpoint.href,{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
-   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:vehicleContext(vehicleId),knowledge,language})});
+   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes,language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
-  return body;
+  return {...body,diagnosticEvidence:diagnosticCodes};
  }finally{clearTimeout(timer)}
 }
 
@@ -163,10 +168,11 @@ async function ask(question){
  if(cfg.online&&cfg.endpoint){
   const wait=bubble("bot","<p>در حال فکر کردن…</p>");
   try{
-   const result=await askOnline(question,vehicleId);
+   const result=await askOnline(question,vehicleId,offline);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
-   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>';
+   const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
+   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"");
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));
