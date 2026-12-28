@@ -52,6 +52,9 @@ class CoreBackupTests(unittest.TestCase):
         self.assertIn("const validatedRemote=validateCoreBackupData(remote.payload)", handler)
         self.assertIn("cloudPersistLocalData(validatedRemote)", handler)
         self.assertIn("cloudSaveBaseline(s.user.id", handler)
+        self.assertLess(handler.index("cloudEnsureSession()"), handler.index("cloudAssertCurrentAccount(s.user.id)"))
+        self.assertLess(handler.index("cloudAssertCurrentAccount(s.user.id)"), handler.index("cloudReadRemote(s.user.id)"))
+        self.assertLess(handler.index("cloudReadRemote(s.user.id)"), handler.index("validateCoreBackupData(remote.payload)"))
         self.assertLess(handler.index("validateCoreBackupData(remote.payload)"), handler.index("cloudPersistLocalData(validatedRemote)"))
         self.assertIn("return {payload:validateCoreBackupData(row.payload),updated_at:row.updated_at}", js)
 
