@@ -55,6 +55,15 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn("localStorage.setItem(CLOUD_OWNER_KEY,s.user.id)", download)
         self.assertIn("همه داده‌های محلی به حساب فعلی ارسال می‌شوند", upload)
 
+    def test_manual_upload_and_restore_abort_when_active_account_changes(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function cloudAssertCurrentAccount(userId)", app)
+        upload = app[app.index('$("cloudUpload").onclick='):app.index('$("cloudDownload").onclick=')]
+        download = app[app.index('$("cloudDownload").onclick='):app.index('window.addEventListener("online"')]
+        self.assertGreaterEqual(upload.count("cloudAssertCurrentAccount(s.user.id)"), 3)
+        self.assertGreaterEqual(download.count("cloudAssertCurrentAccount(s.user.id)"), 2)
+        self.assertLess(upload.index("cloudAssertCurrentAccount(s.user.id)"), upload.index("cloudReadRemote(s.user.id)"))
+
     def test_preflight_returns_do_not_leave_the_sync_mutex_locked(self):
         app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         sync = app[app.index("async function cloudRunSync("):app.index("function cloudScheduleSync()")]
