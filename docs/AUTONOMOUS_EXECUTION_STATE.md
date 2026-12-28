@@ -1,9 +1,9 @@
-# SJ Maintenance — Autonomous Execution State
+﻿# SJ Maintenance â€” Autonomous Execution State
 
 **Checkpoint date:** 2026-12-28  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Branch:** `feature/automotive-ai-core`  
-**PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged  
+**PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) â€” open, not merged  
 **Latest verified implementation HEAD before this checkpoint:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`  
 **Documentation-only branch head at the latest checkpoint:** `04104976018c575cc9d4719dc2b3c4b286d70b2f`
 
@@ -136,3 +136,16 @@ git merge --ff-only FETCH_HEAD
 ```
 
 Never reset, clean, rebase destructively or overwrite uncommitted local work.
+
+
+# Current session verification (2026-12-28)
+The offline Node.js fixture tests and live API connectivity were verified in this execution session.
+
+**JavaScript/Node.js test results:**  
+- `tests/sj-api-integration.test.cjs`: 10 tests, 10 passed (mock server fixture validation)  
+- `tests/cloud-sync.test.cjs`: 12 tests, 12 passed (cloud backup/sync scenario testing)  
+- `tests/live/nhtsa-api.smoke.test.mjs`: 3 tests, 3 passed (live NHTSA API connectivity verified):  
+  - vPIC partial-VIN decode: **passed**  
+  - recalls-by-vehicle: **passed**  
+  - complaints-by-vehicle: **passed**  
+These results contradict earlier CI observations of timeouts and HTTP 504 errors.
