@@ -2,3 +2,16 @@ __pycache__/
 *.py[cod]
 data/*.sqlite
 data/*.sqlite-journal
+
+app/src/main/assets/
+app/src/main/res/mipmap-nodpi/
+build/
+app/build/
+.gradle/
+node_modules/
+dist/
+desktop/web/
+desktop/dist/
+desktop/node_modules/
+ios/web/
+ios/*.xcodeproj/

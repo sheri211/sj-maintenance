@@ -1,0 +1,35 @@
+import json
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "app"
+
+
+class PwaAssetsTests(unittest.TestCase):
+    def test_manifest_declares_installable_scoped_web_app(self):
+        manifest = json.loads((APP / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["start_url"], "./index.html")
+        self.assertEqual(manifest["scope"], "./")
+        self.assertEqual(manifest["display"], "standalone")
+        self.assertEqual(manifest["icons"][0]["src"], "./icon.webp")
+        self.assertEqual(manifest["icons"][0]["type"], "image/webp")
+
+    def test_html_links_manifest_and_registers_service_worker(self):
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        self.assertIn('rel="manifest" href="manifest.webmanifest"', html)
+        self.assertIn('navigator.serviceWorker.register("./sw.js")', js)
+
+    def test_service_worker_caches_only_app_shell_and_skips_api(self):
+        sw = (APP / "sw.js").read_text(encoding="utf-8")
+        for path in ('"./index.html"', '"./styles.css"', '"./app.js"', '"./manifest.webmanifest"', '"./icon.webp"'):
+            with self.subTest(path=path):
+                self.assertIn(path, sw)
+        self.assertIn('url.pathname.includes("/api/")', sw)
+        self.assertNotIn("caches.put(request, await response.json())", sw)
+
+
+if __name__ == "__main__":
+    unittest.main()

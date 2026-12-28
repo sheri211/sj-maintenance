@@ -1,0 +1,41 @@
+name: Backend PostgreSQL integration
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'tests/test_supabase_core_migration.py'
+      - '.github/workflows/backend-integration.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'tests/test_supabase_core_migration.py'
+      - '.github/workflows/backend-integration.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-migrations-and-rls:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start preinstalled PostgreSQL 16
+        run: |
+          psql --version
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb sj_test
+      - name: Bootstrap minimal Supabase auth roles for integration tests
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/bootstrap_supabase.sql
+      - name: Apply legacy per-user backup migration
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/001_sj_user_backups.sql
+      - name: Apply SJ core multi-tenant migration
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
+      - name: Verify core migration can be safely re-applied
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
+      - name: Run static schema policy tests
+        run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
+      - name: Verify tenant isolation, billing boundaries and diagnostic history
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_core_rls_integration.sql

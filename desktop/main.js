@@ -1,0 +1,87 @@
+/* Hardened desktop shell for Windows, macOS and Linux. The UI is the shared web app served over sj://app. */
+const { app, BrowserWindow, Menu, ipcMain, net, protocol, safeStorage, session, shell } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const WEB = path.join(__dirname, "web");
+const ORIGIN = "sj://app/";
+const MAX_DATA = 20 * 1024 * 1024;
+
+protocol.registerSchemesAsPrivileged([{ scheme: "sj", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+const dataFile = () => path.join(app.getPath("userData"), "sj-data.enc");
+const trusted = event => Boolean(event.senderFrame?.url.startsWith(ORIGIN));
+
+/* Encryption key is held by the OS (DPAPI, Keychain, Secret Service). Without a real keyring we do not claim encryption. */
+function encryptionAvailable() {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  return !(process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text");
+}
+
+ipcMain.on("sj:secure", event => {
+  /* Once an encrypted file exists we never fall back to plain storage, so it cannot be silently replaced. */
+  event.returnValue = trusted(event) && (fs.existsSync(dataFile()) || encryptionAvailable());
+});
+ipcMain.on("sj:load", event => {
+  try {
+    if (!trusted(event)) throw new Error("untrusted sender");
+    const data = fs.existsSync(dataFile()) ? safeStorage.decryptString(fs.readFileSync(dataFile())) : "";
+    event.returnValue = { ok: true, data };
+  } catch {
+    event.returnValue = { ok: false, error: "حافظه امن قابل خواندن نیست." };
+  }
+});
+ipcMain.on("sj:save", (event, text) => {
+  try {
+    if (!trusted(event) || typeof text !== "string" || text.length > MAX_DATA || !encryptionAvailable()) throw new Error("rejected");
+    const file = dataFile();
+    fs.writeFileSync(file + ".tmp", safeStorage.encryptString(text), { mode: 0o600 });
+    if (fs.existsSync(file)) fs.copyFileSync(file, file + ".previous");
+    fs.renameSync(file + ".tmp", file);
+    event.returnValue = true;
+  } catch (error) {
+    console.error("secure save failed", error.message);
+    event.returnValue = false;
+  }
+});
+
+function serve(request) {
+  const url = new URL(request.url);
+  const file = path.join(WEB, decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
+  if (url.host !== "app" || !file.startsWith(WEB + path.sep) || !fs.existsSync(file)) return new Response("Not found", { status: 404 });
+  return net.fetch(pathToFileURL(file).toString());
+}
+
+const openExternal = url => { if (url.startsWith("https://")) shell.openExternal(url); };
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 380, minHeight: 600,
+    backgroundColor: "#07080a", title: "SJ Maintenance", autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: "deny" }; });
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(ORIGIN)) { event.preventDefault(); openExternal(url); }
+  });
+  window.loadURL(ORIGIN + "index.html");
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", () => { const [window] = BrowserWindow.getAllWindows(); if (window) { window.restore(); window.focus(); } });
+  app.whenReady().then(() => {
+    protocol.handle("sj", serve);
+    const allowed = new Set(["clipboard-sanitized-write"]);
+    session.defaultSession.setPermissionRequestHandler((contents, permission, done) => done(allowed.has(permission)));
+    session.defaultSession.setPermissionCheckHandler((contents, permission) => allowed.has(permission));
+    /* The spell checker would download dictionaries from a third party. */
+    session.defaultSession.setSpellCheckerEnabled(false);
+    /* macOS needs an application menu for copy, paste and quit shortcuts. */
+    Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);
+    createWindow();
+    app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+  });
+  app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+}

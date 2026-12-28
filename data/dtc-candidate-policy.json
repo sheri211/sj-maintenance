@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "policy": "Research candidates with unresolved provenance or redistribution rights remain excluded from every distributable SJ Maintenance data bundle.",
+  "candidates": [
+    {
+      "source_id": "driveforge_vehicle_db",
+      "repository": "https://github.com/driveforgelabs/vehicle-db",
+      "pinned_commit": "f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7",
+      "repository_license": "MIT",
+      "source_layout": "generic and per-make DTC TSV files; module-name TSV",
+      "upstream_origin": "https://github.com/Wal33D/dtc-database",
+      "upstream_origin_revision": "04c43d7",
+      "observed_row_source_value": "upstream:wal33d/dtc-database@04c43d7",
+      "status": "quarantined",
+      "distribution_enabled": false,
+      "reason": [
+        "The candidate repository's LEGAL.md explicitly says the originating collection of the inherited descriptions is undocumented.",
+        "Its legal notes classify manufacturer tables as higher risk and flag some Audi cause-list text as potentially copied repair text.",
+        "The MIT license in the candidate repository does not resolve third-party rights or source authority for inherited records."
+      ],
+      "required_to_clear": [
+        "Written clarification covering the origin and redistribution rights of the inherited DTC descriptions and database contents.",
+        "Record-level originating URL/document, revision/date, license and transformation evidence.",
+        "Independent cross-check against an official manufacturer or regulatory source for each proposed OEM-specific definition.",
+        "Exact manufacturer/model/generation/year/market applicability where the record claims vehicle-specific behaviour.",
+        "Do not treat paraphrasing or translating an uncertain record as a provenance or rights cure."
+      ],
+      "evidence_urls": [
+        "https://github.com/driveforgelabs/vehicle-db/blob/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/LEGAL.md",
+        "https://github.com/driveforgelabs/vehicle-db/blob/f8900a7ec7f29a33d25a4d0fadb6d3a37e4760f7/THIRD_PARTY_NOTICES.md",
+        "https://github.com/Wal33D/dtc-database/issues/1",
+        "https://saemobilus.sae.org/standards/j2012_202509-diagnostic-trouble-code-definitions"
+      ]
+    }
+  ]
+}
