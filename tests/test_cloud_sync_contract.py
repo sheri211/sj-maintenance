@@ -81,6 +81,15 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn('if(!base.startsWith("https://"))', auth_fetch)
         self.assertIn("fetch(base+path", auth_fetch)
 
+    def test_manual_restore_does_not_overwrite_local_edits_during_network_fetch(self):
+        app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        download = app[app.index('$("cloudDownload").onclick='):app.index('window.addEventListener("online"')]
+        self.assertIn("const localFingerprintBefore=SJCloudSyncCore.fingerprint(data)", download)
+        self.assertIn("SJCloudSyncCore.fingerprint(data)!==localFingerprintBefore", download)
+        self.assertLess(download.index("localFingerprintBefore"), download.index("cloudEnsureSession()"))
+        self.assertLess(download.index("SJCloudSyncCore.fingerprint(data)!==localFingerprintBefore"), download.index("cloudPersistLocalData(validatedRemote)"))
+        self.assertIn("بازیابی برای جلوگیری از حذف تغییرات متوقف شد", download)
+
     def test_revision_migration_is_database_owned(self):
         migration = (ROOT / "backend" / "supabase" / "migrations" / "003_sj_backup_revision.sql").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "backend-integration.yml").read_text(encoding="utf-8")
