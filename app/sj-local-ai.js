@@ -22,6 +22,11 @@
         out[key] = cleanText(vehicle[key], 120);
       }
     }
+    if (Array.isArray(vehicle.services)) {
+      out.recent_service_records = vehicle.services.slice(0, 8).map(item => ({
+        type: cleanText(item.type, 100), date: cleanText(item.date, 32), odometer_km: cleanText(item.km, 32)
+      }));
+    }
     return Object.keys(out).length ? out : null;
   }
 
@@ -106,7 +111,8 @@
   }
 
   async function chat(input) {
-    const model = cleanText(input && input.model, 160).trim();
+    input = input && typeof input === "object" ? input : {};
+    const model = cleanText(input.model, 160).trim();
     if (!model) throw new Error("ابتدا یک مدل محلی از فهرست Ollama انتخاب کن.");
     const models = await listModels();
     if (!models.some(row => row.name === model)) {
