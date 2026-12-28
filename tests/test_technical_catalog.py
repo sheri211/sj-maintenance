@@ -116,6 +116,7 @@ class TechnicalCatalogTests(unittest.TestCase):
         record["data"] = []
         record["record_type"] = []
         record["distribution"] = []
+        record["vehicle_applicability"]["fitment_status"] = []
         errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
         self.assertTrue(any("unsupported record_type" in error for error in errors))
         self.assertTrue(any("invalid distribution state" in error for error in errors))

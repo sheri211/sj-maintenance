@@ -90,7 +90,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
     fitment = app.get("fitment_status")
     if not isinstance(fitment, str) or fitment not in {"exact_oem", "manufacturer_bulletin", "verified_secondary", "partial_match", "generic_reference", "unverified"}:
         errors.append(f"{where}: invalid fitment_status")
-    if record_type in EXACT_TYPES and not _has_exact_configuration(app):
+    if isinstance(record_type, str) and record_type in EXACT_TYPES and not _has_exact_configuration(app):
         errors.append(f"{where}: {record_type} needs generation, platform_code, engine_code or transmission_code for exact applicability")
 
     source = record.get("source")
@@ -135,7 +135,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: source registry must explicitly approve redistribution for this content")
         if vstatus != "verified":
             errors.append(f"{where}: shippable record must be independently verified")
-        if record_type in EXACT_TYPES and fitment not in EXACT_FITMENT:
+        if isinstance(record_type, str) and record_type in EXACT_TYPES and (not isinstance(fitment, str) or fitment not in EXACT_FITMENT):
             errors.append(f"{where}: shippable technical data requires verified exact fitment")
         record_data = record.get("data")
         if record_type == "dtc_definition" and isinstance(record_data, dict) and record_data.get("diagnostic_scope") == "manufacturer_specific":
@@ -169,7 +169,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         "exploded_view": ("catalog_group", "illustration_id", "asset_sha256", "asset_license", "parts"),
         "parts_fitment": ("part_number", "manufacturer", "fitment_key", "supersessions", "fitment_constraints"),
     }
-    if record_type in required_by_type:
+    if isinstance(record_type, str) and record_type in required_by_type:
         for key in required_by_type[record_type]:
             if key not in data or data[key] is None or data[key] == "":
                 errors.append(f"{where}: data.{key} is required for {record_type}")
