@@ -3,6 +3,7 @@ const { app, BrowserWindow, Menu, ipcMain, net, protocol, safeStorage, session, 
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { isLocalOllamaModel, hasInstalledLocalModel } = require("./local-ai-policy");
 
 const WEB = path.join(__dirname, "web");
 const ORIGIN = "sj://app/";
@@ -97,7 +98,7 @@ async function ollamaRequest(path, init = {}) {
 ipcMain.handle("sj:local-ai-models", async event => {
   if (!trusted(event)) throw new Error("untrusted sender");
   const payload = await ollamaRequest("/api/tags");
-  return { models: (Array.isArray(payload.models) ? payload.models : []).map(row => ({
+  return { models: (Array.isArray(payload.models) ? payload.models : []).filter(isLocalOllamaModel).map(row => ({
     name: String(row.name || row.model || "").slice(0, 160),
     size: Number(row.size || 0),
     modified_at: String(row.modified_at || "").slice(0, 80)
@@ -116,8 +117,7 @@ ipcMain.handle("sj:local-ai-chat", async (event, input) => {
     }
   }
   const available = await ollamaRequest("/api/tags");
-  const installed = (Array.isArray(available.models) ? available.models : []).some(row =>
-    String(row.name || row.model || "") === model);
+  const installed = hasInstalledLocalModel(available.models, model);
   if (!installed) throw new Error("مدل انتخاب‌شده در Ollama نصب نیست.");
   const payload = await ollamaRequest("/api/chat", {
     method: "POST",
