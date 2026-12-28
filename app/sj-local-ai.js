@@ -69,6 +69,14 @@
   function buildMessages(input) {
     const language = input.language === "en" ? "English" : "Persian";
     const vehicle = safeVehicle(input.vehicle);
+    const diagnosticCodes = (Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(item => ({
+      code: cleanText(item.code, 12),
+      description: cleanText(item.title, 240),
+      system: cleanText(item.system, 100),
+      generic_standard: Boolean(item.generic),
+      source: cleanText(item.source || "OBDex generic OBD-II / SJ code catalogue", 240),
+      interpretation_note: "A trouble-code description is not a confirmed diagnosis."
+    }));
     const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
       id: cleanText(item.id || "KB-" + (index + 1), 80),
       title: cleanText(item.title, 240),
@@ -96,6 +104,7 @@
       active_vehicle: vehicle,
       vehicle_record_note: vehicle ? "Only the fields shown are confirmed by the local vehicle profile; blank fields are unknown." : "No active vehicle has been selected.",
       retrieved_knowledge: evidence,
+      diagnostic_codes: diagnosticCodes,
       recent_conversation: (Array.isArray(input.history) ? input.history : []).slice(-MAX_HISTORY).map(message => ({
         role: message.role === "assistant" ? "assistant" : "user",
         content: cleanText(message.content, 900)
