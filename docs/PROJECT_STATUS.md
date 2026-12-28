@@ -98,3 +98,24 @@ Never put keystores, passwords, API keys, VINs, user records or personal backups
 ## Historical notes
 
 Sections and reports below this point in earlier project snapshots described builds 1.4.x, the original development branch and the earlier Draft PR #1. They are retained for audit history only; the current branch, merged PR, preview artifact and release blockers are recorded above.
+
+
+## Current hardening branch — automatic cloud backup and diagnostic history
+
+**Branch:** `feature/automatic-cloud-sync`  
+**Latest implementation source at this update:** `1fa1557b8c593689596703c14e9879d75cd860c6`  
+**State:** implementation and CI validation in progress; not yet merged into `main`.
+
+Changes on this branch:
+- Added a conflict-aware cloud backup core with 9 Node tests. It detects local-only and remote-only edits, uses compare-and-swap revision updates, and refuses to overwrite when both sides changed.
+- Added Supabase client behavior for active-app auto-sync after local saves, network reconnect and app resume, with approximate 25-second polling while the app remains open and online.
+- Added migration 003 to make the backup revision timestamp database-owned, plus a PostgreSQL integration test for revision advancement.
+- Added a selected-vehicle OBD session record with exact timestamps, four currently implemented generic PID snapshots, DTC read event and selected generic Mode 02 Freeze Frame event.
+- Added CI fixture tests for recording logic. These use mocked ELM responses and are not physical adapter or vehicle validation.
+- Added the cloud-sync script to the shared asset packager and PWA service-worker shell; this is required for Android/Web/Electron/iOS builds to load the new module.
+
+Limitations that remain:
+- Sync requires an owner-controlled Supabase project, the public anon key, and migrations 001 + 003. No production project is provisioned by the repository. Active-app polling is not a guaranteed background daemon while the OS suspends the app.
+- Core backup JSON in Supabase is protected by HTTPS and user-scoped RLS, but is not end-to-end encrypted by this app. Technical-library PDFs/images are not included in automatic sync.
+- Simultaneous offline edits on both devices are surfaced as a conflict; they are not merged record-by-record automatically. An explicit user choice is required.
+- The diagnostic code path remains generic ELM327 OBD-II on Android. It does not add ABS/SRS/TCM or UDS manufacturer-specific scanning.
