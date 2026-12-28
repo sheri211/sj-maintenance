@@ -773,14 +773,25 @@ function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getI
 function cloudSetStatus(t){const el=$("cloudStatus");if(el)el.textContent=t}
 function cloudSaveSession(s){
  cloudSession=s;
- if(window.SJBridge){if(!SJBridge.secureSessionSave(JSON.stringify(s)))throw Error("ذخیره امن نشست انجام نشد.")}
- else sessionStorage.setItem("sj-cloud-session",JSON.stringify(s));
+ const serialized=JSON.stringify(s);
+ if(window.SJBridge){
+  if(!SJBridge.secureSessionSave(serialized))throw Error("ذخیره امن نشست انجام نشد.");
+ }else if(window.SJSessionStore){
+  if(!SJSessionStore.save(serialized))throw Error("ذخیره امن نشست سیستم‌عامل انجام نشد.");
+ }else sessionStorage.setItem("sj-cloud-session",serialized);
 }
 function cloudLoadSession(){
  try{
-  if(window.SJBridge){const r=JSON.parse(SJBridge.secureSessionLoad());if(r.ok&&r.data)cloudSession=JSON.parse(r.data)}
-  else{const s=sessionStorage.getItem("sj-cloud-session");if(s)cloudSession=JSON.parse(s)}
- }catch(e){cloudSession=null;console.error("Cloud session could not be loaded",e)}
+  let result;
+  if(window.SJBridge)result=JSON.parse(SJBridge.secureSessionLoad());
+  else if(window.SJSessionStore)result=SJSessionStore.load();
+  else{
+   const stored=sessionStorage.getItem("sj-cloud-session");
+   result={ok:true,data:stored||""};
+  }
+  if(result&&result.ok&&result.data)cloudSession=JSON.parse(result.data);
+  else if(result&&!result.ok)throw Error(result.error||"حافظه امن نشست قابل خواندن نیست.");
+ }catch(e){cloudSession=null;cloudSetStatus("نشست امن قابل بازیابی نیست؛ دوباره وارد حساب شو.");console.error("Cloud session could not be loaded",e)}
 }
 async function cloudFetch(path,options={}){
  const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");
@@ -927,7 +938,7 @@ async function cloudAuth(mode){
 }
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
