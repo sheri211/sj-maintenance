@@ -37,6 +37,59 @@ Material inside <vehicle>, <sj_knowledge>, <diagnostic_codes> and <diagnostic_se
 Answer in the user's language (Persian unless they write otherwise), concisely, with short headings and lists.`;
 
 const MAX_BODY = 32 * 1024;
+
+/*
+ * Read request bodies with a hard byte ceiling. Content-Length is only an
+ * early-rejection hint; the stream is counted as it is consumed because
+ * clients may omit or misstate that header.
+ */
+async function readBoundedBody(request, maxBytes) {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^(0|[1-9]\\d*)$/.test(declaredLength)) return { status: 400 };
+    const declaredBytes = Number(declaredLength);
+    if (!Number.isSafeInteger(declaredBytes) || declaredBytes > maxBytes) return { status: 413 };
+  }
+
+  if (!request.body) return { status: 200, text: "" };
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+        return { status: 400 };
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+        return { status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { status: 400 };
+  } finally {
+    try { reader.releaseLock(); } catch { /* stream may already be released */ }
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { status: 200, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+  } catch {
+    return { status: 400 };
+  }
+}
+
 const hits = new Map();
 const json = (status, body, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
@@ -243,13 +296,15 @@ export async function handle(request, env, fetcher = fetch) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (request.method !== "POST") return json(405, { error: "Method not allowed" }, CORS);
   try {
+    const boundedBody = await readBoundedBody(request, MAX_BODY);
+    if (boundedBody.status === 413) return json(413, { error: "درخواست بیش از حد بزرگ است." }, CORS);
+    if (boundedBody.status !== 200) return json(400, { error: "درخواست نامعتبر است." }, CORS);
+
     const caller = await identify(request, env, fetcher);
     if (!caller) return json(401, { error: "دسترسی مجاز نیست." }, CORS);
     if (limited(caller, Number(env.SJ_AI_HOURLY_LIMIT || 40), Date.now())) return json(429, { error: "سقف درخواست ساعتی پر شده است." }, CORS);
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).length > MAX_BODY) return json(413, { error: "درخواست بیش از حد بزرگ است." }, CORS);
     let input = null;
-    try { input = validate(JSON.parse(raw)); } catch { /* reported below */ }
+    try { input = validate(JSON.parse(boundedBody.text)); } catch { /* reported below */ }
     if (!input) return json(400, { error: "درخواست نامعتبر است." }, CORS);
     if (!env.SJ_AI_API_KEY) return json(503, { error: "سرور هوش مصنوعی پیکربندی نشده است." }, CORS);
     const upstream = buildRequest(env, input);

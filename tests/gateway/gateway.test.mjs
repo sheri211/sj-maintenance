@@ -35,6 +35,32 @@ test("validates the request", async () => {
   assert.equal((await handle(ask("x".repeat(40000)), env, provider)).status, 413);
 });
 
+test("bounds streamed request bodies even when Content-Length is absent", async () => {
+  let chunksSent = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (chunksSent === 2) {
+        controller.close();
+        return;
+      }
+      chunksSent += 1;
+      controller.enqueue(new TextEncoder().encode("x".repeat(20 * 1024)));
+    }
+  });
+  const request = new Request("http://x/", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + TOKEN },
+    body: stream,
+    duplex: "half"
+  });
+  assert.equal(request.headers.has("content-length"), false);
+
+  const neverCallProvider = async () => assert.fail("provider must not be called for an oversized body");
+  const response = await handle(request, env, neverCallProvider);
+  assert.equal(response.status, 413);
+  assert.ok(chunksSent <= 2);
+});
+
 test("vehicle context is allowlisted, bounded and includes only user-recorded inspection checks", () => {
   const rawVehicle = {
     make:"MVM",model:"315",year:"1392",engine:"SQR477F",transmission:"Manual",km:"120000",
