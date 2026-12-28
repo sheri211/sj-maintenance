@@ -95,6 +95,7 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /recorded_diagnostic_sessions/);
   assert.match(joined, /RPM: 850 rpm/);
   assert.match(joined, /Historical records for the selected vehicle/);
+  assert.ok(result.evidence.some(item => item.id === "inspection-record-1"));
   assert.doesNotMatch(joined, /VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE|OWNER_MUST_NOT_LEAVE|PRIVATE_NOTE|RAW_MUST_NOT_LEAVE/);
 });
 

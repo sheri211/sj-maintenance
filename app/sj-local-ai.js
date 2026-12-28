@@ -174,6 +174,9 @@
       throw new Error("مدل انتخاب‌شده در Ollama نصب نیست. فهرست مدل‌ها را تازه‌سازی کن.");
     }
     const messages = buildMessages(input || {});
+    // Keep only the allowlisted vehicle context for the evidence summary below.
+    // "vehicle" is local to buildMessages and must not be referenced from chat().
+    const vehicleEvidence = safeVehicle(input.vehicle);
     const payload = {
       model,
       messages,
@@ -213,7 +216,7 @@
           id:"diagnostic-session-"+(i+1),title:"Stored diagnostic session · "+x.status,
           source:"Local vehicle diagnostic history",verification:"Historical record only; not a current live ECU reading"
         })),
-        ...(vehicle?.recent_inspection_records||[]).map((x,i)=>({
+        ...(vehicleEvidence?.recent_inspection_records||[]).map((x,i)=>({
           id:"inspection-record-"+(i+1),title:"Saved inspection checklist · "+x.date,
           source:"Local vehicle inspection history",verification:"User-recorded checklist state; not an independent measurement or OEM confirmation"
         }))
