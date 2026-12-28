@@ -246,3 +246,11 @@ body{background:var(--bg);background-attachment:initial}
  .side{backdrop-filter:none}
  .local-ai-box{padding:12px}
 }
+
+
+/* WCAG AA: explicit navigation contrast in the light theme, independent of theme token inheritance. */
+:root[data-theme="light"] .side .tab{color:#3f4650}
+:root[data-theme="light"] .side .tab:hover{color:#101216}
+:root[data-theme="light"] .side .tab.active{color:#101216;background:#e1e4e9}
+:root[data-theme="dark"] .side .tab{color:#c9ced6}
+:root[data-theme="dark"] .side .tab.active{color:#ffffff;background:#252a33}
