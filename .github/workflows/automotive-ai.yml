@@ -57,10 +57,14 @@ jobs:
       - name: Run gateway, cloud sync and local AI tests
         run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
       - name: Smoke-test live public NHTSA APIs (advisory; never blocks offline quality gates)
+        id: nhtsa_live
         continue-on-error: true
         env:
           SJ_LIVE_API_TESTS: "1"
         run: node --test tests/live/nhtsa-api.smoke.test.mjs
+      - name: Report advisory NHTSA smoke-test failures
+        if: steps.nhtsa_live.outcome == 'failure'
+        run: echo "::warning::At least one live NHTSA smoke check failed after retry. Inspect the preceding test output; external API health does not block the offline quality gate."
       - name: Prepare offline web assets
         run: |
           set -euo pipefail
