@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Fail-closed validation for the provenance-first technical-record catalog."""
 from __future__ import annotations
 
@@ -8,6 +7,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "data" / "technical-records" / "catalog.json"
@@ -25,7 +25,23 @@ LICENSE_STATES = {
     "redistribution_approved", "licensed_private_access", "metadata_only",
     "permission_required", "user_owned_local_only", "unknown",
 }
+VERIFICATION_STATES = {"verified", "partially_verified", "unverified", "rejected", "quarantined", "superseded"}
+DOCUMENT_TYPES = {"service_procedure", "wiring_diagram", "connector_pinout", "fuse_assignment", "exploded_view"}
 SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
+
+SCOPE_BY_RECORD_TYPE = {
+    "engine_spec": "engine_transmission_specs",
+    "transmission_spec": "engine_transmission_specs",
+    "service_procedure": "service_procedures",
+    "fluid_capacity": "service_fluids",
+    "torque_spec": "torque_specs",
+    "pid_definition": "PIDs",
+    "wiring_diagram": "wiring_connectors_fuses",
+    "connector_pinout": "wiring_connectors_fuses",
+    "fuse_assignment": "wiring_connectors_fuses",
+    "exploded_view": "exploded_parts_views",
+    "parts_fitment": "parts_fitment",
+}
 
 
 def _text(value: Any) -> bool:
@@ -46,10 +62,29 @@ def _date(value: Any) -> bool:
         return False
 
 
+def _https_host(value: Any) -> str | None:
+    if not _text(value):
+        return None
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return None
+    return parsed.hostname.lower()
+
+
 def _has_exact_configuration(applicability: dict[str, Any]) -> bool:
     return any(_text(applicability.get(k)) for k in (
         "generation", "platform_code", "engine_code", "transmission_code"
     ))
+
+
+def _expected_scope(record_type: Any, data: dict[str, Any]) -> str | None:
+    if record_type == "dtc_definition":
+        if data.get("diagnostic_scope") == "generic_obd":
+            return "generic_SAE_J2012_DTC"
+        if data.get("diagnostic_scope") == "manufacturer_specific":
+            return "manufacturer_dtc"
+        return None
+    return SCOPE_BY_RECORD_TYPE.get(record_type) if isinstance(record_type, str) else None
 
 
 def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]]) -> list[str]:
@@ -68,11 +103,19 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         return errors
     if record.get("schema_version") != 2:
         errors.append(f"{where}: schema_version must be 2")
-    if not _text(record.get("record_id")):
-        errors.append(f"{where}: record_id is required")
+    record_id = record.get("record_id")
+    if not _text(record_id) or not re.fullmatch(r"[A-Za-z0-9._:-]{8,160}", record_id):
+        errors.append(f"{where}: record_id must be a stable 8-160 character identifier")
+
     record_type = record.get("record_type")
-    if not isinstance(record_type, str) or record_type not in RECORD_TYPES:
+    valid_record_type = isinstance(record_type, str) and record_type in RECORD_TYPES
+    if not valid_record_type:
         errors.append(f"{where}: unsupported record_type {record_type!r}")
+
+    data = record.get("data")
+    if not isinstance(data, dict):
+        errors.append(f"{where}: data must be an object")
+        data = {}
 
     app = record.get("vehicle_applicability")
     if not isinstance(app, dict):
@@ -85,12 +128,19 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
     if not isinstance(year, int) or isinstance(year, bool) or year < 1886 or year > 2200:
         errors.append(f"{where}: model_year_start must be a valid model year")
     year_end = app.get("model_year_end")
-    if year_end is not None and (not isinstance(year_end, int) or isinstance(year_end, bool) or year_end < (year if isinstance(year, int) else 1886)):
-        errors.append(f"{where}: model_year_end must be null or >= model_year_start")
+    if year_end is not None and (
+        not isinstance(year_end, int) or isinstance(year_end, bool)
+        or not isinstance(year, int) or year_end < year or year_end > 2200
+    ):
+        errors.append(f"{where}: model_year_end must be null or within the model-year range")
     fitment = app.get("fitment_status")
-    if not isinstance(fitment, str) or fitment not in {"exact_oem", "manufacturer_bulletin", "verified_secondary", "partial_match", "generic_reference", "unverified"}:
+    valid_fitment = isinstance(fitment, str) and fitment in {
+        "exact_oem", "manufacturer_bulletin", "verified_secondary",
+        "partial_match", "generic_reference", "unverified",
+    }
+    if not valid_fitment:
         errors.append(f"{where}: invalid fitment_status")
-    if isinstance(record_type, str) and record_type in EXACT_TYPES and not _has_exact_configuration(app):
+    if valid_record_type and record_type in EXACT_TYPES and not _has_exact_configuration(app):
         errors.append(f"{where}: {record_type} needs generation, platform_code, engine_code or transmission_code for exact applicability")
 
     source = record.get("source")
@@ -99,17 +149,31 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         source = {}
     source_id = source.get("source_id")
     source_def = registry.get(source_id) if _text(source_id) else None
-    if source_def is None and source_id != "user_import":
+    is_user_import = source_id == "user_import"
+    if source_def is None and not is_user_import:
         errors.append(f"{where}: source_id is not present in data/sources.json")
-    if not str(source.get("source_url", "")).startswith("https://"):
-        errors.append(f"{where}: source_url must be HTTPS")
-    if not isinstance(source.get("license_status"), str) or source.get("license_status") not in LICENSE_STATES:
+    source_host = _https_host(source.get("source_url"))
+    if source_host is None:
+        errors.append(f"{where}: source_url must be a valid HTTPS URL")
+    elif source_def is not None:
+        allowed_hosts = {
+            host for host in (
+                _https_host(source_def.get("url")),
+                _https_host(source_def.get("artifact")),
+            ) if host
+        }
+        if allowed_hosts and source_host not in allowed_hosts:
+            errors.append(f"{where}: source_url host is not registered for this source")
+    license_status = source.get("license_status")
+    if not isinstance(license_status, str) or license_status not in LICENSE_STATES:
         errors.append(f"{where}: invalid source license_status")
     if not _date(source.get("retrieved_at")):
-        errors.append(f"{where}: retrieved_at must be an ISO-8601 timestamp")
+        errors.append(f"{where}: retrieved_at must be a timezone-aware ISO-8601 timestamp")
+
     digest = source.get("content_sha256")
-    document_types = {"service_procedure", "wiring_diagram", "connector_pinout", "fuse_assignment", "exploded_view"}
-    if isinstance(record_type, str) and record_type in document_types and (not isinstance(digest, str) or not SHA256.fullmatch(digest)):
+    if valid_record_type and record_type in DOCUMENT_TYPES and (
+        not isinstance(digest, str) or not SHA256.fullmatch(digest)
+    ):
         errors.append(f"{where}: document-backed records require source.content_sha256")
 
     verification = record.get("verification")
@@ -117,47 +181,80 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         errors.append(f"{where}: verification must be an object")
         verification = {}
     vstatus = verification.get("status")
-    if not isinstance(vstatus, str) or vstatus not in {"verified", "partially_verified", "unverified", "rejected", "quarantined", "superseded"}:
+    if not isinstance(vstatus, str) or vstatus not in VERIFICATION_STATES:
         errors.append(f"{where}: invalid verification.status")
     if not _date(verification.get("reviewed_at")):
-        errors.append(f"{where}: reviewed_at must be an ISO-8601 timestamp")
-    if not _text(verification.get("review_method")):
+        errors.append(f"{where}: reviewed_at must be a timezone-aware ISO-8601 timestamp")
+    review_method = verification.get("review_method")
+    if not _text(review_method):
         errors.append(f"{where}: review_method is required")
 
     distribution = record.get("distribution")
-    if not isinstance(distribution, str) or distribution not in DISTRIBUTION:
+    valid_distribution = isinstance(distribution, str) and distribution in DISTRIBUTION
+    if not valid_distribution:
         errors.append(f"{where}: invalid distribution state")
+
     if distribution == "shippable":
-        registry_status = str((source_def or {}).get("status", ""))
-        if source.get("license_status") != "redistribution_approved":
+        registry_status = (source_def or {}).get("status")
+        if license_status != "redistribution_approved":
             errors.append(f"{where}: shippable record requires explicit redistribution_approved rights")
-        if not registry_status.startswith("approved_for_redistribution"):
-            errors.append(f"{where}: source registry must explicitly approve redistribution for this content")
+        if registry_status != "approved_for_redistribution":
+            errors.append(f"{where}: source registry must explicitly approve redistribution")
+        required_source_evidence = (
+            "publisher", "document_id", "document_revision", "publication_date",
+            "license_name", "license_url", "attribution",
+        )
+        for key in required_source_evidence:
+            if not _text(source.get(key)):
+                errors.append(f"{where}: shippable record requires source.{key}")
+        if not _date(source.get("publication_date") + "T00:00:00Z") if _text(source.get("publication_date")) else True:
+            errors.append(f"{where}: source.publication_date must be YYYY-MM-DD")
+        if not isinstance(digest, str) or not SHA256.fullmatch(digest):
+            errors.append(f"{where}: shippable record requires source.content_sha256")
+        if source_def is not None:
+            if source.get("publisher") != source_def.get("name"):
+                errors.append(f"{where}: source.publisher must match the registered source name")
+            if source.get("license_name") != source_def.get("license"):
+                errors.append(f"{where}: source.license_name must match the registered license")
+            if source.get("license_url") != source_def.get("license_url"):
+                errors.append(f"{where}: source.license_url must match the registered license URL")
+            if source.get("attribution") != source_def.get("attribution"):
+                errors.append(f"{where}: source.attribution must match the registered attribution")
+            scope = source_def.get("scope")
+            expected_scope = _expected_scope(record_type, data) if valid_record_type else None
+            if expected_scope is None or not isinstance(scope, list) or expected_scope not in scope:
+                errors.append(f"{where}: source registry does not authorize the required content scope")
         if vstatus != "verified":
             errors.append(f"{where}: shippable record must be independently verified")
-        if isinstance(record_type, str) and record_type in EXACT_TYPES and (not isinstance(fitment, str) or fitment not in EXACT_FITMENT):
+        if not _text(verification.get("reviewer")):
+            errors.append(f"{where}: shippable record requires a named reviewer")
+        evidence_ids = verification.get("evidence_ids")
+        if not isinstance(evidence_ids, list) or not evidence_ids or any(not _text(x) for x in evidence_ids):
+            errors.append(f"{where}: shippable record requires non-empty evidence_ids")
+        if review_method in {"automated_structure_only", "user_import"}:
+            errors.append(f"{where}: structure checks or user import alone cannot verify shippable technical data")
+        if valid_record_type and record_type in EXACT_TYPES and (
+            not valid_fitment or fitment not in EXACT_FITMENT
+        ):
             errors.append(f"{where}: shippable technical data requires verified exact fitment")
-        record_data = record.get("data")
-        if record_type == "dtc_definition" and isinstance(record_data, dict) and record_data.get("diagnostic_scope") == "manufacturer_specific":
-            if not isinstance(fitment, str) or fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
+        if record_type == "dtc_definition" and data.get("diagnostic_scope") == "manufacturer_specific":
+            if not valid_fitment or fitment not in EXACT_FITMENT or not _has_exact_configuration(app):
                 errors.append(f"{where}: manufacturer-specific DTC needs exact vehicle applicability")
     elif distribution == "local_only":
-        if source.get("license_status") not in {"licensed_private_access", "user_owned_local_only"}:
+        if license_status not in {"licensed_private_access", "user_owned_local_only"}:
             errors.append(f"{where}: local_only requires private-access or user-owned source rights")
+        if is_user_import and license_status != "user_owned_local_only":
+            errors.append(f"{where}: user_import must be classified user_owned_local_only")
     elif distribution == "metadata_only":
-        if source.get("license_status") not in {"metadata_only", "permission_required", "unknown"}:
+        if license_status not in {"metadata_only", "permission_required", "unknown"}:
             errors.append(f"{where}: metadata_only requires metadata/permission/unknown rights")
-    elif distribution == "quarantined" and vstatus != "quarantined":
-        errors.append(f"{where}: quarantined distribution must have verification.status=quarantined")
-
-    data = record.get("data")
-    if not isinstance(data, dict):
-        errors.append(f"{where}: data must be an object")
-        return errors
+    elif distribution == "quarantined":
+        if vstatus != "quarantined":
+            errors.append(f"{where}: quarantined distribution must have verification.status=quarantined")
 
     required_by_type: dict[str, tuple[str, ...]] = {
         "engine_spec": ("engine_code", "displacement_cc", "configuration"),
-        "transmission_spec": ("transmission_code", "transmission_type"),
+        "transmission_spec": ("transmission_code", "transmission_type", "forward_gear_count"),
         "service_procedure": ("operation", "steps", "required_tools", "safety_notes"),
         "fluid_capacity": ("fluid_family", "fluid_specification", "approval_code", "capacity_value", "capacity_unit", "capacity_type", "fill_condition", "filter_included"),
         "torque_spec": ("fastener_location", "thread_size", "torque_nm", "tightening_stages", "fastener_reuse_rule", "lubrication_condition"),
@@ -169,7 +266,7 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         "exploded_view": ("catalog_group", "illustration_id", "asset_sha256", "asset_license", "parts"),
         "parts_fitment": ("part_number", "manufacturer", "fitment_key", "supersessions", "fitment_constraints"),
     }
-    if isinstance(record_type, str) and record_type in required_by_type:
+    if valid_record_type:
         for key in required_by_type[record_type]:
             if key not in data or data[key] is None or data[key] == "":
                 errors.append(f"{where}: data.{key} is required for {record_type}")
@@ -185,11 +282,13 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: forward_gear_count must be > 0")
     elif record_type == "service_procedure":
         steps = data.get("steps")
-        if not isinstance(steps, list) or not steps or any(not isinstance(x, dict) or not _text(x.get("instruction")) for x in steps):
+        if not isinstance(steps, list) or not steps or any(
+            not isinstance(item, dict) or not _text(item.get("instruction")) for item in steps
+        ):
             errors.append(f"{where}: service steps must be non-empty objects with instructions")
         for key in ("required_tools", "safety_notes"):
-            if not isinstance(data.get(key), list):
-                errors.append(f"{where}: {key} must be a list")
+            if not isinstance(data.get(key), list) or not data.get(key):
+                errors.append(f"{where}: {key} must be a non-empty list")
     elif record_type == "fluid_capacity":
         if not _positive_number(data.get("capacity_value")):
             errors.append(f"{where}: capacity_value must be > 0")
@@ -199,26 +298,32 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
             errors.append(f"{where}: capacity_type must distinguish dry fill/service refill/filter change/system capacity")
         if not isinstance(data.get("filter_included"), bool):
             errors.append(f"{where}: filter_included must be boolean")
-        if data.get("fill_condition") == "temperature_controlled" and not isinstance(data.get("temperature_range_c"), list):
-            errors.append(f"{where}: temperature-controlled fill requires temperature_range_c")
+        if data.get("fill_condition") == "temperature_controlled":
+            limits = data.get("temperature_range_c")
+            if not isinstance(limits, list) or len(limits) != 2 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in limits) or limits[0] > limits[1]:
+                errors.append(f"{where}: temperature-controlled fill requires a valid two-value temperature_range_c")
     elif record_type == "torque_spec":
         if not _positive_number(data.get("torque_nm")):
             errors.append(f"{where}: torque_nm must be > 0")
         stages = data.get("tightening_stages")
-        if not isinstance(stages, list) or not stages:
-            errors.append(f"{where}: tightening_stages must be a non-empty list")
+        if not isinstance(stages, list) or not stages or any(not isinstance(x, dict) for x in stages):
+            errors.append(f"{where}: tightening_stages must be a non-empty list of stage objects")
         if not _text(data.get("fastener_reuse_rule")) or not _text(data.get("lubrication_condition")):
             errors.append(f"{where}: fastener reuse and lubrication conditions must be explicit")
     elif record_type == "dtc_definition":
-        if not isinstance(data.get("diagnostic_scope"), str) or data.get("diagnostic_scope") not in {"generic_obd", "manufacturer_specific"}:
+        if data.get("diagnostic_scope") not in {"generic_obd", "manufacturer_specific"}:
             errors.append(f"{where}: diagnostic_scope must distinguish generic from manufacturer-specific")
         for key in ("enable_conditions", "possible_causes", "test_plan"):
             if not isinstance(data.get(key), list):
                 errors.append(f"{where}: data.{key} must be a list")
-        if data.get("diagnostic_scope") == "manufacturer_specific" and (not isinstance(fitment, str) or fitment not in EXACT_FITMENT):
+        if data.get("diagnostic_scope") == "manufacturer_specific" and (
+            not valid_fitment or fitment not in EXACT_FITMENT
+        ):
             errors.append(f"{where}: manufacturer-specific DTC cannot use generic/partial fitment")
+        if data.get("diagnostic_scope") == "generic_obd" and valid_fitment and fitment != "generic_reference":
+            errors.append(f"{where}: generic OBD DTC must be labelled generic_reference")
     elif record_type == "pid_definition":
-        if not isinstance(data.get("mode"), (str, int)) or not isinstance(data.get("response_bytes"), int) or data.get("response_bytes", 0) <= 0:
+        if not isinstance(data.get("mode"), (str, int)) or isinstance(data.get("mode"), bool) or not isinstance(data.get("response_bytes"), int) or isinstance(data.get("response_bytes"), bool) or data.get("response_bytes", 0) <= 0:
             errors.append(f"{where}: PID mode/response_bytes are invalid")
     elif record_type == "wiring_diagram":
         if not SHA256.fullmatch(str(data.get("asset_sha256", ""))):
@@ -244,6 +349,17 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
         if not isinstance(data.get("parts"), list) or not data.get("parts"):
             errors.append(f"{where}: exploded view requires a non-empty parts list")
     elif record_type == "parts_fitment":
+        fitment_key = data.get("fitment_key")
+        if not isinstance(fitment_key, dict):
+            errors.append(f"{where}: fitment_key must be a structured object, not a display string")
+        else:
+            for key in ("make", "model", "model_year", "market"):
+                if not _text(fitment_key.get(key)) and not (
+                    key == "model_year" and isinstance(fitment_key.get(key), int)
+                ):
+                    errors.append(f"{where}: fitment_key.{key} is required")
+            if not any(_text(fitment_key.get(k)) for k in ("engine_code", "transmission_code", "platform_code", "generation")):
+                errors.append(f"{where}: parts fitment requires an engine/transmission/platform/generation constraint")
         if not isinstance(data.get("supersessions"), list) or not isinstance(data.get("fitment_constraints"), list):
             errors.append(f"{where}: supersessions and fitment_constraints must be lists")
 
@@ -251,14 +367,19 @@ def _validate_record(record: Any, index: int, registry: dict[str, dict[str, Any]
 
 
 def validate_catalog(catalog: Any, source_registry: Any) -> list[str]:
-    errors: list[str] = []
     if not isinstance(catalog, dict) or catalog.get("schema_version") != 2:
         return ["catalog schema_version must be 2"]
     records = catalog.get("records")
     if not isinstance(records, list):
         return ["catalog.records must be a list"]
     source_rows = source_registry.get("sources", []) if isinstance(source_registry, dict) else []
-    registry = {x.get("id"): x for x in source_rows if isinstance(x, dict) and _text(x.get("id"))}
+    if not isinstance(source_rows, list):
+        return ["source registry sources must be a list"]
+    registry = {
+        row.get("id"): row for row in source_rows
+        if isinstance(row, dict) and _text(row.get("id"))
+    }
+    errors: list[str] = []
     seen: set[str] = set()
     for i, record in enumerate(records):
         if isinstance(record, dict):

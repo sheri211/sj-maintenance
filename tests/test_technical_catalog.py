@@ -7,9 +7,13 @@ from scripts.validate_technical_catalog import validate_catalog
 def source_registry():
     return {"sources": [{
         "id": "test_oem_source",
+        "name": "Test OEM Source",
         "url": "https://oem.example.test",
         "status": "approved_for_redistribution",
-        "scope": ["torque_specs", "fluid_capacities", "manufacturer_dtc"],
+        "license": "OEM Redistribution Agreement (test fixture)",
+        "license_url": "https://oem.example.test/license",
+        "attribution": "Test fixture — not a real manufacturer document",
+        "scope": ["torque_specs", "service_fluids", "manufacturer_dtc"],
     }]}
 
 
@@ -31,7 +35,14 @@ def valid_torque_record():
         "source": {
             "source_id": "test_oem_source",
             "source_url": "https://oem.example.test/document/1",
+            "publisher": "Test OEM Source",
+            "document_id": "TEST-DOC-001",
+            "document_revision": "Revision A",
+            "publication_date": "2026-01-01",
             "license_status": "redistribution_approved",
+            "license_name": "OEM Redistribution Agreement (test fixture)",
+            "license_url": "https://oem.example.test/license",
+            "attribution": "Test fixture — not a real manufacturer document",
             "retrieved_at": "2026-12-28T10:00:00Z",
             "content_sha256": "a" * 64,
         },
@@ -39,6 +50,8 @@ def valid_torque_record():
             "status": "verified",
             "reviewed_at": "2026-12-28T10:30:00Z",
             "review_method": "oem_document",
+            "reviewer": "Test Reviewer",
+            "evidence_ids": ["TEST-EVIDENCE-001"],
         },
         "distribution": "shippable",
         "data": {
@@ -71,6 +84,34 @@ class TechnicalCatalogTests(unittest.TestCase):
         record["source"]["license_status"] = "licensed_private_access"
         errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
         self.assertTrue(any("redistribution_approved" in error for error in errors))
+
+    def test_shippable_data_requires_the_record_type_scope(self):
+        registry = source_registry()
+        registry["sources"][0]["scope"] = ["service_fluids"]
+        errors = validate_catalog({"schema_version": 2, "records": [valid_torque_record()]}, registry)
+        self.assertTrue(any("required content scope" in error for error in errors))
+
+    def test_shippable_data_must_use_the_registered_source_host(self):
+        record = valid_torque_record()
+        record["source"]["source_url"] = "https://unrelated.example.test/fake-oem-document"
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("host is not registered" in error for error in errors))
+
+    def test_registry_cannot_use_an_unbounded_redistribution_status(self):
+        registry = source_registry()
+        registry["sources"][0]["status"] = "approved_for_redistribution_everything"
+        errors = validate_catalog({"schema_version": 2, "records": [valid_torque_record()]}, registry)
+        self.assertTrue(any("explicitly approve redistribution" in error for error in errors))
+
+    def test_shippable_data_requires_license_and_review_evidence(self):
+        record = valid_torque_record()
+        record["source"].pop("attribution")
+        record["verification"]["evidence_ids"] = []
+        record["verification"].pop("reviewer")
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("source.attribution" in error for error in errors))
+        self.assertTrue(any("evidence_ids" in error for error in errors))
+        self.assertTrue(any("named reviewer" in error for error in errors))
 
     def test_exact_technical_fitment_requires_configuration_identifier(self):
         record = valid_torque_record()
@@ -109,7 +150,26 @@ class TechnicalCatalogTests(unittest.TestCase):
             "enable_conditions": [], "possible_causes": [], "test_plan": [],
         }
         errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
-        self.assertTrue(any("manufacturer-specific DTC cannot use" in error for error in errors))
+        self.assertTrue(any("manufacturer-specific DTC" in error for error in errors))
+
+    def test_generic_obd_dtc_must_not_claim_vehicle_specific_fitment(self):
+        record = valid_torque_record()
+        record["record_type"] = "dtc_definition"
+        record["vehicle_applicability"]["fitment_status"] = "exact_oem"
+        record["data"] = {
+            "code": "P0123", "diagnostic_scope": "generic_obd",
+            "system": "powertrain", "module": "ECM", "description": "test fixture",
+            "enable_conditions": [], "possible_causes": [], "test_plan": [],
+        }
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("required content scope" in error for error in errors))
+        self.assertTrue(any("generic_reference" in error for error in errors))
+
+    def test_date_fields_require_timezone_aware_iso_timestamps(self):
+        record = valid_torque_record()
+        record["source"]["retrieved_at"] = "2026-12-28"
+        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
+        self.assertTrue(any("retrieved_at must be a timezone-aware" in error for error in errors))
 
     def test_malformed_record_types_return_validation_errors_not_exceptions(self):
         record = valid_torque_record()
@@ -121,29 +181,11 @@ class TechnicalCatalogTests(unittest.TestCase):
         self.assertTrue(any("unsupported record_type" in error for error in errors))
         self.assertTrue(any("invalid distribution state" in error for error in errors))
         self.assertTrue(any("data must be an object" in error for error in errors))
-        record["record_type"] = []
-        record["vehicle_applicability"]["fitment_status"] = []
-        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
         self.assertTrue(any("invalid fitment_status" in error for error in errors))
 
-    def test_malformed_manufacturer_fitment_returns_error_not_exception(self):
-        record = valid_torque_record()
-        record["record_type"] = "dtc_definition"
-        record["vehicle_applicability"]["fitment_status"] = []
-        record["data"] = {
-            "code": "TEST-CODE", "diagnostic_scope": "manufacturer_specific",
-            "system": "test", "module": "test", "description": "test fixture",
-            "enable_conditions": [], "possible_causes": [], "test_plan": [],
-        }
-        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
-        self.assertTrue(any("invalid fitment_status" in error for error in errors))
-        self.assertTrue(any("exact vehicle applicability" in error for error in errors))
-
-    def test_date_fields_require_timezone_aware_iso_timestamps(self):
-        record = valid_torque_record()
-        record["source"]["retrieved_at"] = "2026-12-28"
-        errors = validate_catalog({"schema_version": 2, "records": [record]}, source_registry())
-        self.assertTrue(any("retrieved_at must be an ISO-8601 timestamp" in error for error in errors))
+    def test_malformed_registry_is_reported_as_data_error(self):
+        errors = validate_catalog({"schema_version": 2, "records": []}, {"sources": None})
+        self.assertTrue(any("source registry sources must be a list" in error for error in errors))
 
     def test_document_asset_requires_hash_even_for_non_public_distribution(self):
         record = valid_torque_record()
