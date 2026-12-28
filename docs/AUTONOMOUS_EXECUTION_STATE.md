@@ -193,3 +193,67 @@ Do not infer a complete preview or release from in-progress jobs. Live NHTSA, An
 - PR #12 remains open and unmerged. The main branch was not changed.
 - Owner-controlled signing, production Supabase, physical ELM327/vehicle validation, licensed OEM datasets, payment provisioning and independent security/legal reviews remain release gates.
 - This commit improves data-ingestion safety; it does not make SJ Maintenance production-complete.
+
+
+# Superseding execution checkpoint — 2026-12-28 — `3a70c3c`
+
+This checkpoint supersedes earlier "current stage" and exact-head status sections above. The exact branch HEAD for this checkpoint is `3a70c3cbbb9ce327f7ca237dcf1ff4027a6d2965`; PR #12 remains open and unmerged against `main`.
+
+## Engineering changes on this branch
+
+### Open-data bundle
+- OBDex source files, generated SQLite database, vehicle taxonomy and manifest are staged together on the destination filesystem.
+- The builder validates YAML/JSON shape, conservative record-count floors, SQLite integrity and manifest hashes before promotion.
+- The manifest is installed last as the generation commit marker.
+- If a later file replacement fails, already replaced files are rolled back from staged previous copies. This is rollback-safe multi-file promotion, not a single filesystem-wide atomic swap; readers could briefly observe promotion.
+- Ten targeted regression tests cover download/parse failures, prior bundle preservation, success, hash consistency and simulated Windows file-lock rollback.
+- The test explicitly closes SQLite handles, addressing the Windows `WinError 32` encountered on the earlier test version.
+
+### Automotive AI diagnostic history
+- The active vehicle's three most recent saved OBD diagnostic sessions are now supplied to both local Ollama and the online AI route.
+- The context is curated from stored events only: DTC codes, one bounded Freeze Frame summary and up to five timestamped numerical samples per session.
+- Raw serial/ELM responses and personal vehicle identifiers are excluded from this session-history payload.
+- The online gateway validates at most three sessions, up to eight DTC codes per session, one Freeze Frame, five samples and fixed numeric PID ranges. Invalid shape, range or over-limit data is rejected.
+- The AI system prompt and UI explicitly distinguish historical records from live ECU readings. A previous DTC is not evidence that the fault is active now, and a DTC is not a diagnosis.
+- Regression tests cover schema bounds, invalid codes/ranges, model context separation and local-provider privacy filtering.
+
+## Exact-head GitHub Actions evidence
+
+All successful outcomes below are associated with exact HEAD `3a70c3cbbb9ce327f7ca237dcf1ff4027a6d2965`:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Automotive AI quality gate — push | 52365064809 | success |
+| Automotive AI quality gate — PR | 52365077520 | success |
+| Backend PostgreSQL integration — push | 52365064807 | success |
+| Backend PostgreSQL integration — PR | 52365077505 | success |
+| Web PWA build — push | 52365064773 | success |
+| Web PWA build — PR | 52365077490 | success |
+| Android APK build — push | 52365064881 | success |
+| CodeQL Security Analysis — PR | 52365077475 | success |
+| Dependency Review — PR | 52365077536 | skipped by workflow configuration |
+| Platform preview release — push | 52365064772 | queued at last verification; not complete |
+
+The Automotive AI quality gate's Python regression suite, JavaScript syntax checks, gateway/cloud-sync/local-AI tests and advisory live NHTSA smoke-test step completed successfully at this HEAD. The report-advisory-failures step was skipped because the live smoke test had no reported failure in that run.
+
+The Android artifact is a **debug-signed APK**. Its signing manifest explicitly says `stable_owner_signing=false`; it is not an update-safe production release and must not be installed over an existing production-signed package. The PWA artifact is a preview/install package, not a production hosting deployment.
+
+## Security and production readiness — still open
+
+- CodeQL workflow execution succeeded, but PR #12 still has an unresolved Android "missing certificate pinning" finding at `app/src/main/java/com/sj/maintenance/MainActivity.java` around line 572. HTTPS, host allowlisting, redirects disabled, timeouts and response caps exist; a stable SPKI pin set and rotation plan have not been independently established. Do not suppress or describe the finding as fixed.
+- Dependency Review is skipped by repository workflow configuration.
+- Technical OEM catalogue still has zero approved records.
+- EPA bulk-data freshness/build on the owner's Windows environment remains unverified after the prior SSL certificate-chain failure.
+- Physical ELM327/real-vehicle validation remains unperformed.
+- Production Supabase is not provisioned/deployed; the OpenAPI definition remains a contract, not a live backend.
+- Android reusable signing key, Apple signing, licensed OEM datasets, payment-provider onboarding, legal review, independent security audit and production restore drill remain release gates.
+
+## Remaining executable engineering work
+
+1. Complete the queued Platform Preview run and review the Chromium E2E results.
+2. Resolve/mitigate the certificate-pinning finding through a deliberate, operationally supportable design and security review; do not guess pins.
+3. Build/verify desktop packaging and test the actual Ollama workflow in an installed Electron build.
+4. Continue implementing remaining Issue #11 acceptance criteria; the DTC session context is one incremental capability, not closure of the redesign/AI issue.
+5. Establish a deterministic Windows test environment and rerun the ten data-bundle regressions on the owner's workstation after local synchronization.
+
+Do not mark the application production-ready based on green CI or debug/preview artifacts.

@@ -1,7 +1,7 @@
 # Independent source audit — 2026-12-28
 
 **Reviewed branch:** `feature/automotive-ai-core`  
-**Reviewed source HEAD:** `f89e72323622509104b2e88e7db617a652ed1932`  
+**Reviewed source HEAD:** `3a70c3cbbb9ce327f7ca237dcf1ff4027a6d2965`  
 **Pull request:** #12 (open; not merged)
 
 ## Scope and workspace state
@@ -58,3 +58,22 @@ A second pass identified a related multi-file consistency edge case: although th
 The builder now stages the vehicle taxonomy, OBDex SQLite database and manifest together under one unique directory on the destination filesystem. It verifies the staged hashes and installs the manifest last as a commit marker. The publish helper keeps previous copies during promotion and rolls back already-replaced files if a later replacement fails (including a simulated Windows file-lock failure). This is rollback-safe multi-file publication; it is not claimed to be a single atomic filesystem-wide swap, and readers could briefly observe promotion in progress.
 
 The final isolated regression suite now reports **150 Python tests passed, zero failed**. The Node offline suite reports **40 tests: 37 passed, zero failed, three opt-in live NHTSA tests skipped**. Source/OEM/DTC/technical-catalog validators remain green.
+
+
+## Follow-up AI diagnostic-history integration — 2026-12-28
+
+The local Ollama provider and online AI gateway now receive a curated subset of the selected vehicle's persisted diagnostic sessions. The app forwards up to three recent sessions, standard DTC codes extracted from `dtc-read` events, the latest saved Freeze Frame summary and up to five timestamped PID samples per session. Raw serial responses and identifying fields are excluded from this session-history block. Local and online model boundaries apply their own allowlists; the online gateway validates session count, code syntax, timestamps, sample count, fixed PID keys and metric ranges.
+
+The system prompt/UI distinguish historical records from current/live ECU state. This is important because completed-session RPM/speed/temperature values are not real-time telemetry, and a previously recorded DTC does not establish that the fault is currently active.
+
+Commit: `3a70c3cbbb9ce327f7ca237dcf1ff4027a6d2965`.
+
+Exact-head Actions on that commit:
+- Automotive AI quality gate (push and PR): success.
+- Backend PostgreSQL integration (push and PR): success.
+- PWA build (push and PR): success.
+- Android debug APK build: success; generated artifact is debug-signed, not stable owner-signed.
+- CodeQL workflow: success, but an unresolved Android missing-certificate-pinning alert remains.
+- Platform preview: queued at last poll; no completed E2E/preview result is claimed.
+
+The PWA and Android debug artifacts were generated from this exact commit. These artifacts are for preview/testing only, not a production deployment or update-safe release.
