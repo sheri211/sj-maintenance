@@ -20,11 +20,12 @@ test("discovers locally installed Ollama models", async () => {
   const calls = [];
   const api = loadApi(async (url, init) => {
     calls.push({ url: String(url), init });
-    return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b", size: 1234 }] }) };
+    return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b", size: 1234 }, { name: "gemma4:cloud", size: 9876 }] }) };
   });
   const models = await api.listModels();
   assert.equal(models.length, 1);
   assert.equal(models[0].name, "qwen3.5:4b");
+  assert.equal(models.some(model => model.name.includes(":cloud")), false);
   assert.equal(calls[0].url, "http://127.0.0.1:11434/api/tags");
 });
 
