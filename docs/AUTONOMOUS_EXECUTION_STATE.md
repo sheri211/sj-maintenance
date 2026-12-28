@@ -4,7 +4,8 @@
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Branch:** `feature/automotive-ai-core`  
 **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged  
-**Latest verified implementation HEAD before this checkpoint:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`
+**Latest verified implementation HEAD before this checkpoint:** `4c866944ce6159a323f29df7d0ed3a0fa54c362f`  
+**Documentation-only branch head at the latest checkpoint:** `04104976018c575cc9d4719dc2b3c4b286d70b2f`
 
 ## Workspace and change-control status
 
@@ -61,6 +62,26 @@ The following GitHub Actions state was observed while the run was still active:
 The first advisory live run tested the endpoints from a GitHub runner. vPIC passed; the recalls endpoint returned HTTP 504 and the complaints request timed out. The step was configured as non-blocking, so those failures did not fail the overall offline quality job. The workflow was subsequently changed to display an explicit warning, and the live helper gained one retry. Do not describe the earlier run as a 3/3 live pass.
 
 A direct public recalls request for Acura RDX model year 2012 returned two matching model-year records. This is a make/model/year result, not VIN-specific verification.
+
+### Live NHTSA validation after retry (commit 4c866)
+
+The advisory live-test step was executed on a GitHub Actions runner with `SJ_LIVE_API_TESTS=1`. Result:
+
+- vPIC partial-VIN decode: **passed**.
+- Recalls-by-vehicle: **failed after one retry** because both requests timed out.
+- Complaints-by-vehicle: **failed after one retry** with HTTP 504.
+
+The warning step made this outcome visible while allowing offline quality tests to complete. These two endpoint failures indicate transient/endpoint-side availability problems during the run; they do not prove the services are permanently unavailable. A direct public recalls query in a separate check returned two records for an Acura RDX 2012 make/model/year query. The Android app keeps VIN decode independent and records recall/complaint lookup errors separately, so a failed auxiliary lookup does not erase the VIN decode result.
+
+The offline Node run on commit `4c866` reported **40 tests, 37 passed, 0 failed, 3 skipped**; the three skips are the separately-run live tests in the offline test command. The live run above is the separate network-dependent result.
+
+The Android APK workflow on commit `4c866` completed successfully. The APK uses a runner-generated debug signing key unless the owner-provided release keystore secrets are configured; it is not an update-safe production package without that keystore.
+
+### Current exact-head workflow status (documentation head `041049`)
+
+- The exact implementation commit `4c866` passed the Automotive AI quality job and Android APK build.
+- For the docs-only head `041049`, the Backend PostgreSQL PR run completed successfully. The Automotive AI quality and Platform Preview push runs were still in progress at the last verification; PWA and CodeQL PR checks had not all completed.
+- The full platform preview is not considered complete while platform jobs remain pending/in progress or cancelled.
 
 ### Earlier test correction
 
