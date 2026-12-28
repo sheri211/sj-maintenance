@@ -9,6 +9,8 @@ on:
       - "models/**"
       - "scripts/prepare_web_assets.py"
       - "tests/local-ai.test.cjs"
+      - "tests/ai-evaluation.test.cjs"
+      - "tests/ai_evaluation.json"
       - "tests/technical-retrieval.test.cjs"
       - "tests/test_technical_catalog_bundle.py"
       - "tests/test_vehicle_technical_profile.py"
@@ -58,7 +60,7 @@ jobs:
           set -euo pipefail
           for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs; do node --check "$f"; done
       - name: Run gateway, cloud sync and local AI tests
-        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/technical-retrieval.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
+        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/technical-retrieval.test.cjs tests/ai-evaluation.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
       - name: Smoke-test live public NHTSA APIs (advisory; never blocks offline quality gates)
         id: nhtsa_live
         continue-on-error: true
