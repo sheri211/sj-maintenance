@@ -37,10 +37,12 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
         self.assertIn("modelYear,", app)
         for field in (
             "generation", "platformCode", "engineCode", "transmissionCode",
-            "ecuModule", "trim", "drivetrain", "bodyStyle", "vinWmi"
+            "ecuModule", "trim", "drivetrain", "bodyStyle"
         ):
             self.assertIn(f'{field}:optional("{field}")', app)
         self.assertIn('market:optional("market").toUpperCase()', app)
+        self.assertIn('const vinWmi=optional("vinWmi").toUpperCase()', app)
+        self.assertIn('vinWmi});', app)
         self.assertIn(r"/^\d{4}$/", app)
         self.assertIn("Number(modelYear)<1886", app)
         self.assertIn("Number(modelYear)>2200", app)
