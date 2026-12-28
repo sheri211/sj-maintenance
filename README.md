@@ -40,9 +40,9 @@ The Windows, Android, iOS, macOS and Linux packages were produced by Platform Pr
 - Separate offline FuelEconomy.gov U.S.-market configuration database with model year, engine displacement, cylinders, transmission, drivetrain, fuel type, standardized city/highway/combined MPG, CO₂ estimate and EV range where supplied.
 - VIN decoding through the NHTSA vPIC API, including returned vehicle descriptor fields and make/model/year recall lookup.
 - VIN report also retrieves NHTSA ODI consumer complaints for the decoded model-year/make/model combination, shows the agency-reported total and up to eight sampled records, and bounds the response to 50 records/selected fields. Complaints are not confirmed defects, failure rates or VIN-specific recall eligibility; this dataset is U.S.-market only.
-- Bluetooth Classic SPP connection to paired ELM327 adapters. The Android JavaScript bridge now accepts only the currently implemented read-only OBD requests (Mode 01 PIDs 0C/0D/05/04, selected Mode 02 freeze-frame PIDs and Mode 03 DTC read); it rejects clear-code and unknown commands, and treats missing ELM prompt completion as an error. This hardening is CI-tested but physical adapter/vehicle validation is still required.
-- Standard OBD-II Mode 01 PID reads: engine RPM (010C), vehicle speed (010D), coolant temperature (0105) and calculated engine load (0104).
-- A sequential, page-local Live Data monitor for those four generic PIDs, with a 60-sample SVG trend, start/stop controls, a shared command queue and automatic stop on page exit/disconnect. Samples stay in page memory; no cloud history is claimed.
+- Bluetooth Classic SPP connection to paired ELM327 adapters. The Android JavaScript bridge now accepts only the currently implemented read-only OBD requests (Mode 01 PIDs 0C/0D/05/04/0B/0F/11/42, selected Mode 02 freeze-frame PIDs and Mode 03 DTC read); it rejects clear-code and unknown commands, and treats missing ELM prompt completion as an error. This hardening is CI-tested but physical adapter/vehicle validation is still required.
+- Standard OBD-II Mode 01 PID reads on the current hardening branch: RPM (010C), speed (010D), coolant temperature (0105), calculated load (0104), intake manifold pressure (010B), intake air temperature (010F), throttle position (0111) and control-module voltage (0142). An ECU may not support every PID.
+- A sequential Live Data monitor for the eight generic PIDs above, with a 60-sample in-page SVG trend, start/stop controls and a shared command queue. The selected vehicle also receives a timestamped diagnostic-session record (up to 2,400 samples/session); the chart buffer itself remains page-local.
 - Standard OBD-II Mode 02 Freeze Frame reader requests the stored snapshot's triggering DTC (PID 02), engine RPM, vehicle speed, coolant temperature and calculated engine load. Unsupported or unavailable PIDs are reported explicitly; this is generic Mode 02 data, not manufacturer-specific extended freeze-frame coverage. Physical ELM327 validation is still pending.
 - AES-GCM encryption of vehicle/service/reminder JSON using a non-exportable Android Keystore AES key.
 - Technical document library with user-imported diagrams, wiring images and repair notes with mandatory source and rights metadata, stored locally using IndexedDB.
@@ -174,7 +174,7 @@ The web build workflow creates an installable Progressive Web App package for su
 
 ## Development build 1.4.5 — current verified snapshot
 
-- Version code 10 includes the ELM327 read-only bridge allowlist, prompt-complete response handling and the four-PID Live Data monitor.
+- The earlier Android versionCode 10 baseline included the ELM327 read-only bridge allowlist and four-PID monitor. The current development branch extends the read-only allowlist and monitor to eight generic powertrain PIDs.
 - Android Build #288 passed CI and produced a verified Debug APK. APK SHA-256: `e4b3b0feab1362e6d1aa20a0d9cca44b745209db460a4c55d6325ecdc382a1ec`.
 - The build manifest reports `stable_owner_signing=false`. It is not safe to assume update compatibility with a previously installed package signed with another key.
 - Backend PostgreSQL integration workflow #24 passed migration application/re-application and two-user RLS/billing-boundary tests. This is not a deployed production Supabase service.
@@ -192,3 +192,8 @@ The web build workflow creates an installable Progressive Web App package for su
 - PostgreSQL integration workflow #34 passed: https://github.com/sheri211/sj-maintenance/actions/runs/49906449827
 - Dependency Review remains skipped until GitHub Dependency Graph is enabled and repository variable `SJ_ENABLE_DEPENDENCY_REVIEW=true` is set.
 - Installation instructions: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+
+## Current work in progress — automatic sync and diagnostic session history
+
+The branch [`feature/automatic-cloud-sync`](https://github.com/sheri211/sj-maintenance/tree/feature/automatic-cloud-sync) contains a conflict-aware core-backup synchronizer, local-save/active-app polling, a database revision trigger migration, timestamped generic Android OBD session records, and new unit/CI tests. It is not yet a production sync deployment or a full multi-ECU diagnostic implementation. See [the branch status notes](docs/PROJECT_STATUS.md) and [cloud setup/security limitations](backend/README.md).

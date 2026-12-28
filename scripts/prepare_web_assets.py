@@ -19,7 +19,7 @@ DATA = APP / "src" / "main" / "assets" / "data"
 DTC_FIELDS = ["code", "category", "title_en", "title_de", "description_en", "components_json", "causes_json",
               "symptoms_json", "sources_json", "reviewed"]
 FILES = [
-    "index.html", "styles.css", "sj-iran-models.js", "sj-data.js", "app.js", "sj-ui.js", "sj-garage.js", "sj-workshop.js",
+    "index.html", "styles.css", "sj-iran-models.js", "sj-data.js", "sj-cloud-sync.js", "app.js", "sj-ui.js", "sj-garage.js", "sj-workshop.js",
     "sj-ai-knowledge.js", "sj-ai.js", "manifest.webmanifest", "sw.js", "icon.svg",
     "fonts/vazirmatn-arabic-wght-normal.woff2", "fonts/vazirmatn-latin-wght-normal.woff2", "fonts/OFL.txt",
 ]

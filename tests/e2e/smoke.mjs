@@ -127,6 +127,74 @@ console.log(`assistant evaluation: ${results.length - wrong.length}/${results.le
 assert.deepEqual(wrong, []);
 step("assistant evaluation set");
 
+// CI-only ELM327 protocol fixture: it validates app recording logic, not real-vehicle compatibility.
+await tab("obd");
+await page.selectOption("#obdVehicle", vehicleId);
+await page.evaluate(() => {
+  const adapter = document.querySelector("#obdDevices");
+  adapter.innerHTML = '<option value="00:00:00:00:00:00">Mock ELM327 · CI fixture</option>';
+  adapter.value = "00:00:00:00:00:00";
+  const values = {
+    "010C": "41 0C 1A F8",
+    "010D": "41 0D 32",
+    "0105": "41 05 5A",
+    "0104": "41 04 80",
+    "010B": "41 0B 64",
+    "010F": "41 0F 50",
+    "0111": "41 11 80",
+    "0142": "41 42 2E E0",
+    "03": "43 01 33",
+    "0202": "42 02 01 33",
+    "020C": "42 0C 1A F8",
+    "020D": "42 0D 32",
+    "0205": "42 05 5A",
+    "0204": "42 04 80"
+  };
+  window.SJBridge = {
+    secureSave(text) { localStorage.setItem("sj-maintenance-v1", text); return true; },
+    secureLoad() { return JSON.stringify({ ok: true, data: localStorage.getItem("sj-maintenance-v1") || "" }); },
+    secureSessionLoad() { return JSON.stringify({ ok: true, data: "" }); },
+    secureSessionSave() { return true; },
+    status() { return JSON.stringify({ database_installed: false, diagnostic_database_installed: false }); },
+    sendObdCommand(command, callbackName) {
+      const response = values[command];
+      window[callbackName](JSON.stringify(response
+        ? { ok: true, response }
+        : { ok: false, error: "unsupported test fixture command" }));
+    },
+    disconnectObd() {},
+    copyBackup() {}
+  };
+  window.SJObdConnectionResult(JSON.stringify({
+    ok: true, protocolReady: true, state: "CI fixture only",
+    device: "Mock ELM327", address: "00:00:00:00:00:00"
+  }));
+});
+await page.click("#readObd");
+await page.waitForFunction(() => {
+  const data = JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}");
+  return Array.isArray(data.diagnostics) && data.diagnostics.length >= 1;
+});
+let diagnosticData = await stored();
+assert.equal(diagnosticData.diagnostics[0].vehicleId, vehicleId);
+assert.equal(diagnosticData.diagnostics[0].lines.filter(x => x.eventType === "sample").length, 1);
+assert.ok(Date.parse(diagnosticData.diagnostics[0].startedAt));
+assert.ok(Date.parse(diagnosticData.diagnostics[0].lines[0].capturedAt));
+assert.equal(diagnosticData.diagnostics[0].lines[0].map, 100);
+assert.equal(diagnosticData.diagnostics[0].lines[0].intakeAir, 40);
+assert.ok(diagnosticData.diagnostics[0].lines[0].throttle > 50);
+assert.equal(diagnosticData.diagnostics[0].lines[0].voltage, 12);
+
+await page.click("#readDtc");
+await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 2);
+await page.click("#readFreezeFrame");
+await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 3);
+diagnosticData = await stored();
+assert.ok(diagnosticData.diagnostics.some(x => x.lines.some(line => line.eventType === "dtc-read" && line.codes === "P0133")));
+assert.ok(diagnosticData.diagnostics.some(x => x.lines.some(line => line.eventType === "freeze-frame")));
+assert.match(await page.textContent("#diagnosticHistory"), /Mock ELM327/);
+step("timestamped OBD snapshot, DTC and Freeze Frame sessions persist in the selected vehicle record (mock protocol fixture)");
+
 await tab("backup");
 const [download] = await Promise.all([page.waitForEvent("download"), page.click("#downloadBackupBtn")]);
 const backupFile = await download.path();

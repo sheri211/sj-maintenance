@@ -7,10 +7,12 @@ const { pathToFileURL } = require("node:url");
 const WEB = path.join(__dirname, "web");
 const ORIGIN = "sj://app/";
 const MAX_DATA = 20 * 1024 * 1024;
+const MAX_SESSION = 16 * 1024;
 
 protocol.registerSchemesAsPrivileged([{ scheme: "sj", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 const dataFile = () => path.join(app.getPath("userData"), "sj-data.enc");
+const sessionFile = () => path.join(app.getPath("userData"), "sj-cloud-session.enc");
 const trusted = event => Boolean(event.senderFrame?.url.startsWith(ORIGIN));
 
 /* Encryption key is held by the OS (DPAPI, Keychain, Secret Service). Without a real keyring we do not claim encryption. */
@@ -42,6 +44,40 @@ ipcMain.on("sj:save", (event, text) => {
     event.returnValue = true;
   } catch (error) {
     console.error("secure save failed", error.message);
+    event.returnValue = false;
+  }
+});
+
+
+ipcMain.on("sj:session-load", event => {
+  try {
+    if (!trusted(event) || !encryptionAvailable()) throw new Error("secure session storage unavailable");
+    const file = sessionFile();
+    const data = fs.existsSync(file) ? safeStorage.decryptString(fs.readFileSync(file)) : "";
+    event.returnValue = { ok: true, data };
+  } catch {
+    event.returnValue = { ok: false, data: "", error: "حافظه امن نشست قابل خواندن نیست." };
+  }
+});
+ipcMain.on("sj:session-save", (event, text) => {
+  try {
+    if (!trusted(event) || typeof text !== "string" || Buffer.byteLength(text, "utf8") > MAX_SESSION || !encryptionAvailable()) {
+      throw new Error("rejected");
+    }
+    const file = sessionFile();
+    const previous = file + ".previous";
+    if (text.length === 0) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+      if (fs.existsSync(previous)) fs.unlinkSync(previous);
+      event.returnValue = true;
+      return;
+    }
+    fs.writeFileSync(file + ".tmp", safeStorage.encryptString(text), { mode: 0o600 });
+    if (fs.existsSync(file)) fs.copyFileSync(file, previous);
+    fs.renameSync(file + ".tmp", file);
+    event.returnValue = true;
+  } catch (error) {
+    console.error("secure session save failed", error.message);
     event.returnValue = false;
   }
 });

@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[]};
-const EXTRA_COLLECTIONS=["fuel","customers","orders","parts"];
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[]};
+const EXTRA_COLLECTIONS=["fuel","customers","orders","parts","diagnostics"];
 const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/;
 function fmtDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return iso||"";if(language!=="fa")return iso;try{return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(iso+"T12:00:00Z"))}catch{return iso}}
 let secureMigrationPending=false,secureStorageFatal=false;
@@ -70,6 +70,7 @@ function save(){
  }
  lastPersistedData=serialized;
  renderAll();
+ cloudScheduleSync();
  return true;
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -101,6 +102,8 @@ function renderAll(){
  const recent=[...data.services.map(x=>({...x,kind:"service"})),...data.reminders.map(x=>({...x,kind:"reminder"})),...data.inspections.map(x=>({...x,kind:"inspection",title:"بازرسی خودرو"}))].sort((a,b)=>(b.date||b.dueDate||"").localeCompare(a.date||a.dueDate||"")).slice(0,5);
  $("recent").innerHTML=recent.length?recent.map(x=>'<div class="activity"><b>'+esc(x.kind==="service"?x.type:x.kind==="inspection"?"بازرسی خودرو":x.title)+'</b><span>'+esc(fmtDate(x.date||x.dueDate))+'</span></div>').join(""):empty("هنوز فعالیتی ثبت نشده است.");
  fillVehicleSelects();
+ fillObdVehicleSelect();
+ renderDiagnosticHistory();
  document.dispatchEvent(new CustomEvent("sj:render"));
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
@@ -293,7 +296,7 @@ function validateExtraCollection(key,rows){
   if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.id!=="string"||!SAFE_ID.test(row.id)||ids.has(row.id))throw Error("رکورد نامعتبر یا تکراری در بخش "+key+".");
   ids.add(row.id);
   for(const [field,v] of Object.entries(row)){
-   const lines=field==="lines"&&Array.isArray(v)&&v.length<=500&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
+   const lines=field==="lines"&&Array.isArray(v)&&v.length<=2400&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
    if(!plain(v)&&!lines)throw Error("فیلد نامعتبر در بخش "+key+".");
   }
  }
@@ -411,6 +414,8 @@ let obdRequestQueue=Promise.resolve();
 let obdSnapshotInProgress=false;
 let liveDataRunning=false;
 let liveDataHistory=[];
+let activeDiagnosticSession=null;
+const MAX_DIAGNOSTIC_SAMPLES=2400;
 function obdCall(command){
  const execute=()=>new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);
@@ -422,7 +427,67 @@ function obdCall(command){
  return task;
 }
 function setLiveDataStatus(message){const el=$("liveDataStatus");if(el)el.textContent=message}
-function stopLiveDataMonitor(message){liveDataRunning=false;const start=$("startLiveData"),stop=$("stopLiveData");if(start)start.disabled=!obdProtocolReady;if(stop)stop.disabled=true;if(message)setLiveDataStatus(message)}
+function fillObdVehicleSelect(){
+ const select=$("obdVehicle");if(!select)return;
+ const old=select.value;
+ select.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+ if(data.vehicles.some(v=>v.id===old))select.value=old;
+ else if(data.vehicles.length===1)select.value=data.vehicles[0].id;
+}
+function renderDiagnosticHistory(){
+ const target=$("diagnosticHistory");if(!target)return;
+ const rows=Array.isArray(data.diagnostics)?data.diagnostics:[];
+ const ordered=rows.slice().sort((a,b)=>String(b.startedAt||"").localeCompare(String(a.startedAt||"")));
+ target.innerHTML=ordered.length?ordered.map(session=>{
+  const vehicle=data.vehicles.find(v=>v.id===session.vehicleId);
+  const started=session.startedAt?new Date(session.startedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"—";
+  const ended=session.endedAt?new Date(session.endedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"در حال اجرا";
+  const sampleCount=Array.isArray(session.lines)?session.lines.filter(x=>x.eventType==="sample").length:0;
+  const eventCount=Array.isArray(session.lines)?session.lines.filter(x=>x.eventType&&x.eventType!=="sample").length:0;
+  return '<article class="item"><div class="item-head"><h3>'+esc(vehicle?vehicle.make+" "+vehicle.model:"خودروی حذف‌شده")+'</h3><button class="danger" data-delete-diagnostic="'+esc(session.id)+'">حذف</button></div><p>شروع: '+esc(started)+' · پایان: '+esc(ended)+'</p><p>آداپتور: '+esc(session.adapter||"نامشخص")+' · انتقال: '+esc(session.transport||"نامشخص")+'</p><p>نمونه‌های ثبت‌شده: '+money(sampleCount)+' · رویدادهای دیاگ: '+money(eventCount)+' · وضعیت: '+esc(session.status||"نامشخص")+'</p></article>';
+ }).join(""):empty("هنوز جلسه دیاگی ثبت نشده است.");
+}
+function createDiagnosticSession(){
+ const vehicleId=$("obdVehicle")&&$("obdVehicle").value;
+ if(!vehicleId||!data.vehicles.some(v=>v.id===vehicleId))throw Error("برای ثبت تاریخچه، ابتدا خودرو را در بالای بخش دیاگ انتخاب کن.");
+ const option=$("obdDevices")&&$("obdDevices").selectedOptions[0];
+ return {
+  id:uid(),vehicleId,startedAt:new Date().toISOString(),endedAt:null,
+  adapter:option?option.textContent:"ELM327",
+  transport:"Bluetooth Classic SPP",status:"running",lines:[]
+ };
+}
+function finishDiagnosticSession(status){
+ if(!activeDiagnosticSession)return;
+ activeDiagnosticSession.endedAt=new Date().toISOString();
+ activeDiagnosticSession.status=status||"completed";
+ activeDiagnosticSession=null;
+ save();
+}
+function recordDiagnosticEvent(eventType,values){
+ let ownSession=false;
+ if(!activeDiagnosticSession){
+  try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);ownSession=true}
+  catch(e){setLiveDataStatus(e.message);return}
+ }
+ activeDiagnosticSession.lines.push({eventType,capturedAt:new Date().toISOString(),...values});
+ if(activeDiagnosticSession.lines.length>MAX_DIAGNOSTIC_SAMPLES)activeDiagnosticSession.lines.shift();
+ if(ownSession)finishDiagnosticSession("completed");else save();
+}
+function stopLiveDataMonitor(message){
+ liveDataRunning=false;
+ if(activeDiagnosticSession)finishDiagnosticSession("stopped");
+ const start=$("startLiveData"),stop=$("stopLiveData");
+ if(start)start.disabled=!obdProtocolReady;if(stop)stop.disabled=true;
+ if(message)setLiveDataStatus(message)
+}
+document.addEventListener("click",e=>{
+ const button=e.target.closest("[data-delete-diagnostic]");
+ if(!button)return;
+ if(!confirm("جلسه دیاگ و تمام نمونه‌های زمانی آن حذف شود؟"))return;
+ data.diagnostics=data.diagnostics.filter(x=>x.id!==button.dataset.deleteDiagnostic);
+ save();
+});
 window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;if(!obdProtocolReady)stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.")}catch(e){obdProtocolReady=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
 $("loadObdDevices").onclick=()=>{try{const r=JSON.parse(SJBridge.pairedBluetoothDevices());const s=$("obdDevices");s.innerHTML='<option value="">انتخاب آداپتور جفت‌شده</option>';if(r.error){$("obdStatus").textContent=r.error;return}(r.devices||[]).forEach(d=>{const o=document.createElement("option");o.value=d.address;o.textContent=(d.name||"Bluetooth device")+" · "+d.address;s.appendChild(o)});$("obdStatus").textContent=(r.devices||[]).length+" دستگاه جفت‌شده پیدا شد."}catch(e){$("obdStatus").textContent=e.message}};
 $("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
@@ -449,9 +514,10 @@ $("readFreezeFrame").onclick=async()=>{
   }
   $("freezeFrameResult").innerHTML='<article class="item"><h3>داده‌های Freeze Frame</h3>'+rows.map(x=>'<p><b>'+esc(x[0])+':</b> '+esc(x[1])+'</p>').join('')+'<p class="muted">Freeze Frame snapshot ثبت‌شده توسط ECU است؛ ممکن است فقط یک فریم موجود باشد یا برخی PIDها پشتیبانی نشوند.</p></article>';
   $("obdRaw").textContent=raws.join("\\n");
+  recordDiagnosticEvent("freeze-frame",{summary:rows.map(x=>x[0]+": "+x[1]).join(" | "),raw:raws.join(" | ")});
  }catch(e){$("freezeFrameResult").textContent="خطا در خواندن Freeze Frame: "+e.message}
 };
-$("readDtc").onclick=async()=>{try{$("dtcResult").textContent="در حال خواندن کدهای خطای استاندارد…";const raw=await obdCall("03");const codes=parseDtc(raw);$("dtcResult").textContent=codes.length?"کدهای دریافتی ECU: "+codes.join(" · ")+" — برای شرح دقیق و کاربرد خودرویی، به منبع تعمیراتی همان مدل مراجعه کنید.":"ECU کد خطای استانداردی برنگرداند یا پاسخ قابل‌تفسیر نبود. پاسخ خام: "+raw}catch(e){$("dtcResult").textContent="خطا در خواندن DTC: "+e.message}};
+$("readDtc").onclick=async()=>{try{$("dtcResult").textContent="در حال خواندن کدهای خطای استاندارد…";const raw=await obdCall("03");const codes=parseDtc(raw);recordDiagnosticEvent("dtc-read",{codes:codes.join(","),raw});$("dtcResult").textContent=codes.length?"کدهای دریافتی ECU: "+codes.join(" · ")+" — برای شرح دقیق و کاربرد خودرویی، به منبع تعمیراتی همان مدل مراجعه کنید.":"ECU کد خطای استانداردی برنگرداند یا پاسخ قابل‌تفسیر نبود. پاسخ خام: "+raw}catch(e){$("dtcResult").textContent="خطا در خواندن DTC: "+e.message}};
 
 function pidModeValue(response,mode,pid){
  const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();
@@ -472,29 +538,35 @@ function parseFreezeFrameDtc(response){
 }
 function pidValue(response,pid){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const marker="41"+pid;if(!h.includes(marker))return null;const p=h.indexOf(marker)+4;const a=parseInt(h.substr(p,2),16);if(!Number.isFinite(a))return null;const b=parseInt(h.substr(p+2,2),16);return {a,b:Number.isFinite(b)?b:0,raw:h}}
 const livePidSpecs=[
- {cmd:"010C",pid:"0C",key:"rpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
- {cmd:"010D",pid:"0D",key:"speed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
- {cmd:"0105",pid:"05",key:"coolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
- {cmd:"0104",pid:"04",key:"load",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"}
+ {cmd:"010C",pid:"0C",key:"rpm",elementId:"pidRpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
+ {cmd:"010D",pid:"0D",key:"speed",elementId:"pidSpeed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
+ {cmd:"0105",pid:"05",key:"coolant",elementId:"pidCoolant",label:"دمای آب",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
+ {cmd:"0104",pid:"04",key:"load",elementId:"pidLoad",label:"بار موتور",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
+ {cmd:"010B",pid:"0B",key:"map",elementId:"pidMap",label:"فشار مطلق منیفولد",unit:"kPa",max:255,format:v=>Math.round(v)+" kPa"},
+ {cmd:"010F",pid:"0F",key:"intakeAir",elementId:"pidIntakeAir",label:"دمای هوای ورودی",unit:"°C",min:-40,max:215,format:v=>Math.round(v)+" °C"},
+ {cmd:"0111",pid:"11",key:"throttle",elementId:"pidThrottle",label:"موقعیت مطلق دریچه گاز",unit:"%",max:100,format:v=>v.toFixed(1)+" %"},
+ {cmd:"0142",pid:"42",key:"voltage",elementId:"pidVoltage",label:"ولتاژ تغذیه ماژول",unit:"V",min:0,max:20,format:v=>v.toFixed(2)+" V"}
 ];
 function parseLivePidValue(response,pid,key){
  const v=pidValue(response,pid);if(!v)return null;
  if(key==="rpm")return Math.round((v.a*256+v.b)/4);
- if(key==="speed")return v.a;
- if(key==="coolant")return v.a-40;
- if(key==="load")return v.a*100/255;
+ if(key==="speed"||key==="map")return v.a;
+ if(key==="coolant"||key==="intakeAir")return v.a-40;
+ if(key==="load"||key==="throttle")return v.a*100/255;
+ if(key==="voltage")return (v.a*256+v.b)/1000;
  return null;
 }
 function updateLiveMetrics(values){
  for(const spec of livePidSpecs){
-  const element=$(spec.key==="rpm"?"pidRpm":spec.key==="speed"?"pidSpeed":spec.key==="coolant"?"pidCoolant":"pidLoad");
+  const element=$(spec.elementId);
+  if(!element)continue;
   const value=values[spec.key];
   element.textContent=Number.isFinite(value)?spec.format(value):"پاسخ ندارد";
  }
 }
 function renderLiveDataChart(){
  const svg=$("liveDataChart");if(!svg)return;
- const width=640,left=118,right=625,top=10,rowHeight=35;
+ const width=640,left=118,right=625,top=8,rowHeight=31;
  const series=livePidSpecs.map((spec,index)=>{
   const values=liveDataHistory.map(x=>x[spec.key]);
   const points=[];let segment="";
@@ -526,6 +598,12 @@ async function readObdSnapshot(){
   $("obdRaw").textContent=raws.join("\\n");
   const sample={time:Date.now(),...values};
   liveDataHistory.push(sample);if(liveDataHistory.length>60)liveDataHistory.shift();
+  if(activeDiagnosticSession){
+   activeDiagnosticSession.lines.push({eventType:"sample",capturedAt:new Date(sample.time).toISOString(),...values});
+   if(activeDiagnosticSession.lines.length>MAX_DIAGNOSTIC_SAMPLES)activeDiagnosticSession.lines.shift();
+   if(activeDiagnosticSession.lines.length%10===0)save();
+   if(activeDiagnosticSession.lines.length>=MAX_DIAGNOSTIC_SAMPLES)liveDataRunning=false;
+  }
   renderLiveDataChart();
   const validCount=livePidSpecs.filter(spec=>Number.isFinite(values[spec.key])).length;
   return {values,validCount};
@@ -534,24 +612,29 @@ async function readObdSnapshot(){
 $("readObd").onclick=async()=>{
  if(!window.SJBridge){$("obdStatus").textContent="این قابلیت فقط در APK اندروید قابل استفاده است.";return}
  if(!obdProtocolReady){$("obdStatus").textContent="ابتدا آداپتور را متصل و آماده‌سازی آن را تأیید کنید.";return}
+ try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);save()}
+ catch(e){$("obdStatus").textContent=e.message;return}
  $("obdStatus").textContent="در حال خواندن PIDهای استاندارد…";
- try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از ۴ پارامتر پاسخ معتبر داشتند؛ محدوده پشتیبانی به ECU بستگی دارد."}
- catch(e){$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
+ try{const result=await readObdSnapshot();$("obdStatus").textContent=result.validCount+" از "+livePidSpecs.length+" پارامتر پاسخ معتبر داشتند؛ جلسه با زمان دقیق ذخیره شد.";finishDiagnosticSession("completed")}
+ catch(e){finishDiagnosticSession("failed");$("obdStatus").textContent="خطا در خواندن داده زنده: "+e.message}
 };
 $("startLiveData").onclick=async()=>{
  if(!window.SJBridge||!obdProtocolReady){setLiveDataStatus("اتصال ELM327 آماده نیست.");return}
  if(liveDataRunning)return;
+ try{activeDiagnosticSession=createDiagnosticSession();data.diagnostics.push(activeDiagnosticSession);save()}
+ catch(e){setLiveDataStatus(e.message);return}
  liveDataRunning=true;$("startLiveData").disabled=true;$("stopLiveData").disabled=false;
- setLiveDataStatus("پایش زنده شروع شد؛ نمونه‌ها فقط در حافظه همین صفحه نگهداری می‌شوند.");
+ setLiveDataStatus("پایش زنده شروع شد؛ نمونه‌ها با زمان دقیق در پرونده همین خودرو ذخیره می‌شوند.");
  while(liveDataRunning){
   try{
    const result=await readObdSnapshot();
-   setLiveDataStatus(result.validCount+" از ۴ پارامتر · آخرین نمونه: "+new Date().toLocaleTimeString());
+   setLiveDataStatus(result.validCount+" از "+livePidSpecs.length+" پارامتر · آخرین نمونه: "+new Date().toLocaleTimeString());
   }catch(e){
    setLiveDataStatus("پایش متوقف شد: "+e.message);liveDataRunning=false;break;
   }
   if(liveDataRunning)await new Promise(resolve=>setTimeout(resolve,1500));
  }
+ if(activeDiagnosticSession)finishDiagnosticSession(activeDiagnosticSession.lines.length>=MAX_DIAGNOSTIC_SAMPLES?"sample_limit":"completed");
  $("startLiveData").disabled=!obdProtocolReady;$("stopLiveData").disabled=true;
 };
 $("stopLiveData").onclick=()=>stopLiveDataMonitor("پایش زنده متوقف شد.");
@@ -682,21 +765,236 @@ $("importTechFile").onchange=async e=>{
 };
 
 
-const CLOUD_CFG="sj-cloud-config-v1";let cloudSession=null;function trimSlash(u){return u.endsWith("/")?u.slice(0,-1):u}
-function cloudConfig(){try{return JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}catch{return {}}}
-function cloudSetStatus(t){$("cloudStatus").textContent=t}
-function cloudSaveSession(s){cloudSession=s;if(window.SJBridge){if(!SJBridge.secureSessionSave(JSON.stringify(s)))throw Error("ذخیره امن نشست انجام نشد.")}else sessionStorage.setItem("sj-cloud-session",JSON.stringify(s))}
-function cloudLoadSession(){try{if(window.SJBridge){const r=JSON.parse(SJBridge.secureSessionLoad());if(r.ok&&r.data)cloudSession=JSON.parse(r.data)}else{const s=sessionStorage.getItem("sj-cloud-session");if(s)cloudSession=JSON.parse(s)}}catch(e){cloudSession=null}}
-async function cloudFetch(path,options={}){const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");const url=trimSlash(cfg.url);const headers={apikey:cfg.key,"Content-Type":"application/json",...(options.headers||{})};const res=await fetch(url+path,{...options,headers});const text=await res.text();let body={};try{body=text?JSON.parse(text):{}}catch{body={message:text}}if(!res.ok)throw Error(body.msg||body.message||body.error_description||body.error||("HTTP "+res.status));return body}
-async function cloudRefresh(){if(!cloudSession||!cloudSession.refresh_token)throw Error("ابتدا وارد حساب شوید.");const s=await cloudFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:cloudSession.refresh_token})});cloudSession={...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000};cloudSaveSession(cloudSession);return cloudSession}
-async function cloudEnsureSession(){if(!cloudSession)throw Error("وارد حساب نشده‌اید.");if(!cloudSession.expires_at||cloudSession.expires_at<Date.now()+60000)await cloudRefresh();return cloudSession}
-function cloudApplyConfig(){const cfg=cloudConfig();$("cloudConfig").elements.url.value=cfg.url||"";$("cloudConfig").elements.key.value=cfg.key||""}
-$("cloudConfig").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const url=trimSlash(f.get("url").trim()),key=f.get("key").trim();if(!url.startsWith("https://")||url.includes(" ")||!key){cloudSetStatus("آدرس پروژه یا کلید عمومی معتبر نیست.");return}localStorage.setItem(CLOUD_CFG,JSON.stringify({url,key}));cloudSetStatus("تنظیمات اتصال ذخیره شد. اکنون وارد حساب شوید.")};
-async function cloudAuth(mode){try{const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("تنظیمات Supabase را ذخیره کنید.");const f=new FormData($("cloudAuth")),email=f.get("email").trim(),password=f.get("password");if(!email||password.length<8)throw Error("ایمیل و گذرواژه حداقل ۸ نویسه‌ای لازم است.");const endpoint=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";const s=await cloudFetch(endpoint,{method:"POST",body:JSON.stringify({email,password})});if(!s.access_token){cloudSetStatus("درخواست ثبت‌نام ارسال شد. اگر تأیید ایمیل فعال است، ایمیل را تأیید و سپس وارد شوید.");return}cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});cloudSetStatus("ورود موفق: "+(s.user?.email||email))}catch(e){cloudSetStatus("خطا: "+e.message)}}
-$("cloudSignIn").onclick=()=>cloudAuth("signin");$("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ فایل نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudSession=null;cloudSetStatus("از حساب خارج شدید.")};
-$("cloudUpload").onclick=async()=>{try{const s=await cloudEnsureSession();const cfg=cloudConfig();const res=await fetch(trimSlash(cfg.url)+"/rest/v1/sj_user_backups?on_conflict=user_id",{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:s.user.id,payload:data,updated_at:new Date().toISOString()})});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));cloudSetStatus("نسخه پشتیبان این دستگاه در حساب واردشده ذخیره شد.")}catch(e){cloudSetStatus("ارسال ناموفق: "+e.message)}};
-$("cloudDownload").onclick=async()=>{try{if(!confirm("داده‌های فعلی این دستگاه با نسخه ابری جایگزین شود؟ قبل از ادامه پشتیبان بگیرید."))return;const s=await cloudEnsureSession();const cfg=cloudConfig();const url=trimSlash(cfg.url)+"/rest/v1/sj_user_backups?select=payload&user_id=eq."+encodeURIComponent(s.user.id);const res=await fetch(url,{headers:{apikey:cfg.key,Authorization:"Bearer "+s.access_token}});if(!res.ok)throw Error(await res.text()||("HTTP "+res.status));const rows=await res.json();if(!rows.length)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");const remote=rows[0].payload;if(!remote||!Array.isArray(remote.vehicles)||!Array.isArray(remote.services)||!Array.isArray(remote.reminders))throw Error("ساختار نسخه ابری معتبر نیست.");const validatedRemote=validateCoreBackupData(remote);const restoredJson=JSON.stringify(validatedRemote);if(window.SJBridge){if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");if(!SJBridge.secureSave(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}}else if(desktopStore){if(secureStorageFatal||!desktopStore.save(restoredJson))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");localStorage.removeItem(KEY)}else localStorage.setItem(KEY,restoredJson);data=validatedRemote;lastPersistedData=restoredJson;renderAll();cloudSetStatus("بازیابی نسخه ابری انجام شد.")}catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}};
+const CLOUD_CFG="sj-cloud-config-v1";
+const CLOUD_SYNC_META="sj-cloud-sync-meta-v1";
+const CLOUD_OWNER_KEY="sj-cloud-data-owner-v1";
+let cloudSession=null,cloudSyncTimer=null,cloudSyncPollTimer=null,cloudSyncBusy=false,cloudSyncRequested=false;
+function trimSlash(u){return String(u||"").replace(/\/+$/,"")}
+function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {autoSync:true}}}
+function cloudSetStatus(t){const el=$("cloudStatus");if(el)el.textContent=t}
+function cloudSaveSession(s){
+ const serialized=JSON.stringify(s);
+ if(window.SJBridge){
+  if(!SJBridge.secureSessionSave(serialized))throw Error("ذخیره امن نشست انجام نشد.");
+ }else if(window.SJSessionStore){
+  if(!SJSessionStore.save(serialized))throw Error("ذخیره امن نشست سیستم‌عامل انجام نشد.");
+ }else sessionStorage.setItem("sj-cloud-session",serialized);
+ cloudSession=s;
+}
+function cloudLoadSession(){
+ try{
+  let result;
+  if(window.SJBridge)result=JSON.parse(SJBridge.secureSessionLoad());
+  else if(window.SJSessionStore)result=SJSessionStore.load();
+  else{
+   const stored=sessionStorage.getItem("sj-cloud-session");
+   result={ok:true,data:stored||""};
+  }
+  if(result&&result.ok&&result.data)cloudSession=JSON.parse(result.data);
+  else if(result&&!result.ok)throw Error(result.error||"حافظه امن نشست قابل خواندن نیست.");
+ }catch(e){cloudSession=null;cloudSetStatus("نشست امن قابل بازیابی نیست؛ دوباره وارد حساب شو.");console.error("Cloud session could not be loaded",e)}
+}
+async function cloudFetch(path,options={}){
+ const cfg=cloudConfig(),base=trimSlash(cfg.url);
+ if(!base||!cfg.key)throw Error("ابتدا URL و کلید عمومی Supabase را ذخیره کنید.");
+ if(!base.startsWith("https://"))throw Error("برای جلوگیری از ارسال گذرواژه یا Refresh Token بدون رمزنگاری، فقط آدرس HTTPS مجاز است.");
+ const headers={apikey:cfg.key,"Content-Type":"application/json",...(options.headers||{})};
+ const res=await fetch(base+path,{...options,headers});
+ const text=await res.text();let body={};
+ try{body=text?JSON.parse(text):{}}catch{body={message:text}}
+ if(!res.ok)throw Error(body.msg||body.message||body.error_description||body.error||("HTTP "+res.status));
+ return body;
+}
+async function cloudRefresh(){
+ if(!cloudSession||!cloudSession.refresh_token)throw Error("ابتدا وارد حساب شوید.");
+ const s=await cloudFetch("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:cloudSession.refresh_token})});
+ cloudSession={...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000};
+ cloudSaveSession(cloudSession);return cloudSession;
+}
+async function cloudEnsureSession(){
+ if(!cloudSession)throw Error("وارد حساب نشده‌اید.");
+ if(!cloudSession.expires_at||cloudSession.expires_at<Date.now()+60000)await cloudRefresh();
+ if(!cloudSession.user||!cloudSession.user.id||!cloudSession.access_token)throw Error("نشست حساب معتبر نیست؛ دوباره وارد شوید.");
+ return cloudSession;
+}
+async function cloudAssertCurrentAccount(userId){
+ if(!cloudSession||!cloudSession.user||cloudSession.user.id!==userId)throw Error("حساب هنگام عملیات ابری تغییر کرده است؛ برای جلوگیری از جابه‌جایی اطلاعات، عملیات متوقف شد.");
+}
+async function cloudApiRequest(path,options={}){
+ const s=await cloudEnsureSession(),cfg=cloudConfig();
+ if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("برای اتصال ابری، ابتدا آدرس HTTPS و کلید عمومی پروژه Supabase را ذخیره کنید.");
+ const headers={apikey:cfg.key,Authorization:"Bearer "+s.access_token,"Content-Type":"application/json",...(options.headers||{})};
+ const res=await fetch(trimSlash(cfg.url)+path,{...options,headers});
+ const text=await res.text();let body={};
+ try{body=text?JSON.parse(text):{}}catch{body={message:text}}
+ if(!res.ok)throw Error(body.message||body.msg||body.details||body.hint||body.error||("HTTP "+res.status));
+ return body;
+}
+function cloudApplyConfig(){
+ const cfg=cloudConfig();
+ $("cloudConfig").elements.url.value=cfg.url||"";
+ $("cloudConfig").elements.key.value=cfg.key||"";
+ $("cloudAutoSync").checked=cfg.autoSync!==false;
+}
+function cloudMetaKey(userId){return CLOUD_SYNC_META+":"+userId}
+function cloudLoadBaseline(userId){
+ try{const value=JSON.parse(localStorage.getItem(cloudMetaKey(userId))||"null");return value&&value.userId===userId?value:null}
+ catch{return null}
+}
+function cloudSaveBaseline(userId,value){
+ localStorage.setItem(cloudMetaKey(userId),JSON.stringify({userId,updatedAt:value.updatedAt,localFingerprint:value.localFingerprint}));
+}
+async function cloudReadRemote(userId){
+ const rows=await cloudApiRequest("/rest/v1/sj_user_backups?select=payload,updated_at&user_id=eq."+encodeURIComponent(userId));
+ if(!Array.isArray(rows)||rows.length>1)throw Error("پاسخ جدول نسخه پشتیبان معتبر نیست.");
+ if(!rows.length)return null;
+ const row=rows[0];
+ return {payload:validateCoreBackupData(row.payload),updated_at:row.updated_at};
+}
+async function cloudInsertRemote(userId,payload){
+ const rows=await cloudApiRequest("/rest/v1/sj_user_backups",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({user_id:userId,payload,updated_at:new Date().toISOString()})});
+ return Array.isArray(rows)&&rows.length===1?{payload:validateCoreBackupData(rows[0].payload),updated_at:rows[0].updated_at}:null;
+}
+async function cloudUpdateRemote(userId,expectedUpdatedAt,payload){
+ const path="/rest/v1/sj_user_backups?user_id=eq."+encodeURIComponent(userId)+"&updated_at=eq."+encodeURIComponent(expectedUpdatedAt);
+ const rows=await cloudApiRequest(path,{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({payload,updated_at:new Date().toISOString()})});
+ return Array.isArray(rows)&&rows.length===1?{payload:validateCoreBackupData(rows[0].payload),updated_at:rows[0].updated_at}:null;
+}
+function cloudPersistLocalData(value){
+ const validated=validateCoreBackupData(value),serialized=JSON.stringify(validated);
+ if(window.SJBridge){
+  if(secureStorageFatal)throw Error("حافظه امن قبلی قابل خواندن نیست؛ بازیابی برای جلوگیری از بازنویسی داده مسدود شد.");
+  if(!SJBridge.secureSave(serialized))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");
+  if(secureMigrationPending){try{localStorage.removeItem(KEY);secureMigrationPending=false}catch(e){console.error("Legacy backup cleanup deferred.",e)}}
+ }else if(desktopStore){
+  if(secureStorageFatal||!desktopStore.save(serialized))throw Error("ذخیره امن محلی ناموفق بود؛ داده فعلی حفظ شد.");
+  localStorage.removeItem(KEY);
+ }else localStorage.setItem(KEY,serialized);
+ data=validated;lastPersistedData=serialized;renderAll();
+}
+async function cloudRunSync(reason="manual"){
+ if(!cloudSession){cloudSetStatus("برای همگام‌سازی وارد حساب شوید.");return}
+ if(cloudSyncBusy){cloudSyncRequested=true;return}
+ const cfg=cloudConfig();
+ if(reason!=="manual"&&cfg.autoSync===false)return;
+ const sessionUserId=cloudSession.user&&cloudSession.user.id;
+ if(!sessionUserId){cloudSetStatus("شناسه حساب معتبر نیست؛ دوباره وارد شوید.");return}
+ const boundOwner=localStorage.getItem(CLOUD_OWNER_KEY);
+ const existingBaseline=cloudLoadBaseline(sessionUserId);
+ const localSnapshot=JSON.parse(JSON.stringify(data));
+ const localFingerprint=SJCloudSyncCore.fingerprint(localSnapshot);
+ if(boundOwner&&boundOwner!==sessionUserId){
+  cloudSetStatus("اطلاعات محلی این دستگاه به حساب دیگری متصل است. برای جلوگیری از انتقال ناخواسته، همگام‌سازی خودکار متوقف شد؛ ابتدا آگاهانه «جایگزینی نسخه ابری» یا «بازیابی نسخه ابری» را انتخاب کن.");
+  return;
+ }
+ if(!boundOwner&&!existingBaseline&&!SJCloudSyncCore.isEmptyData(localSnapshot)){
+  cloudSetStatus("این دستگاه هنوز به حساب ابری متصل نشده و داده محلی دارد. برای اولین اتصال، از دکمه «جایگزینی نسخه ابری» یا «بازیابی نسخه ابری» استفاده کن تا مقصد داده با تأیید تو مشخص شود.");
+  return;
+ }
+ cloudSyncBusy=true;
+ try{
+  const result=await SJCloudSyncCore.synchronize({
+   userId:sessionUserId,localData:localSnapshot,
+   loadBaseline:cloudLoadBaseline,saveBaseline:cloudSaveBaseline,
+   readRemote:cloudReadRemote,insertRemote:cloudInsertRemote,updateRemote:cloudUpdateRemote,
+   applyRemote:async payload=>{
+    if(!cloudSession||!cloudSession.user||cloudSession.user.id!==sessionUserId)throw Error("حساب هنگام همگام‌سازی تغییر کرد؛ عملیات متوقف شد.");
+    if(SJCloudSyncCore.fingerprint(data)!==localFingerprint)throw Error("اطلاعات محلی هنگام همگام‌سازی تغییر کرد؛ برای جلوگیری از حذف تغییرات، دوباره تلاش کنید.");
+    cloudPersistLocalData(payload);
+   },
+   onStatus:(state,message)=>cloudSetStatus(message)
+  });
+  if(["uploaded","downloaded","unchanged"].includes(result.state))localStorage.setItem(CLOUD_OWNER_KEY,sessionUserId);
+  const timestamp=result.updatedAt?new Date(result.updatedAt).toLocaleString(language==="fa"?"fa-IR":"en-US"):"";
+  if(result.state!=="conflict"&&timestamp)cloudSetStatus("همگام‌سازی "+(result.state==="uploaded"?"ارسال شد":result.state==="downloaded"?"دریافت شد":"تأیید شد")+" · "+timestamp);
+ }catch(e){cloudSetStatus("همگام‌سازی ناموفق: "+e.message)}
+ finally{
+  cloudSyncBusy=false;
+  if(cloudSyncRequested){cloudSyncRequested=false;setTimeout(()=>cloudRunSync("queued"),250)}
+ }
+}
+function cloudScheduleSync(){
+ if(!cloudSession||cloudConfig().autoSync===false)return;
+ clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>cloudRunSync("local-edit"),1100);
+}
+function cloudStopAutoSync(){
+ clearTimeout(cloudSyncTimer);clearInterval(cloudSyncPollTimer);
+ cloudSyncTimer=null;cloudSyncPollTimer=null;
+}
+function cloudStartAutoSync(){
+ cloudStopAutoSync();
+ if(!cloudSession||cloudConfig().autoSync===false){cloudSetStatus("ورود انجام شده؛ همگام‌سازی خودکار خاموش است.");return}
+ cloudRunSync("startup");
+ cloudSyncPollTimer=setInterval(()=>{
+  if(document.visibilityState==="hidden"||!navigator.onLine)return;
+  cloudRunSync("poll");
+ },25000);
+}
+$("cloudConfig").onsubmit=e=>{
+ e.preventDefault();const f=new FormData(e.target);
+ const url=trimSlash(f.get("url").trim()),key=f.get("key").trim();
+ if(!url.startsWith("https://")||url.includes(" ")||!key){cloudSetStatus("آدرس پروژه یا کلید عمومی معتبر نیست.");return}
+ localStorage.setItem(CLOUD_CFG,JSON.stringify({url,key,autoSync:$("cloudAutoSync").checked}));
+ cloudSetStatus("تنظیمات اتصال ذخیره شد؛ برای شروع همگام‌سازی وارد حساب شوید.");
+};
+$("cloudAutoSync").onchange=()=>{
+ const cfg=cloudConfig();cfg.autoSync=$("cloudAutoSync").checked;localStorage.setItem(CLOUD_CFG,JSON.stringify(cfg));
+ if(cfg.autoSync)cloudStartAutoSync();else{cloudStopAutoSync();cloudSetStatus("همگام‌سازی خودکار خاموش شد؛ همگام‌سازی دستی همچنان در دسترس است.")}
+};
+async function cloudAuth(mode){
+ try{
+  const cfg=cloudConfig();if(!cfg.url||!cfg.key)throw Error("تنظیمات Supabase را ذخیره کنید.");
+  const f=new FormData($("cloudAuth")),email=f.get("email").trim(),password=f.get("password");
+  if(!email||password.length<8)throw Error("ایمیل و گذرواژه حداقل ۸ نویسه‌ای لازم است.");
+  const endpoint=mode==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password";
+  const s=await cloudFetch(endpoint,{method:"POST",body:JSON.stringify({email,password})});
+  if(!s.access_token){cloudSetStatus("درخواست ثبت‌نام ارسال شد. اگر تأیید ایمیل فعال است، ایمیل را تأیید و سپس وارد شوید.");return}
+  cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});
+  cloudSetStatus("ورود موفق: "+(s.user?.email||email));
+  cloudStartAutoSync();
+ }catch(e){cloudSetStatus("خطا: "+e.message)}
+}
+$("cloudSignIn").onclick=()=>cloudAuth("signin");
+$("cloudSignUp").onclick=()=>cloudAuth("signup");
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
+$("cloudSyncNow").onclick=()=>cloudRunSync("manual");
+$("cloudUpload").onclick=async()=>{
+ try{
+  if(!confirm("نسخه ابری حساب فعلی با تمام اطلاعات محلی این دستگاه جایگزین می‌شود. اگر قبلاً با حساب دیگری کار کرده‌ای، همه داده‌های محلی به حساب فعلی ارسال می‌شوند. ابتدا نسخه پشتیبان بگیر. ادامه می‌دهی؟"))return;
+  const s=await cloudEnsureSession(),localSnapshot=JSON.parse(JSON.stringify(data));
+  cloudAssertCurrentAccount(s.user.id);
+  const remote=await cloudReadRemote(s.user.id);
+  cloudAssertCurrentAccount(s.user.id);
+  const row=remote
+   ?await cloudUpdateRemote(s.user.id,remote.updated_at,localSnapshot)
+   :await cloudInsertRemote(s.user.id,localSnapshot);
+  cloudAssertCurrentAccount(s.user.id);
+  if(!row)throw Error("نسخه ابری هم‌زمان تغییر کرد؛ عملیات انجام نشد. دوباره همگام‌سازی کن.");
+  cloudSaveBaseline(s.user.id,{updatedAt:row.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(localSnapshot)});
+  localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
+  cloudSetStatus("نسخه همین دستگاه با تأیید تو در ابر ذخیره شد.");
+ }catch(e){cloudSetStatus("ارسال پشتیبان ناموفق: "+e.message)}
+};
+$("cloudDownload").onclick=async()=>{
+ try{
+  if(!confirm("اطلاعات فعلی این دستگاه با نسخه ابری جایگزین شود؟ پیش از ادامه از اطلاعات فعلی پشتیبان بگیر."))return;
+  const localFingerprintBefore=SJCloudSyncCore.fingerprint(data);
+  const s=await cloudEnsureSession();
+  cloudAssertCurrentAccount(s.user.id);
+  const remote=await cloudReadRemote(s.user.id);
+  cloudAssertCurrentAccount(s.user.id);
+  if(!remote)throw Error("برای این حساب نسخه پشتیبانی پیدا نشد.");
+  const validatedRemote=validateCoreBackupData(remote.payload);
+  if(SJCloudSyncCore.fingerprint(data)!==localFingerprintBefore)throw Error("اطلاعات محلی هنگام دریافت نسخه ابری تغییر کرد؛ بازیابی برای جلوگیری از حذف تغییرات متوقف شد.");
+  cloudPersistLocalData(validatedRemote);
+  cloudSaveBaseline(s.user.id,{updatedAt:remote.updated_at,localFingerprint:SJCloudSyncCore.fingerprint(data)});
+  localStorage.setItem(CLOUD_OWNER_KEY,s.user.id);
+  cloudSetStatus("نسخه ابری بازیابی شد و مبنای همگام‌سازی تنظیم شد.");
+ }catch(e){cloudSetStatus("بازیابی ناموفق: "+e.message)}
+};
+window.addEventListener("online",()=>{if(cloudSession)cloudRunSync("online")});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cloudSession)cloudRunSync("visible")});
 
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("SJ PWA service worker registration failed",error)))}
-renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudSetStatus("نشست ذخیره‌شده موجود است؛ در صورت انقضا به‌صورت خودکار تمدید می‌شود.");setInterval(dbHealth,6000);
+renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudStartAutoSync();setInterval(dbHealth,6000);

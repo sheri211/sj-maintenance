@@ -11,6 +11,8 @@ import json
 import os
 import sqlite3
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,32 +36,58 @@ PID_FILES = ("pids/mode01.yaml", "pids/mode09.yaml")
 
 
 def download(url: str, target: Path, limit: int = 80 * 1024 * 1024) -> str:
+    """Download an immutable source with bounded retries for transient upstream errors.
+
+    HTTP 4xx (except 408/429) is treated as a permanent source/configuration failure.
+    HTTP 429/5xx and network timeouts are retried with exponential backoff; the
+    destination is replaced only after a complete, non-empty download.
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, temp_name = tempfile.mkstemp(prefix=target.name + ".", dir=target.parent)
     os.close(fd)
     temp = Path(temp_name)
-    digest = hashlib.sha256()
-    total = 0
+    request = urllib.request.Request(url, headers={"User-Agent": "SJ-Maintenance-DataBuilder/1.0"})
+    last_error: Exception | None = None
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "SJ-Maintenance-DataBuilder/1.0"})
-        with urllib.request.urlopen(request, timeout=90) as response, temp.open("wb") as out:
-            if response.status != 200:
-                raise RuntimeError(f"HTTP {response.status}: {url}")
-            while True:
-                block = response.read(1024 * 1024)
-                if not block:
-                    break
-                total += len(block)
-                if total > limit:
-                    raise RuntimeError(f"Download exceeded size limit: {url}")
-                digest.update(block)
-                out.write(block)
-            out.flush()
-            os.fsync(out.fileno())
-        if total == 0:
-            raise RuntimeError(f"Empty download: {url}")
-        temp.replace(target)
-        return digest.hexdigest()
+        for attempt in range(5):
+            digest = hashlib.sha256()
+            total = 0
+            try:
+                with urllib.request.urlopen(request, timeout=90) as response, temp.open("wb") as out:
+                    if response.status != 200:
+                        raise RuntimeError(f"HTTP {response.status}: {url}")
+                    while True:
+                        block = response.read(1024 * 1024)
+                        if not block:
+                            break
+                        total += len(block)
+                        if total > limit:
+                            raise RuntimeError(f"Download exceeded size limit: {url}")
+                        digest.update(block)
+                        out.write(block)
+                    out.flush()
+                    os.fsync(out.fileno())
+                if total == 0:
+                    raise RuntimeError(f"Empty download: {url}")
+                temp.replace(target)
+                return digest.hexdigest()
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                transient = exc.code in (408, 429) or 500 <= exc.code <= 599
+                if not transient or attempt == 4:
+                    raise
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = min(30.0, max(1.0, float(retry_after))) if retry_after else float(2 ** attempt)
+                except (TypeError, ValueError):
+                    delay = float(2 ** attempt)
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                last_error = exc
+                if attempt == 4:
+                    raise
+                delay = float(2 ** attempt)
+            time.sleep(delay)
+        raise RuntimeError(f"Download failed after retries: {url}") from last_error
     finally:
         if temp.exists():
             temp.unlink()

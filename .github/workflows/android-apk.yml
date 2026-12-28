@@ -36,7 +36,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate JavaScript syntax
-        run: node --check app/app.js
+        run: |
+          node --check app/app.js
+          node --check app/sj-cloud-sync.js
+          node --test tests/cloud-sync.test.cjs
       - name: Prepare pinned open vehicle and diagnostic datasets
         run: |
           python -m pip install --disable-pip-version-check PyYAML==6.0.3
