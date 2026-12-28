@@ -31,6 +31,8 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/bootstrap_supabase.sql
       - name: Apply legacy per-user backup migration
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/001_sj_user_backups.sql
+      - name: Apply conflict-aware backup revision migration
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/003_sj_backup_revision.sql
       - name: Apply SJ core multi-tenant migration
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
       - name: Verify core migration can be safely re-applied
@@ -39,3 +41,5 @@ jobs:
         run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
       - name: Verify tenant isolation, billing boundaries and diagnostic history
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_core_rls_integration.sql
+      - name: Verify compare-and-swap revision trigger advances server-side
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_backup_revision_integration.sql
