@@ -38,5 +38,18 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn("footer a{", css)
 
 
+    def test_dynamic_status_regions_are_announced(self):
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        for element_id in ("dbState", "catalogStatus", "backupStatus", "cloudStatus", "obdStatus", "liveDataStatus"):
+            with self.subTest(element_id=element_id):
+                self.assertIn(f'id="{element_id}" role="status" aria-live="polite" aria-atomic="true"', html)
+
+    def test_dashboard_labels_have_persian_and_english_copy(self):
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        for label in ("Registered vehicles", "Service records", "Active reminders", "Recorded costs", "Inspections recorded", "Recent activity"):
+            with self.subTest(label=label):
+                self.assertIn(f'data-en="{label}"', html)
+
+
 if __name__ == "__main__":
     unittest.main()

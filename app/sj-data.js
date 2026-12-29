@@ -55,8 +55,8 @@ async function searchPid(query){
  return (await file("pids.json")).filter(r=>r.pid.includes(q)||String(r.name_en).toUpperCase().includes(q)||String(r.name_de).toUpperCase().includes(q)).slice(0,60);
 }
 async function status(){
- const m=await file("manifest.json"),n=v=>Number(v).toLocaleString("fa-IR");
- return "● دیتابیس آماده · "+n(m.vehiclesdb.models)+" مدل و "+n(m.obdex.dtc_records)+" کد خطا";
+ const m=await file("manifest.json"),fa=document.documentElement.lang==="fa",n=v=>Number(v).toLocaleString(fa?"fa-IR":"en-US");
+ return fa?"● دیتابیس آماده · "+n(m.vehiclesdb.models)+" مدل و "+n(m.obdex.dtc_records)+" کد خطا":"● Database ready · "+n(m.vehiclesdb.models)+" models and "+n(m.obdex.dtc_records)+" fault codes";
 }
 
 /*
