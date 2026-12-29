@@ -73,10 +73,10 @@ class NavigationInformationArchitectureTests(unittest.TestCase):
             set(self.parser.sidebar_secondary),
             {
                 "fuel", "reminders", "inspection", "workshop", "dtc", "vin",
-                "catalog", "epa", "technical", "apis", "oem", "cloud", "backup",
+                "catalog", "epa", "technical", "apis", "oem", "cloud", "backup", "costs",
             },
         )
-        self.assertEqual(len(self.parser.sidebar_secondary), 13)
+        self.assertEqual(len(self.parser.sidebar_secondary), 14)
         self.assertTrue(all(tab in self.html for tab in self.parser.sidebar_secondary))
         self.assertEqual(
             len(self.parser.sidebar_primary + self.parser.sidebar_secondary),
