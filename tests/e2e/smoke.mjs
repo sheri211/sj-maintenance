@@ -82,6 +82,7 @@ await dateBoxes.nth(2).selectOption("1405");
 await dateBoxes.nth(1).selectOption("1");
 await dateBoxes.nth(0).selectOption("1");
 await page.fill("#serviceForm [name=odometer]", "41000");
+await page.fill("#serviceForm [name=cost]", "200");
 await submit("#serviceForm");
 assert.equal((await stored()).services[0].date, "2026-03-21", "1 Farvardin 1405 is 21 March 2026");
 step("Jalali date is stored as the matching ISO date");
@@ -124,15 +125,29 @@ assert.equal((await stored()).reminders.filter(x => x.parentReminderId === recur
 step("recurring date-and-odometer reminders generate exactly one persisted next occurrence");
 
 await tab("fuel");
-for (const [km, litres] of [["42000", "40"], ["42500", "35"]]) {
+for (const [km, litres, cost, date] of [["42000", "40", "50", "2026-03-22"], ["42500", "35", "45", "2026-03-23"]]) {
   await page.click("#addFuelBtn");
   await page.selectOption("#fuelForm [name=vehicleId]", vehicleId);
   await page.fill("#fuelForm [name=odometer]", km);
   await page.fill("#fuelForm [name=liters]", litres);
+  await page.fill("#fuelForm [name=cost]", cost);
+  await page.fill("#fuelForm [name=date]", date);
   await submit("#fuelForm");
 }
 assert.match(await page.textContent("#fuelStats"), /۷/);
 step("fuel consumption is calculated (7 L/100km)");
+
+await tab("costs");
+const ownershipReport = await page.evaluate(() => window.SJCostsCore.build(JSON.parse(localStorage.getItem("sj-maintenance-v1")), {}));
+assert.equal(ownershipReport.serviceTotal, 200);
+assert.equal(ownershipReport.fuelTotal, 95);
+assert.equal(ownershipReport.total, 295);
+assert.equal(ownershipReport.distanceKm, 1500);
+assert.ok(Math.abs(ownershipReport.costPerKm - (295 / 1500)) < 1e-10);
+const csvDownload = page.waitForEvent("download");
+await page.click("#costCsv");
+assert.equal((await csvDownload).suggestedFilename(), "sj-ownership-costs.csv");
+step("ownership cost report calculates recorded spend, distance, unit cost and exports CSV");
 
 await tab("workshop");
 await page.click('[data-ws="customers"]');
