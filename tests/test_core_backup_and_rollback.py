@@ -27,6 +27,13 @@ class CoreBackupTests(unittest.TestCase):
         self.assertIn('typeof row.vehicleId!=="string"||typeof row.type!=="string"', js)
         self.assertIn('typeof row.vehicleId!=="string"||typeof row.title!=="string"', js)
 
+    def test_backup_validation_rejects_records_linked_to_missing_vehicles(self):
+        js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const vehicleIds=new Set(value.vehicles.map(vehicle=>vehicle.id));", js)
+        self.assertIn("[\"services\",\"reminders\",\"inspections\",\"fuel\",\"orders\",\"diagnostics\",\"ownershipExpenses\"]", js)
+        self.assertIn("!vehicleIds.has(row.vehicleId)", js)
+        self.assertIn("به خودرویی اشاره می‌کند که وجود ندارد", js)
+
     def test_failed_restore_does_not_claim_success_and_keeps_previous_records(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         handler = js[js.index('$("importFile").onchange='):js.index('const TECH_BACKUP_SCHEMA=')]

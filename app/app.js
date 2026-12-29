@@ -346,6 +346,11 @@ function validateCoreBackupData(value){
  const extra={};
  for(const key of EXTRA_COLLECTIONS)extra[key]=validateExtraCollection(key,value[key]);
  const vehicleIds=new Set(value.vehicles.map(vehicle=>vehicle.id));
+ for(const key of ["services","reminders","inspections","fuel","orders","diagnostics","ownershipExpenses"]){
+  for(const [index,row] of (key==="services"?value.services:key==="reminders"?value.reminders:key==="inspections"?value.inspections||[]:extra[key]).entries()){
+   if(typeof row.vehicleId==="string"&&row.vehicleId&&!vehicleIds.has(row.vehicleId))throw Error("رکورد "+(index+1)+" در بخش "+key+" به خودرویی اشاره می‌کند که وجود ندارد.");
+  }
+ }
  const expenseCategories=new Set(["insurance","tax","toll","tires","parts","parking","other"]);
  for(const [index,row] of extra.ownershipExpenses.entries()){
   const date=typeof row.date==="string"?row.date:"",parsed=new Date(date+"T00:00:00.000Z"),amount=Number(row.amount),odometer=row.odometer;
