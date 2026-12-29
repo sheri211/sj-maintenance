@@ -32,6 +32,6 @@ const aiSource = fs.readFileSync(require("node:path").join(__dirname, "../app/sj
 test("historical safety triage is treated as answer evidence", () => {
   assert.match(
     aiSource,
-    /else if\\(!a\\.codes\\.length&&!\\(a\\.technicalEvidence\\|\\|\\[\\]\\)\\.length&&!\\(a\\.diagnosticTriage\\|\\|\\[\\]\\)\\.length\\)/
+    "}else if(!a.codes.length&&!(a.technicalEvidence||[]).length&&!(a.diagnosticTriage||[]).length){"
   );
 });
