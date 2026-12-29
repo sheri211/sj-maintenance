@@ -506,6 +506,7 @@ html[lang="fa"] body{font-family:Vazirmatn,"Segoe UI",system-ui,sans-serif}
   .topbar h1{flex:1 1 0;min-width:48px;max-width:110px;font-size:14px}
   .vehicle-context{flex:0 1 auto;min-width:0;gap:0}
   .vehicle-context>span{display:none}
-  .vehicle-context select{width:clamp(88px,29vw,112px);min-width:0;max-width:none;padding-inline:8px}
-  .topbar .icon-btn{width:40px;min-width:40px}
+  .vehicle-context select{width:clamp(82px,26vw,98px);min-width:0;max-width:none;padding-inline:8px}
+  .topbar .icon-btn{width:44px;min-width:44px}
 }
+.chip{min-width:44px}
