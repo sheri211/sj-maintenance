@@ -120,7 +120,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .search:focus-within,.composer:focus-within{outline:2px solid var(--red);outline-offset:2px}
 .search input:focus-visible,.composer input:focus-visible{outline:0}
 input[type=file]{width:100%;min-height:44px;padding:4px 0}
-input[type=file]{min-height:44px}\ninput[type=file]::file-selector-button{min-height:44px;margin-inline-end:12px;padding:0 16px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel-2);color:var(--text);font:inherit;cursor:pointer}
+input[type=file]{min-height:44px}
+input[type=file]::file-selector-button{min-height:44px;margin-inline-end:12px;padding:0 16px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel-2);color:var(--text);font:inherit;cursor:pointer}
 textarea{resize:vertical}
 .wide,.form-actions{grid-column:1/-1}
 .form-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -171,7 +172,8 @@ th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start}
 .invoice-sheet{max-width:720px;margin:auto;background:#fff;color:#111;border-radius:14px;padding:28px}
 .invoice-sheet th,.invoice-sheet td{border-color:#ddd}
 .invoice-sheet .ghost{color:#111;background:#f1f2f4;border-color:#ccc}
-footer{border-top:1px solid var(--line);margin-top:32px;padding:16px 0;color:var(--muted);font-size:12px;text-align:center}\nfooter a{display:inline-flex;align-items:center;min-height:44px}
+footer{border-top:1px solid var(--line);margin-top:32px;padding:16px 0;color:var(--muted);font-size:12px;text-align:center}
+footer a{display:inline-flex;align-items:center;min-height:44px}
 .suggest{position:absolute;inset-inline:0;top:100%;z-index:20;margin:4px 0 0;padding:4px;list-style:none;max-height:272px;overflow:auto;background:var(--panel);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow)}
 .suggest li{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:var(--text);font-size:14px;cursor:pointer}
 .suggest li:hover,.suggest li[aria-selected=true]{background:var(--panel-2)}
