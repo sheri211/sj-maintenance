@@ -804,14 +804,15 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean secureApiSecretsSave(String content) {
             try {
-                if (content == null || content.isEmpty() || "{}".equals(content)) { File file=apiSecretsFile(); return !file.exists() || file.delete(); }
-                if (content.length() > 64 * 1024) return false;
+                if (content == null || content.isEmpty() || "{}".equals(content)) { File file=apiSecretsFile(); File previous=new File(getFilesDir(),"sj-api-secrets.enc.previous"); File temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp"); boolean ok=true; if(file.exists())ok=file.delete()&&ok; if(previous.exists())ok=previous.delete()&&ok; if(temporary.exists())ok=temporary.delete()&&ok; return ok; }
+                if (content.getBytes("UTF-8").length > 64 * 1024) return false;
                 JSONObject parsed = new JSONObject(content);
                 Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, getStorageKey());
                 byte[] encrypted = cipher.doFinal(parsed.toString().getBytes("UTF-8"));
                 File target=apiSecretsFile(), temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp");
                 try(FileOutputStream out=new FileOutputStream(temporary)){out.write(cipher.getIV());out.write(encrypted);out.getFD().sync();}
                 replacePrivateFile(temporary,target,"sj-api-secrets.enc.previous");
+                File previous=new File(getFilesDir(),"sj-api-secrets.enc.previous"); if(previous.exists()&&!previous.delete())throw new Exception("Could not clear obsolete API secret backup");
                 return true;
             } catch(Exception e){return false;}
         }

@@ -17,7 +17,7 @@ class ApiSourceFeatureTests(unittest.TestCase):
  def test_secrets_are_not_written_to_provider_configuration(self):
   self.assertIn('const clean={id,name:',self.js);self.assertNotIn('secret:v.secret',self.js);self.assertIn('putSecrets(secrets)',self.js);self.assertIn('sj-api-providers-v1',self.js)
  def test_android_uses_a_separate_keystore_encrypted_secret_file(self):
-  self.assertIn('sj-api-secrets.enc',self.android);self.assertIn('secureApiSecretsSave',self.android);self.assertIn('secureApiSecretsLoad',self.android);self.assertIn('AES/GCM/NoPadding',self.android);self.assertIn('replacePrivateFile(temporary,target,"sj-api-secrets.enc.previous")',self.android)
+  self.assertIn('sj-api-secrets.enc',self.android);self.assertIn('secureApiSecretsSave',self.android);self.assertIn('secureApiSecretsLoad',self.android);self.assertIn('AES/GCM/NoPadding',self.android);self.assertIn('replacePrivateFile(temporary,target,"sj-api-secrets.enc.previous")',self.android);self.assertIn('sj-api-secrets.enc.previous',self.android);self.assertIn('content.getBytes("UTF-8").length > 64 * 1024',self.android)
  def test_desktop_uses_separate_safe_storage_file_and_trusted_ipc(self):
   self.assertIn('sj-api-secrets.enc',self.desktop);self.assertIn('safeStorage.encryptString(text)',self.desktop);self.assertIn('sj:api-secrets-load',self.desktop);self.assertIn('sj:api-secrets-save',self.desktop);self.assertIn('SJApiSecrets',self.preload)
  def test_vendor_specific_connectors_are_not_claimed_as_implemented(self):
