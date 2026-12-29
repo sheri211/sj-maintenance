@@ -428,13 +428,23 @@ for (const profile of visualProfiles) {
   const actualLanguage = await page.evaluate(() => document.documentElement.lang || "fa");
   assert.equal(actualLanguage === "en" ? "en" : "fa", profile.language, `language profile ${profile.name} must be applied`);
   if (profile.viewport.width < 600) {
-    await page.click("#menuBtn");
-    // Wait until the CSS drawer transition reaches its visible final position.
+    const mobileBreakpoint = await page.evaluate(() => window.matchMedia("(max-width: 980px)").matches);
+    assert.equal(mobileBreakpoint, true, `mobile breakpoint must be active in ${profile.name}`);
+    await page.locator("#menuBtn").click();
+    // Verify the real control state first, then wait for the CSS transition geometry.
     await page.waitForFunction(() => {
       const drawer = document.querySelector("#side");
-      if (!drawer || !drawer.classList.contains("open")) return false;
-      return drawer.getBoundingClientRect().left >= -1;
-    }, null, { timeout: 1500 });
+      const button = document.querySelector("#menuBtn");
+      return Boolean(drawer && button &&
+        drawer.classList.contains("open") &&
+        button.getAttribute("aria-expanded") === "true");
+    }, null, { timeout: 3000 });
+    await page.waitForFunction(() => {
+      const drawer = document.querySelector("#side");
+      if (!drawer) return false;
+      const bounds = drawer.getBoundingClientRect();
+      return bounds.left >= -1 && bounds.right <= window.innerWidth + 1;
+    }, null, { timeout: 3000 });
     const drawerBounds = await page.locator("#side").boundingBox();
     assert.ok(drawerBounds && drawerBounds.x >= 0 && drawerBounds.x + drawerBounds.width <= profile.viewport.width + 1, `mobile drawer must remain fully inside ${profile.name}: ${JSON.stringify(drawerBounds)}`);
     const dismissX = profile.language === "fa" ? 6 : profile.viewport.width - 6;
