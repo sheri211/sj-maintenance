@@ -1,25 +1,34 @@
-# SJ Maintenance design system (2.0)
+# SJ Maintenance Product Design System 3.0
 
-Audience: vehicle owners first, workshop teams second. Persian-first RTL with English LTR parity. Arabic is not a supported locale.
+## Product intent
+A premium automotive ownership and workshop workspace. The interface should feel like a precise technical instrument: calm, structured, legible and trustworthy. It is not a marketing dashboard and must not invent vehicle-health scores, telemetry, online states or performance metrics.
 
-## Product direction
-A premium, calm automotive workspace rather than a glossy concept dashboard. The interface prioritizes task clarity, vehicle context, legible records and trustworthy system states. Use graphite, neutral surfaces and silver actions; reserve red for focused emphasis and actual alerts.
+## Information architecture
+- Primary destinations: Overview, Vehicles, Maintenance, Diagnostics and SJ Assistant.
+- Secondary groups: Maintenance tools; Workshop & business; Technical data & sources; Account & data.
+- Dashboard order: product context and primary actions, actionable insights derived from saved records, factual record counts, then recent activity.
+- Technical pages prioritize source provenance, applicability limits, units, and evidence over decorative presentation.
+- Ownership expenses remain separate from workshop invoices to avoid double counting.
 
-## Tokens
-The source of truth is the 2.0 token layer at the end of `app/styles.css`. Dark and light themes must both remain supported. Typography uses bundled Vazirmatn for Persian and a native system sans-serif fallback for Latin text. Use tabular numerals for costs, odometer values and counts.
-
-## Layout
-- Desktop: persistent right-side navigation in RTL, compact top bar, centered content column with a 1440px maximum.
-- Mobile: off-canvas navigation and fixed five-destination bottom navigation; forms collapse to one column.
-- Dashboard: one concise hero, real metrics derived from stored data, then recent activity. Do not invent charts, statuses or counts.
-- Data-heavy pages: favor readable tables, lists and clear filters over repeated decorative cards.
-- Forms: explicit labels, clear validation, 46px controls and consistent spacing.
+## Visual language
+- Palette: graphite and neutral surfaces, cool silver for primary actions, restrained red for active navigation and warnings, green/amber/blue only for semantic status.
+- Typography: bundled Vazirmatn for Persian, system sans for Latin; clear heading scale and tabular numerals for money, odometer and measurements.
+- Geometry: compact 8–12px radii, thin neutral borders, low-elevation surfaces, no glow-heavy nested cards.
+- Layout: persistent desktop navigation, compact utility bar, readable content column; off-canvas navigation and fixed five-item bottom bar on mobile.
+- Prefer open lists and tables for records. Use panels only when they establish a meaningful grouping.
 
 ## Interaction and accessibility
-- Maintain visible keyboard focus, semantic labels, 44px minimum touch targets, WCAG AA text contrast, reduced-motion support and no horizontal overflow at 360px.
-- Preserve all existing element IDs, data attributes and JS selectors; styling must not break application behavior.
-- Provide honest empty, loading, offline, error and permission states.
-- Test Persian RTL and English LTR, dark and light themes, desktop and 360px mobile.
+- Preserve existing IDs, data attributes, JS hooks and data behavior.
+- Keyboard focus must remain visible; controls have at least 44px interaction height.
+- Forms keep explicit labels, clear validation, stable focus and readable error states.
+- Honor reduced motion; prevent horizontal page overflow at 360px. Data tables may scroll within their own wrapper.
+- Support Persian RTL and English LTR, dark and light themes. Arabic is not a supported locale.
+- Never imply a real vehicle diagnostic capability or data verification state unless the underlying connector, protocol and evidence establish it.
 
-## Implementation note
-The 2.0 layer is intentionally appended after legacy component rules to preserve the existing vanilla HTML/CSS/JavaScript architecture and its tested selectors. Consolidation of older duplicate rules should happen only after browser regression tests and is a separate maintenance task.
+## Responsive behavior
+- Desktop: 264px navigation rail, 68px utility bar, centered content up to 1480px.
+- Tablet/mobile: drawer navigation below 900px; five-destination bottom navigation; forms collapse to one column below 600px.
+- Keep important actions reachable and avoid fixed overlays obscuring form controls or page content.
+
+## Implementation and verification
+The current app is vanilla HTML/CSS/JavaScript with Android and Electron shells. Do not migrate frameworks without an architecture decision. The design layer overrides legacy visual declarations while preserving application selectors and behavior. Required validation: quality gate, PWA build, APK build, Playwright Chromium flows, RTL/LTR, dark/light, 360px/desktop, keyboard focus, overflow and browser-console checks. A successful build alone is not visual sign-off.
