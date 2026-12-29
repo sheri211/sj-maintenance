@@ -490,3 +490,11 @@ footer{margin-top:32px;border-color:var(--line)}
 .vehicle-context>span{font-size:12px}
 .db-pill{font-size:12px}
 .metric span{font-size:12px}
+
+/* Locale-specific typography and direction refinements. */
+html[lang="en"] body{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+html[lang="en"] .vehicle-context{direction:ltr}
+html[lang="en"] .search{direction:ltr}
+html[lang="en"] .brand{direction:ltr}
+html[lang="en"] .hero .car{transform:scaleX(1)}
+html[lang="fa"] body{font-family:Vazirmatn,"Segoe UI",system-ui,sans-serif}

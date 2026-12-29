@@ -431,6 +431,23 @@ for (const profile of visualProfiles) {
 }
 console.log(`ok - ${visualPages.length * visualProfiles.length} review screenshots captured across all top-level pages`);
 
+/* English UI smoke assertions: verify actual copy, not only the lang attribute. */
+await page.evaluate(() => window.SJI18N?.apply("en"));
+await tab("dashboard");
+assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "Registered vehicles");
+await tab("garage");
+assert.equal(await page.locator("#vehicleForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Make");
+assert.equal(await page.locator("#vehicleForm button[type=submit]").textContent(), "Save vehicle");
+await tab("inspection");
+assert.equal(await page.locator("#inspectionForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
+await tab("costs");
+assert.equal(await page.locator("#costFilters label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
+await page.evaluate(() => window.SJI18N?.apply("fa"));
+await tab("dashboard");
+assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "خودروهای ثبت‌شده");
+step("core form labels and dashboard metrics translate both ways between Persian and English");
+
+
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
