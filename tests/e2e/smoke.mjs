@@ -423,6 +423,13 @@ for (const profile of visualProfiles) {
   if ((currentLanguage === "en" ? "en" : "fa") !== profile.language) await page.click("#language");
   const actualLanguage = await page.evaluate(() => document.documentElement.lang || "fa");
   assert.equal(actualLanguage === "en" ? "en" : "fa", profile.language, `language profile ${profile.name} must be applied`);
+  if (profile.viewport.width < 600) {
+    await page.click("#menuBtn");
+    const drawerBounds = await page.locator("#side").boundingBox();
+    assert.ok(drawerBounds && drawerBounds.x >= 0 && drawerBounds.x + drawerBounds.width <= profile.viewport.width + 1, `mobile drawer must remain fully inside ${profile.name}: ${JSON.stringify(drawerBounds)}`);
+    await page.click("#scrim");
+    assert.equal(await page.locator("#side").evaluate(el => el.classList.contains("open")), false, `mobile drawer must close from scrim in ${profile.name}`);
+  }
   for (const pageId of visualPages) {
     await page.evaluate(id => window.SJUI.go(id), pageId);
     assert.equal(await page.locator(`#${pageId}.page.active`).count(), 1, `requested page ${pageId} must be active before screenshot capture`);
