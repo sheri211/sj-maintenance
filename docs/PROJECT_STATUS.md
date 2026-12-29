@@ -166,6 +166,11 @@ Limitations that remain:
 
 ## API data-source integration increment — 2026-12-29
 
-Feature branch `feature/automotive-ai-core` now contains the API & Data Sources page, generic read-only REST connector, Android/Electron encrypted API credential stores, fail-closed PWA secret behavior, manual provider search and opt-in local/online AI context ingestion. The connector currently accepts bounded raw JSON and preserves source provenance; response mapping, exact fitment normalization and vendor-specific TecDoc/HaynesPro/Autodata/OEM adapters remain pending.
+Feature branch `feature/automotive-ai-core` now contains the API & Data Sources page, generic read-only REST connector, Android/Electron encrypted API credential stores, fail-closed PWA secret behavior, manual provider search and opt-in local/online AI context ingestion. The connector now accepts bounded JSON and supports per-provider restricted dot-path mapping into `sj-automotive-record-v1` records (up to 20 per response), preserving source provenance before opt-in AI transfer. Exact fitment matching and vendor-specific TecDoc/HaynesPro/Autodata/OEM adapters remain pending.
 
 For feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`, Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed while packaging jobs were still running. Preview 157 remains the latest published pre-release; PR #12 remains open and unmerged.
+
+
+## JSON-to-automotive record mapping — 2026-12-29
+
+Added a per-provider mapping editor and bounded normalization step. The user maps the provider's record array and JSON fields into supported automotive fields; only primitive values are accepted, text lengths are bounded, model year is range-checked, and at most 20 records per response are passed to AI. The feature does not infer a provider schema, verify fitment or establish OEM authority. CI is running against the new commit; no new release is claimed.

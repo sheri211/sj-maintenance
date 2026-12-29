@@ -102,8 +102,14 @@ Never replace a limitation with a generic statement such as “supports all vehi
 | Multi-provider API settings | Implemented; provider profiles are local configuration | Provider profiles are not synced/backed up |
 | Generic REST connector | Implemented; HTTPS GET, auth headers, manual search, bounded JSON | Requires provider CORS; no POST/write operations |
 | API credential vault | Android Keystore AES-GCM and Electron safeStorage implemented | PWA does not persist API secrets |
-| API data to AI | Local and online AI ingestion is opt-in per provider | Raw JSON only; no normalized schema or response mapping |
-| Data provenance | Provider, URL, retrieval time, market, license note and unverified state attached | Provider identity, license and exact fitment are not independently verified |
+| API data to AI | Local and online AI ingestion is opt-in per provider | Normalized mapped records only; no automatic fitment verification |
+| Data normalization | User-configured restricted JSON dot-path mapping into `sj-automotive-record-v1`; up to 20 records | Mapping must match vendor response docs; not full JSONPath or fitment validation |
+| Data provenance | Provider, URL, retrieval time, market, license note, schema version and unverified state attached | Provider identity, license and exact fitment are not independently verified |
 | TecDoc / HaynesPro / Autodata / OEM adapters | Not implemented | Official API documentation, credentials and license review required |
 
 CI evidence on feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`: Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed; packaging was still running when recorded. These are CI/build results, not commercial-data licensing or real-vehicle validation.
+
+
+### API mapping implementation increment — 2026-12-29
+
+The API source editor now includes a per-provider JSON mapping. Search results are normalized into a bounded automotive record schema before display and optional AI transfer. Supported fields include vehicle make/model/year/generation, engine/transmission codes, DTC, part number and technical specifications. Up to 20 records are retained per provider response. The mapping uses restricted dot paths and must be configured from each provider's documented JSON structure. Exact fitment matching and OEM verification remain out of scope.

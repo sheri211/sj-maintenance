@@ -104,10 +104,32 @@ The assistant may receive only bounded, sanitized `externalSources` records. Onl
 
 ## Remaining limitations
 
-- The connector returns bounded raw JSON. Configurable field/record mapping, a normalized automotive schema and exact vehicle-fitment matching are **not implemented**.
+- The connector now supports user-configured JSON field mapping into a bounded `sj-automotive-record-v1` record shape (up to 20 records per provider response). Mapping is a restricted dot-path allowlist, not full JSONPath; exact vehicle-fitment resolution remains **not implemented**.
 - A CORS-compatible provider endpoint is required in WebView/browser/Electron contexts. A paid website login is not an API and does not establish API access.
 - Provider terms are entered by the user and are not independently verified. An API response is not proof of OEM origin, exact fitment, completeness, or redistribution rights.
 - TecDoc, HaynesPro, Autodata and OEM-specific adapters are not connected. They require official API documentation, credentials and licensing review.
 - No third-party provider credentials have been supplied or live vendor account has been validated. The connector framework is implemented; no claim is made that any external commercial database is already connected.
 - PWA persistent secret storage remains intentionally unavailable. Use a native Android or desktop build for persistent API credentials.
 - The feature remains on the open, unmerged PR branch. Preview 157 remains the latest published release until a later preview is successfully published.
+
+## JSON response mapping — 2026-12-29
+
+Each provider profile can store a JSON mapping with a record-array path and field paths. Example:
+
+```json
+{
+  "records": "data.items",
+  "fields": {
+    "title": "name",
+    "make": "vehicle.make",
+    "model": "vehicle.model",
+    "year": "vehicle.year",
+    "engineCode": "engine.code",
+    "description": "description",
+    "dtc": "code",
+    "partNumber": "part_number"
+  }
+}
+```
+
+Supported normalized fields: title, make, model, year, generation, engineCode, transmission, dtc, description, partNumber, specName, specValue, unit and sourceRecordId. Only primitive field values are accepted; text is length-bounded, year is range-checked, and at most 20 records are normalized. The mapping is provider-specific and must be configured from that provider's actual API response documentation. This is not a universal vehicle-fitment resolver and does not validate OEM correctness.
