@@ -24,7 +24,7 @@ if(b.dataset.test){b.disabled=true;say("در حال ارسال درخواست و
 $("apiSearchBtn").addEventListener("click",async()=>{
  const query=$("apiSearchQuery").value.trim();if(query.length<2){say("عبارت جست‌وجو باید حداقل دو نویسه داشته باشد.","warn");return}
  const providers=rows().filter(x=>x.enabled);if(!providers.length){say("هیچ منبع فعالی ثبت نشده است.","warn");return}
- latestResults=[];$("apiSearchResults").innerHTML="";const button=$("apiSearchBtn");button.disabled=true;say("در حال جست‌وجوی واقعی در منابع فعال…");
+ latestResults=[];$("apiSearchResults").innerHTML="";let succeeded=0,failed=0;const button=$("apiSearchBtn");button.disabled=true;say("در حال جست‌وجوی واقعی در منابع فعال…");
  for(const row of providers){
   try{
    if(!row.path.includes("{{query}}"))throw Error("مسیر باید شامل {{query}} باشد.");
@@ -35,15 +35,16 @@ $("apiSearchBtn").addEventListener("click",async()=>{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);let response;
    try{response=await fetch(target.href,{method:"GET",headers,redirect:"manual",cache:"no-store",credentials:"omit",signal:controller.signal})}finally{clearTimeout(timer)}
    if(response.type==="opaqueredirect"||(response.status>=300&&response.status<400))throw Error("ریدایرکت مجاز نیست.");
+   if(new URL(response.url||target.href).origin!==root.origin)throw Error("پاسخ از میزبان دیگری دریافت شد.");
    if(!response.ok)throw Error("HTTP "+response.status);
    if(!(response.headers.get("content-type")||"").toLowerCase().includes("application/json"))throw Error("پاسخ JSON نیست.");
    const body=await response.text();if(body.length>262144)throw Error("پاسخ بیش از ۲۵۶ کیلوبایت است.");
    const content=JSON.parse(body);
-   latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:response.url||target.href,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});
+   latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:response.url||target.href,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});succeeded++;
    const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent=row.name+" — دریافت شد";const pre=document.createElement("pre");pre.className="raw";pre.textContent=JSON.stringify(content,null,2).slice(0,6000);card.append(title,pre);$("apiSearchResults").append(card);
-  }catch(err){const card=document.createElement("article");card.className="item";card.textContent=row.name+": "+(err.name==="AbortError"?"مهلت درخواست تمام شد":err.message||"خطای شبکه/CORS");$("apiSearchResults").append(card)}
+  }catch(err){failed++;const card=document.createElement("article");card.className="item";card.textContent=row.name+": "+(err.name==="AbortError"?"مهلت درخواست تمام شد":err.message||"خطای شبکه/CORS");$("apiSearchResults").append(card)}
  }
- button.disabled=false;say("جست‌وجو تمام شد. فقط منابعی که در تنظیمات اجازه داده‌ای، به دستیار مربوطه منتقل می‌شوند؛ نتایج تأیید OEM محسوب نمی‌شوند.","ok");
+ button.disabled=false;const kind=succeeded===0?"bad":failed>0?"warn":"ok";say("نتیجه جست‌وجو: "+succeeded+" منبع موفق، "+failed+" منبع ناموفق. نتایج دریافتی تأیید OEM محسوب نمی‌شوند؛ انتقال به دستیار فقط با اجازه جداگانه هر منبع انجام می‌شود.",kind);
 });
 window.SJApiSources=Object.freeze({
  list:()=>rows().filter(x=>x.enabled).map(({id,name,domains,market,baseUrl,lastTest})=>({id,name,domains,market,baseUrl,lastTest})),
