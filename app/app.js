@@ -124,7 +124,7 @@ function renderInspectionRecord(x){
  return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(fmtDate(x.date)||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
 }
 function renderDashboardInsights(){
- const today=SJUI.today();
+ const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
  const overdue=data.reminders.filter(reminder=>{
   if(reminder.done||!data.vehicles.some(vehicle=>vehicle.id===reminder.vehicleId))return false;
   const dateOverdue=Boolean(reminder.dueDate)&&reminder.dueDate<today;
