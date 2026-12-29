@@ -433,6 +433,7 @@ console.log(`ok - ${visualPages.length * visualProfiles.length} review screensho
 
 /* English UI smoke assertions: verify actual copy, not only the lang attribute. */
 await page.evaluate(() => window.SJI18N?.apply("en"));
+assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "Vehicles");
 await tab("dashboard");
 assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "Registered vehicles");
 await tab("garage");
@@ -443,6 +444,7 @@ assert.equal(await page.locator("#inspectionForm label").first().evaluate(el => 
 await tab("costs");
 assert.equal(await page.locator("#costFilters label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
 await page.evaluate(() => window.SJI18N?.apply("fa"));
+assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "خودروها");
 await tab("dashboard");
 assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "خودروهای ثبت‌شده");
 step("core form labels and dashboard metrics translate both ways between Persian and English");

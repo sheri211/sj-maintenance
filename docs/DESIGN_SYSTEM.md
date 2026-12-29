@@ -32,3 +32,11 @@ A premium automotive ownership and workshop workspace. The interface should feel
 
 ## Implementation and verification
 The current app is vanilla HTML/CSS/JavaScript with Android and Electron shells. Do not migrate frameworks without an architecture decision. The design layer overrides legacy visual declarations while preserving application selectors and behavior. Required validation: quality gate, PWA build, APK build, Playwright Chromium flows, RTL/LTR, dark/light, 360px/desktop, keyboard focus, overflow and browser-console checks. A successful build alone is not visual sign-off.
+
+
+## Bilingual runtime localization
+
+- Static interface copy is translated through `app/sj-i18n.js`; the translation layer must be included in every packaged web asset set via `scripts/prepare_web_assets.py`.
+- Elements with explicit `data-fa` / `data-en` labels remain the source of truth. The runtime translator applies them in both directions and translates other authored Persian text nodes, placeholders, titles and accessible labels.
+- User-entered content, vehicle names, diagnostic responses and technical identifiers are not machine-translated. This avoids changing customer data or altering the meaning of source-backed technical content.
+- New static UI copy must receive an English translation. Both directions must be tested after dynamic rendering.

@@ -67,6 +67,7 @@ function translatedAttribute(el,name,lang){
 }
 function apply(lang=document.documentElement.lang){
  const english=lang==="en";
+ document.querySelectorAll("[data-fa][data-en]").forEach(el=>{const value=english?el.dataset.en:el.dataset.fa;if(value!==undefined&&el.textContent!==value)el.textContent=value});
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  let node;
  while((node=walker.nextNode()))translatedNode(node,english?"en":"fa");
