@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./sj-iran-models.js",
   "./sj-data.js",
   "./sj-cloud-sync.js",
+  "./sj-reminders.js",
   "./app.js",
   "./sj-ui.js",
   "./sj-garage.js",
