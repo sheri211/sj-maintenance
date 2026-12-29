@@ -12,6 +12,48 @@ const getSecrets=()=>{const v=vault();if(!v)return {};return v.load()};
 const putSecrets=x=>{const v=vault();if(!v&&Object.values(x).some(Boolean))throw Error("در نسخه وب/PWA امکان ذخیره امن کلید API وجود ندارد؛ کلید ذخیره نشد.");if(v)v.save(x)};
 const say=(t,k="")=>{status.className="alert"+(k?" "+k:"");status.textContent=t};
 const check=(base,path)=>{let root;try{root=new URL(base)}catch{throw Error("آدرس پایه معتبر نیست.")};if(root.protocol!=="https:"||root.username||root.password||root.search||root.hash||root.pathname!=="/")throw Error("آدرس پایه باید HTTPS باشد و اطلاعات ورود یا query نداشته باشد.");if(!path||path.length>1200||path.startsWith("//")||/^[a-z][a-z0-9+.-]*:/i.test(path))throw Error("مسیر باید نسبی باشد.");const p=path.replace(/\{\{query\}\}/g,encodeURIComponent("SJ API test"));const target=new URL(p,root);if(target.origin!==root.origin||target.protocol!=="https:")throw Error("مسیر از میزبان پایه خارج می‌شود.");return {root,target}};
+const ALLOWED_FIELDS=new Set(["title","make","model","year","generation","engineCode","transmission","dtc","description","partNumber","specName","specValue","unit","sourceRecordId"]);
+function pathValue(value,path){
+ if(path==="$"||path==="")return value;
+ const parts=String(path).split(".");
+ if(parts.length>12||parts.some(x=>!(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(x)||/^\[0\]$/.test(x))))throw Error("مسیر JSON نامعتبر است.");
+ let current=value;
+ for(const part of parts){const key=part==="[0]"?"0":part;if(current==null||typeof current!=="object"||!(key in current))return undefined;current=current[key]}
+ return current;
+}
+function parseMapping(raw){
+ let mapping;try{mapping=JSON.parse(raw||"{}")}catch{throw Error("ساختار نگاشت باید JSON معتبر باشد.")}
+ if(!mapping||typeof mapping!=="object"||Array.isArray(mapping))throw Error("ساختار نگاشت باید یک شیء JSON باشد.");
+ const records=String(mapping.records||"").trim(),fields=mapping.fields;
+ if(records&&!/^(?:\$|[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*|\.\[0\]){0,11})$/.test(records))throw Error("مسیر records معتبر نیست.");
+ if(!fields||typeof fields!=="object"||Array.isArray(fields))throw Error("بخش fields در نگاشت الزامی است.");
+ const clean={records,fields:{}};
+ for(const [key,path] of Object.entries(fields)){
+  if(!ALLOWED_FIELDS.has(key))throw Error("فیلد استاندارد پشتیبانی نمی‌شود: "+key);
+  if(typeof path!=="string"||path.length>240||! /^(?:\$|[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*|\.\[0\]){0,11})$/.test(path))throw Error("مسیر فیلد نامعتبر است: "+key);
+  clean.fields[key]=path;
+ }
+ if(!Object.keys(clean.fields).length)throw Error("حداقل یک فیلد استاندارد را نگاشت کن.");
+ return clean;
+}
+function normalizeRecords(payload,mapping){
+ let records;
+ if(mapping.records)records=pathValue(payload,mapping.records);
+ else if(Array.isArray(payload))records=payload;
+ else records=["items","results","records","vehicles","data"].map(k=>payload&&payload[k]).find(Array.isArray);
+ if(!Array.isArray(records))throw Error("آرایه رکورد پیدا نشد؛ مسیر records را در نگاشت مشخص کن.");
+ return records.slice(0,20).map((record,index)=>{
+  const out={record_type:"automotive_external_record",record_index:index+1};
+  for(const [field,path] of Object.entries(mapping.fields)){
+   const value=pathValue(record,path);
+   if(value===undefined||value===null||typeof value==="object")continue;
+   if(field==="year"){const n=Number(value);if(Number.isInteger(n)&&n>=1886&&n<=new Date().getFullYear()+2)out.year=n;continue}
+   const text=String(value).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,field==="description"?1200:240);
+   if(text)out[field]=text;
+  }
+  return out;
+ }).filter(row=>Object.keys(row).length>2);
+}
 async function getJson(target,headers,maxBytes,timeoutMs,expectedOrigin){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
@@ -31,10 +73,10 @@ async function getJson(target,headers,maxBytes,timeoutMs,expectedOrigin){
 let latestResults=[];
 function render(){const data=rows();$("apiProviderCount").textContent=String(data.length);list.innerHTML=data.length?data.map(x=>'<article class="item"><div class="item-head"><h3>'+esc(x.name)+'</h3><span class="badge '+(x.enabled?"ok":"")+'">'+(x.enabled?"فعال":"غیرفعال")+'</span></div><p>'+esc(x.baseUrl+x.path)+'</p><p>'+esc(x.domains||"دامنه نامشخص")+' · '+esc(x.market||"بازار نامشخص")+'</p><p class="muted">آخرین آزمون: '+esc(x.lastTest||"انجام نشده")+'</p><p class="muted">دستیار محلی: '+(x.useLocalAI?"مجاز":"غیرفعال")+' · هوش مصنوعی آنلاین: '+(x.sendOnlineAI?"مجاز":"غیرفعال")+'</p><div class="form-actions"><button class="ghost" data-edit="'+esc(x.id)+'">ویرایش</button><button class="ghost" data-test="'+esc(x.id)+'">آزمایش اتصال</button><button class="danger" data-delete="'+esc(x.id)+'">حذف</button></div></article>').join(""):'<div class="empty">هنوز منبع API اضافه نشده است.</div>'}
 function reset(){form.reset();form.elements.id.value="";form.elements.secret.value="";form.elements.enabled.checked=true}
-form.addEventListener("submit",e=>{e.preventDefault();try{const v=Object.fromEntries(new FormData(form).entries()),id=v.id||"api-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),{root}=check(v.baseUrl,v.path);if(v.auth==="custom"&&!/^[A-Za-z0-9-]{1,64}$/.test(v.headerName||""))throw Error("نام هدر اختصاصی معتبر نیست.");const old=rows(),prior=old.find(x=>x.id===id),secrets=getSecrets();if(v.secret)secrets[id]=v.secret;else if(!prior)delete secrets[id];putSecrets(secrets);const clean={id,name:String(v.name).trim(),auth:v.auth,baseUrl:root.origin,path:v.path.trim(),headerName:v.auth==="custom"?v.headerName:"",domains:String(v.domains||"").trim(),market:String(v.market||"").trim(),license:String(v.license||"").trim(),enabled:form.elements.enabled.checked,useLocalAI:form.elements.useLocalAI.checked,sendOnlineAI:form.elements.sendOnlineAI.checked,lastTest:prior?.lastTest||""};if(!clean.name)throw Error("نام منبع الزامی است.");write([...old.filter(x=>x.id!==id),clean]);reset();render();say("تنظیمات ذخیره شد. برای بررسی واقعی دسترسی، آزمایش اتصال را اجرا کن.","ok")}catch(err){say(err.message||"ذخیره ناموفق بود.","bad")}});
+form.addEventListener("submit",e=>{e.preventDefault();try{const v=Object.fromEntries(new FormData(form).entries()),id=v.id||"api-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),{root}=check(v.baseUrl,v.path);if(v.auth==="custom"&&!/^[A-Za-z0-9-]{1,64}$/.test(v.headerName||""))throw Error("نام هدر اختصاصی معتبر نیست.");const old=rows(),prior=old.find(x=>x.id===id),secrets=getSecrets();if(v.secret)secrets[id]=v.secret;else if(!prior)delete secrets[id];putSecrets(secrets);const clean={id,name:String(v.name).trim(),auth:v.auth,baseUrl:root.origin,path:v.path.trim(),headerName:v.auth==="custom"?v.headerName:"",domains:String(v.domains||"").trim(),market:String(v.market||"").trim(),license:String(v.license||"").trim(),mapping:JSON.stringify(parseMapping(v.mapping||"{}")),enabled:form.elements.enabled.checked,useLocalAI:form.elements.useLocalAI.checked,sendOnlineAI:form.elements.sendOnlineAI.checked,lastTest:prior?.lastTest||""};if(!clean.name)throw Error("نام منبع الزامی است.");write([...old.filter(x=>x.id!==id),clean]);reset();render();say("تنظیمات ذخیره شد. برای بررسی واقعی دسترسی، آزمایش اتصال را اجرا کن.","ok")}catch(err){say(err.message||"ذخیره ناموفق بود.","bad")}});
 $("apiReset").addEventListener("click",reset);
 list.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const data=rows(),row=data.find(x=>x.id===(b.dataset.edit||b.dataset.test||b.dataset.delete));if(!row)return;
-if(b.dataset.edit){for(const k of ["id","name","auth","baseUrl","path","headerName","domains","market","license"])form.elements[k].value=row[k]||"";form.elements.enabled.checked=row.enabled!==false;form.elements.useLocalAI.checked=row.useLocalAI===true;form.elements.sendOnlineAI.checked=row.sendOnlineAI===true;try{getSecrets()}catch(err){say(err.message,"bad")}form.scrollIntoView({behavior:"smooth"});return}
+if(b.dataset.edit){for(const k of ["id","name","auth","baseUrl","path","headerName","domains","market","license","mapping"])form.elements[k].value=row[k]||"";form.elements.enabled.checked=row.enabled!==false;form.elements.useLocalAI.checked=row.useLocalAI===true;form.elements.sendOnlineAI.checked=row.sendOnlineAI===true;try{getSecrets()}catch(err){say(err.message,"bad")}form.scrollIntoView({behavior:"smooth"});return}
 if(b.dataset.delete){if(!confirm("منبع و کلید ذخیره‌شده آن حذف شود؟"))return;try{const secrets=getSecrets();delete secrets[row.id];putSecrets(secrets);write(data.filter(x=>x.id!==row.id));render();say("منبع و کلید حذف شد.","ok")}catch(err){say(err.message,"bad")}return}
 if(b.dataset.test){b.disabled=true;say("در حال ارسال درخواست واقعی GET…");try{const {root,target}=check(row.baseUrl,row.path),secret=getSecrets()[row.id]||"";if(row.auth!=="none"&&!secret)throw Error("کلید API ثبت نشده است.");const headers={Accept:"application/json"};if(row.auth==="bearer")headers.Authorization="Bearer "+secret;if(row.auth==="x-api-key")headers["x-api-key"]=secret;if(row.auth==="custom")headers[row.headerName]=secret;await getJson(target,headers,1048576,10000,root.origin);write(data.map(x=>x.id===row.id?{...x,lastTest:new Date().toISOString()}:x));render();say("اتصال واقعی موفق بود و JSON معتبر دریافت شد؛ این نتیجه صحت یا مجوز داده را تأیید نمی‌کند.","ok")}catch(err){say("اتصال ناموفق: "+(err.name==="AbortError"?"مهلت درخواست تمام شد.":err.message||"خطای شبکه/CORS"),"bad")}finally{b.disabled=false}}});
 $("apiSearchBtn").addEventListener("click",async()=>{
@@ -49,7 +91,8 @@ $("apiSearchBtn").addEventListener("click",async()=>{
    if(!["none","bearer","x-api-key","custom"].includes(row.auth))throw Error("روش احراز هویت معتبر نیست.");if(row.auth==="custom"&&!/^[A-Za-z0-9-]{1,64}$/.test(row.headerName||""))throw Error("نام هدر اختصاصی معتبر نیست.");const secret=getSecrets()[row.id]||"";if(row.auth!=="none"&&!secret)throw Error("کلید API ثبت نشده است.");
    const headers={Accept:"application/json"};if(row.auth==="bearer")headers.Authorization="Bearer "+secret;if(row.auth==="x-api-key")headers["x-api-key"]=secret;if(row.auth==="custom")headers[row.headerName]=secret;
    const {data:content,url:sourceUrl}=await getJson(target,headers,262144,15000,root.origin);
-   latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:sourceUrl,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});succeeded++;
+   const mapping=parseMapping(row.mapping||"{}"),normalized=normalizeRecords(content,mapping);if(!normalized.length)throw Error("از پاسخ API رکوردی با فیلدهای نگاشت‌شده به دست نیامد.");
+   latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:sourceUrl,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",schema_version:"sj-automotive-record-v1",record_count:normalized.length,content:normalized});succeeded++;
    const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent=row.name+" — دریافت شد";const pre=document.createElement("pre");pre.className="raw";pre.textContent=JSON.stringify(content,null,2).slice(0,6000);card.append(title,pre);$("apiSearchResults").append(card);
   }catch(err){failed++;const card=document.createElement("article");card.className="item";card.textContent=row.name+": "+(err.name==="AbortError"?"مهلت درخواست تمام شد":err.message||"خطای شبکه/CORS");$("apiSearchResults").append(card)}
  }
@@ -57,6 +100,6 @@ $("apiSearchBtn").addEventListener("click",async()=>{
 });
 window.SJApiSources=Object.freeze({
  list:()=>rows().filter(x=>x.enabled).map(({id,name,domains,market,baseUrl,lastTest})=>({id,name,domains,market,baseUrl,lastTest})),
- forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.id===r.provider_id&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:JSON.stringify(r.content).slice(0,4000)}))
+ forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.id===r.provider_id&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:r.content.slice(0,20)}))
 });
 })();

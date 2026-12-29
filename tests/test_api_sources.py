@@ -23,11 +23,11 @@ class ApiSourceFeatureTests(unittest.TestCase):
  def test_vendor_specific_connectors_are_not_claimed_as_implemented(self):
   self.assertIn("اتصال اختصاصی TecDoc، HaynesPro و Autodata",self.html)
  def test_api_search_is_manual_and_ai_transfer_is_opt_in(self):
-  self.assertIn('apiSearchBtn',self.html);self.assertIn('for="apiSearchQuery"',self.html)
+  self.assertIn('apiSearchBtn',self.html);self.assertIn('for="apiSearchQuery"',self.html);self.assertIn('name="mapping"',self.html)
   self.assertIn('useLocalAI',self.html)
   self.assertIn('sendOnlineAI',self.html)
   self.assertIn('forAssistant:mode',self.js)
-  self.assertIn('provider_id:row.id',self.js)
+  self.assertIn('provider_id:row.id',self.js);self.assertIn("function normalizeRecords(payload,mapping)",self.js);self.assertIn('schema_version:"sj-automotive-record-v1"',self.js)
   ai=(ROOT/"app"/"sj-ai.js").read_text(encoding="utf-8")
   local_ai=(ROOT/"app"/"sj-local-ai.js").read_text(encoding="utf-8")
   self.assertIn('externalSources:externalSources||[]',ai)
