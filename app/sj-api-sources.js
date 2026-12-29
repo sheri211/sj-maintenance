@@ -39,11 +39,14 @@ $("apiSearchBtn").addEventListener("click",async()=>{
    if(!(response.headers.get("content-type")||"").toLowerCase().includes("application/json"))throw Error("پاسخ JSON نیست.");
    const body=await response.text();if(body.length>262144)throw Error("پاسخ بیش از ۲۵۶ کیلوبایت است.");
    const content=JSON.parse(body);
-   latestResults.push({provider:row.name,publisher:row.name,source_url:response.url||target.href,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});
+   latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:response.url||target.href,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});
    const card=document.createElement("article");card.className="item";const title=document.createElement("h3");title.textContent=row.name+" — دریافت شد";const pre=document.createElement("pre");pre.className="raw";pre.textContent=JSON.stringify(content,null,2).slice(0,6000);card.append(title,pre);$("apiSearchResults").append(card);
   }catch(err){const card=document.createElement("article");card.className="item";card.textContent=row.name+": "+(err.name==="AbortError"?"مهلت درخواست تمام شد":err.message||"خطای شبکه/CORS");$("apiSearchResults").append(card)}
  }
  button.disabled=false;say("جست‌وجو تمام شد. فقط منابعی که در تنظیمات اجازه داده‌ای، به دستیار مربوطه منتقل می‌شوند؛ نتایج تأیید OEM محسوب نمی‌شوند.","ok");
 });
-window.SJApiSources=Object.freeze({list:()=>rows().filter(x=>x.enabled).map(({id,name,domains,market,baseUrl,lastTest})=>({id,name,domains,market,baseUrl,lastTest})),forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.name===r.provider&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:JSON.parse(JSON.stringify(r.content)).toString?JSON.stringify(r.content).slice(0,12000):r.content}))});
+window.SJApiSources=Object.freeze({
+ list:()=>rows().filter(x=>x.enabled).map(({id,name,domains,market,baseUrl,lastTest})=>({id,name,domains,market,baseUrl,lastTest})),
+ forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.id===r.provider_id&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:JSON.stringify(r.content).slice(0,12000)}))
+});
 })();
