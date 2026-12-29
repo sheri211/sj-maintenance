@@ -6,7 +6,7 @@
  --bg:#0b0d10;--surface:#12161b;--surface-raised:#191f26;--surface-hover:#202832;
  --field:#0e1216;--line:#28313a;--line-strong:#3b4651;
  --text:#edf1f4;--muted:#b0bac3;--subtle:#929da7;
- --accent:#bf3f4a;--accent-strong:#d84d59;--accent-soft:rgba(191,63,74,.14);
+ --accent:#bf3f4a;--accent-strong:#d84d59;--danger-text:#e45b66;--accent-soft:rgba(191,63,74,.14);
  --success:#62c49b;--warning:#e4b45e;--info:#8eb8df;
  --shadow:0 16px 42px rgba(0,0,0,.22);--radius:14px;--side:252px;
  --focus:0 0 0 3px rgba(211,75,85,.24);
@@ -16,7 +16,7 @@
  --bg:#f1f2f0;--surface:#fff;--surface-raised:#f7f8f6;--surface-hover:#ecefeb;
  --field:#fff;--line:#dce1dc;--line-strong:#c5cec7;
  --text:#18211e;--muted:#596760;--subtle:#738078;
- --accent:#a9323e;--accent-strong:#bd3c49;--accent-soft:rgba(169,50,62,.09);
+ --accent:#a9323e;--accent-strong:#bd3c49;--danger-text:#a9323e;--accent-soft:rgba(169,50,62,.09);
  --success:#18764f;--warning:#875c17;--info:#285f8e;
  --shadow:0 12px 30px rgba(24,36,29,.07);
 }
@@ -90,7 +90,7 @@ h1,h2,h3,h4{line-height:1.45}
 .item{padding:16px}
 .item h3{margin:0;font-size:15px;font-weight:760}
 .item p{margin:6px 0 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.item>a,.item li a,.item p>a{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.item>a,.item li a,.item p>a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;overflow-wrap:anywhere}
 .item>a{margin-top:4px}
 .item li{list-style-position:inside}
 .item .panel{margin-top:12px;box-shadow:none}
@@ -136,7 +136,7 @@ h1,h2,h3,h4{line-height:1.45}
 .ghost:hover{background:var(--surface-hover);border-color:var(--muted)}
 .primary{border-color:var(--accent);background:var(--accent);color:#fff}
 .primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
-.danger{min-width:44px;border-color:transparent;background:transparent;color:var(--accent-strong);padding-inline:10px}
+.danger{min-width:44px;border-color:transparent;background:transparent;color:var(--danger-text);padding-inline:10px}
 .danger:hover{background:var(--accent-soft)}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:17px}
 .form-grid label,.backup-label{position:relative;display:grid;align-content:start;gap:6px;color:var(--muted);font-size:12px;font-weight:650}
