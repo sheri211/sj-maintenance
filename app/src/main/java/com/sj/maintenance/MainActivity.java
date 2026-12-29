@@ -811,15 +811,14 @@ public class MainActivity extends Activity {
                 byte[] encrypted = cipher.doFinal(parsed.toString().getBytes("UTF-8"));
                 File target=apiSecretsFile(), temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp");
                 try(FileOutputStream out=new FileOutputStream(temporary)){out.write(cipher.getIV());out.write(encrypted);out.getFD().sync();}
-                if(target.exists()&&!target.delete()){temporary.delete();return false;}
-                if(!temporary.renameTo(target)){temporary.delete();return false;}
+                replacePrivateFile(temporary,target,"sj-api-secrets.enc.previous");
                 return true;
             } catch(Exception e){return false;}
         }
         @JavascriptInterface public String secureApiSecretsLoad() {
             JSONObject result=new JSONObject();
             try {
-                File file=apiSecretsFile(); String data="{}";
+                File file=apiSecretsFile(); recoverPrivateFile(file,"sj-api-secrets.enc.previous"); String data="{}";
                 if(file.isFile()){
                     if(file.length()<13||file.length()>80*1024)throw new Exception("Invalid encrypted API secret file");
                     byte[] all=new byte[(int)file.length()];
