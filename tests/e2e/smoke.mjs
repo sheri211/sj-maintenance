@@ -396,6 +396,29 @@ for (const theme of ["dark", "light"]) {
 }
 step("touch targets, labels, text size and contrast pass in both themes");
 
+
+/* Capture reviewable screenshots from the actual tested app, using clearly synthetic CI fixture records. */
+const visualDir = path.join(process.cwd(), "out", "ui-visual-qa");
+fs.mkdirSync(visualDir, { recursive: true });
+const capture = async (name, theme, language, viewport) => {
+  await page.setViewportSize(viewport);
+  await page.evaluate(({ theme }) => {
+    localStorage.setItem("sj-theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }, { theme });
+  const currentLanguage = await page.evaluate(() => document.documentElement.lang || "fa");
+  const targetLanguage = language;
+  if ((currentLanguage === "en" ? "en" : "fa") !== targetLanguage) await page.click("#language");
+  await page.evaluate(() => window.SJUI.go("dashboard"));
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: path.join(visualDir, name), fullPage: true, animations: "disabled" });
+};
+await capture("desktop-rtl-dark.png", "dark", "fa", { width: 1440, height: 1000 });
+await capture("desktop-ltr-light.png", "light", "en", { width: 1440, height: 1000 });
+await capture("mobile-rtl-dark.png", "dark", "fa", { width: 390, height: 844 });
+await capture("mobile-ltr-light.png", "light", "en", { width: 390, height: 844 });
+console.log("ok - four review screenshots captured from the running app");
+
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
