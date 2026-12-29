@@ -1076,4 +1076,20 @@ window.addEventListener("online",()=>{if(cloudSession)cloudRunSync("online")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&cloudSession)cloudRunSync("visible")});
 
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("SJ PWA service worker registration failed",error)))}
+function setMobileMenuOpen(open){
+ const side=$("side"),scrim=$("scrim"),button=$("menuBtn");
+ if(!side||!scrim||!button)return;
+ const visible=Boolean(open)&&window.matchMedia("(max-width: 980px)").matches;
+ side.classList.toggle("open",visible);
+ scrim.classList.toggle("open",visible);
+ button.setAttribute("aria-expanded",String(visible));
+ side.setAttribute("aria-hidden",String(window.matchMedia("(max-width: 980px)").matches&&!visible));
+ document.body.classList.toggle("menu-open",visible);
+}
+$("menuBtn").addEventListener("click",()=>setMobileMenuOpen(!$("side").classList.contains("open")));
+$("scrim").addEventListener("click",()=>setMobileMenuOpen(false));
+$("side").addEventListener("click",event=>{if(event.target.closest(".tab"))setMobileMenuOpen(false)});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")setMobileMenuOpen(false)});
+window.addEventListener("resize",()=>{if(!window.matchMedia("(max-width: 980px)").matches)setMobileMenuOpen(false)});
+setMobileMenuOpen(false);
 renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudStartAutoSync();setInterval(dbHealth,6000);
