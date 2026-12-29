@@ -255,7 +255,7 @@ if (hasData) {
   await page.click("#addVehicleBtn");
 }
 
-const pageIds = await page.$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab));
+const pageIds = await page.locator(".side .tab").evaluateAll(tabs => tabs.map(t => t.dataset.tab));
 for (const width of [360, 390, 768, 1440]) {
   await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
   for (const id of pageIds) {
