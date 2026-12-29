@@ -81,7 +81,7 @@ form.addEventListener("submit",e=>{e.preventDefault();try{
  if(!clean.name)throw Error("نام منبع الزامی است.");
  const old=rows(),prior=old.find(x=>x.id===id),secrets=getSecrets(),nextSecrets={...secrets};
  if(prior)clean.lastTest=prior.lastTest||"";
- if(v.secret)nextSecrets[id]=v.secret;
+ if(v.auth==="none")delete nextSecrets[id];else if(v.secret)nextSecrets[id]=v.secret;
  const nextRows=[...old.filter(x=>x.id!==id),clean];
  write(nextRows);
  try{putSecrets(nextSecrets)}catch(err){write(old);throw err}
