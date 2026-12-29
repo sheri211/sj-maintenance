@@ -398,6 +398,7 @@ for (const theme of ["dark", "light"]) {
   for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab))) {
     await page.evaluate(i => window.SJUI.go(i), id);
     if (theme === "light" && id === "garage") assert.equal(await page.locator("#addVehicleBtn").evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+    if (theme === "light" && id === "dashboard") assert.equal(await page.locator("#dashboard .hero .primary").evaluate(el => getComputedStyle(el).color), "rgb(17, 20, 19)");
     issues.push(...(await page.evaluate(qualityFindings)).map(f => `${theme}/${id}: ${f}`));
   }
   assert.deepEqual([...new Set(issues)], [], "design quality floor");
