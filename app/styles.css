@@ -202,7 +202,7 @@ footer a{display:inline-flex;align-items:center;min-height:42px;padding:0 4px}
 @media(max-width:980px){
  :root{--side:280px}
  .side{inset-inline-start:0;inset-inline-end:auto;width:min(320px,84vw);padding:22px 16px 26px;transform:translateX(105%);transition:transform .22s ease;box-shadow:var(--shadow)}
- html[dir="ltr"] .side{inset-inline-end:0;inset-inline-start:auto;transform:translateX(105%)}
+ html[dir="ltr"] .side{inset-inline-end:auto;inset-inline-start:0;transform:translateX(-105%)}
  html .side.open{transform:translateX(0)}
  .scrim.open{position:fixed;inset:0;z-index:35;display:block;background:rgba(22,25,21,.42);backdrop-filter:blur(2px)}
  .main{margin:0}
