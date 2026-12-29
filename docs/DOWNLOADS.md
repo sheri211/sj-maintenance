@@ -1,30 +1,47 @@
-# دانلود SJ Maintenance 1.5.0 — Preview 91
+# دانلود SJ Maintenance 1.5.0 — Preview 153
 
-**نسخه قابل دانلود از GitHub:** [SJ Maintenance 1.5.0 Preview 91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91)
+**صفحه انتشار این ساخت:** [SJ Maintenance 1.5.0 Preview 153](https://github.com/sheri211/sj-maintenance/releases/tag/preview-153)
 
-در صفحه Release، بخش **Assets**، فایل مناسب دستگاهت را انتخاب کن:
+پس از انتشار موفق workflow، در صفحه Release و بخش **Assets** فایل‌های موجود برای هر پلتفرم را دریافت کن. فقط فایل‌هایی که واقعاً در Assets نمایش داده می‌شوند قابل دانلودند.
 
-| دستگاه | فایل | وضعیت نصب |
+| دستگاه | نام فایل | نکته نصب |
 |---|---|---|
-| Android 6+ | `SJ-Maintenance-1.5.0-Android.apk` | برای نصب دستی؛ با Debug key موقت امضا شده است |
-| Windows | `SJ-Maintenance-1.5.0-Windows-Setup.exe` | Setup؛ بدون گواهی امضای تجاری |
-| Windows | `SJ-Maintenance-1.5.0-Windows-Portable.exe` | نسخه قابل‌حمل؛ بدون گواهی امضای تجاری |
-| macOS | `SJ-Maintenance-1.5.0-Mac.dmg` | DMG ساخته شده؛ notarization انجام نشده |
-| Linux | `SJ-Maintenance-1.5.0-Linux-amd64.deb` یا `SJ-Maintenance-1.5.0-Linux-x86_64.AppImage` | پکیج‌های Linux |
+| Android 6+ | `SJ-Maintenance-1.5.0-Android.apk` | نصب دستی؛ اگر کلید مالک تنظیم نشده باشد با Debug key موقت امضا می‌شود |
+| Windows | `SJ-Maintenance-1.5.0-Windows-Setup.exe` | Setup؛ ممکن است SmartScreen هشدار دهد |
+| Windows | `SJ-Maintenance-1.5.0-Windows-Portable.exe` | نسخه قابل‌حمل |
+| macOS | `SJ-Maintenance-1.5.0-Mac.dmg` | ممکن است notarization نشده باشد |
+| Linux | `SJ-Maintenance-1.5.0-Linux-amd64.deb` | بسته DEB |
+| Linux | `SJ-Maintenance-1.5.0-Linux-x86_64.AppImage` | بسته AppImage |
 | iOS | `SJ-Maintenance-1.5.0-iOS-unsigned.ipa` | unsigned؛ برای نصب عادی App Store/TestFlight آماده نیست |
-| Web | `SJ-Maintenance-1.5.0-Web-PWA.zip` | روی HTTPS میزبانی شود |
+| Web | `SJ-Maintenance-1.5.0-Web-PWA.zip` | برای PWA نصب‌پذیر روی HTTPS میزبانی شود |
 | Checksums | `SHA256SUMS.txt` | بررسی یکپارچگی فایل‌های انتشار |
+
+## تغییرات قابل توجه این ساخت
+
+- انتخاب خودروی فعال در نوار بالایی اضافه شده و زمینه انتخابی را با فرم‌های خودرو، سرویس، یادآور، بازرسی، دیاگ و دستیار AI هماهنگ می‌کند.
+- انتخاب خودرو همراه با داده اصلی ذخیره می‌شود و در Export/Restore نسخه پشتیبان هسته سوابق حفظ می‌شود.
+- تغییر انتخاب خودرو از داخل فرم‌های مربوط نیز انتخاب سراسری را به‌روزرسانی می‌کند.
+- آزمون‌های E2E مرورگر و Desktop برای انتخاب سراسری، تغییر زمینه فرم و ماندگاری پس از Reload/Restart اضافه شده‌اند.
+- اندازه متن و هدف لمسی کنترل انتخاب خودرو برای حداقل‌های آزمون دسترس‌پذیری اصلاح شده است.
+- تست‌های موجود AI، بکاپ، همگام‌سازی و کیفیت منبع داده بدون حذف یا تضعیف اجرا می‌شوند.
 
 ## پیش از نصب
 
-- این یک **Pre-release آزمایشی** است، نه نسخه پایدار/تولیدی.
-- Android APK با گواهی Debug موقت امضا شده است. اگر نسخه قبلی با کلید دیگری نصب شده، این APK به‌روزرسانی مستقیم آن را انجام نمی‌دهد. قبل از حذف نسخه قبلی، از اطلاعات پشتیبان بگیر.
-- Windows Setup/Portable امضای دیجیتال تجاری ندارند و ممکن است SmartScreen هشدار دهد. فقط از Release رسمی بالا دریافت کن.
-- macOS DMG notarize نشده و ممکن است Gatekeeper هشدار بدهد.
-- IPA آیفون بدون امضاست و نیازمند signing/provisioning معتبر خودت است.
-- دیاگ زنده ELM327 فقط در Android است و هنوز با آداپتور و خودروی واقعی اعتبارسنجی نشده است. تست CI از fixture پروتکل استفاده می‌کند.
-- دستیار هوشمند آفلاین مبتنی بر بانک دانش SJ روی پلتفرم‌های اصلی در دسترس است. مدل زبانی محلی Ollama در نسخه Desktop قابل استفاده است و باید جداگانه توسط کاربر نصب شود. دستیار محلی جایگزین داده فنی OEM تأییدشده نیست.
-- داده EPA در ساخت Preview 91 به دلیل پاسخ HTTP 503 منبع رسمی در دسترس نبود؛ برنامه نباید این داده را موجود یا معتبر نشان دهد.
-- توانمندی‌ها و محدودیت‌ها: [Capability Matrix](CAPABILITY_MATRIX.md).
-- موانع باقیمانده تولید: [Release Gates](RELEASE_GATES.md).
+- این یک **Pre-release آزمایشی** است، نه نسخه پایدار یا تجاری.
+- Android APK در نبود چهار Secret امضای مالک، با کلید Debug موقت ساخته می‌شود. در این حالت نصب روی نسخه‌ای با امضای متفاوت به‌صورت Update امکان‌پذیر نیست. پیش از حذف نسخه قبلی، پشتیبان بگیر.
+- Windows Setup/Portable ممکن است فاقد امضای تجاری باشند و هشدار SmartScreen نشان دهند.
+- macOS DMG ممکن است notarization نشده باشد.
+- IPA آیفون unsigned است و نیازمند signing/provisioning معتبر است.
+- فایل‌های خروجی CI را فقط از Release رسمی همین مخزن دریافت کن و SHA-256 را با `SHA256SUMS.txt` مقایسه کن.
 
+## دامنه واقعی قابلیت‌ها و محدودیت‌ها
+
+- ELM327 فقط روی Android و از مسیر Bluetooth Classic/SPP برای چند PID عمومی و خواندن DTC/Freeze Frame محدود است. تست CI از Fixture استفاده می‌کند؛ تأیید سخت‌افزاری روی خودرو انجام نشده است.
+- پشتیبانی کامل ABS/SRS/TCM، UDS، CAN-FD، DoIP، J2534، ECU coding/programming و عملیات دوطرفه ارائه نمی‌شود.
+- بانک فنی دارای مجوز و تأییدشده OEM برای همه برندها/مدل‌ها/سال‌ها در مخزن وجود ندارد. اگر منبع دقیق، مجوز بازنشر یا تطبیق پیکربندی مشخص نباشد، برنامه نباید مشخصات تعمیراتی را حدس بزند.
+- دستیار آفلاین از بانک دانش عمومی SJ استفاده می‌کند. Ollama محلی فقط در نسخه Desktop قابل استفاده است و وزن مدل باید جداگانه نصب شود. پاسخ مدل جایگزین سند OEM یا آزمون واقعی نیست.
+- Supabase production برای مالک provision نشده است. منطق همگام‌سازی هسته سوابق پیاده‌سازی شده اما اتصال چنددستگاهی عملیاتی و آزمون‌شده روی دو دستگاه واقعی هنوز اثبات نشده؛ JSON ابری end-to-end encrypted نیست.
+- تحلیل CodeQL یک اسکن ایستا است و به‌تنهایی جایگزین بررسی نفوذ مستقل یا تأیید امنیت تولیدی نیست. Dependency Review نیز تا زمان فعال‌شدن تنظیمات مخزن اجرا نمی‌شود.
+
+توانمندی‌ها و محدودیت‌ها: [Capability Matrix](CAPABILITY_MATRIX.md).  
+موانع انتشار تولیدی: [Release Gates](RELEASE_GATES.md) و [Execution Blockers](EXECUTION_BLOCKERS.md).

@@ -1,34 +1,42 @@
 # SJ Maintenance
 
-A personal vehicle-care workspace with an offline-first vehicle record, maintenance history, inspection checklists, vehicle-data catalogue, limited Android OBD-II reading, an offline Persian automotive assistant, and desktop/mobile application shells.
+A local-first automotive workspace for vehicle records, maintenance, inspection checklists, vehicle-data lookup, limited Android generic OBD-II reading and an evidence-aware automotive assistant.
 
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 7](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7)  
-**Default branch:** `main` · **Merged commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
+**Downloads:** [GitHub Releases](https://github.com/sheri211/sj-maintenance/releases)  
+**Source:** `main` · Current development: [PR #12](https://github.com/sheri211/sj-maintenance/pull/12)  
 **Release status:** development preview — **not a production-ready final release**.
 
-## دانلود مستقیم
+## دانلود و نصب
 
-| دستگاه | فایل |
+از صفحه [GitHub Releases](https://github.com/sheri211/sj-maintenance/releases) آخرین Pre-release موجود را باز کن و در بخش **Assets** فایل دستگاهت را انتخاب کن:
+
+| دستگاه | نام فایل انتشار |
 |---|---|
-| Windows Installer | [SJ-Maintenance-1.5.0-Windows-Setup.exe](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Windows-Setup.exe) |
-| Windows Portable | [SJ-Maintenance-1.5.0-Windows-Portable.exe](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Windows-Portable.exe) |
-| Android | [SJ-Maintenance-1.5.0-Android.apk](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Android.apk) |
-| iOS (unsigned) | [SJ-Maintenance-1.5.0-iOS-unsigned.ipa](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-iOS-unsigned.ipa) |
-| Web PWA | [SJ-Maintenance-1.5.0-Web-PWA.zip](https://github.com/sheri211/sj-maintenance/releases/download/preview-7/SJ-Maintenance-1.5.0-Web-PWA.zip) |
+| Windows Installer | `SJ-Maintenance-1.5.0-Windows-Setup.exe` |
+| Windows Portable | `SJ-Maintenance-1.5.0-Windows-Portable.exe` |
+| Android | `SJ-Maintenance-1.5.0-Android.apk` |
+| macOS | `SJ-Maintenance-1.5.0-Mac.dmg` |
+| Linux | `SJ-Maintenance-1.5.0-Linux-amd64.deb` یا `SJ-Maintenance-1.5.0-Linux-x86_64.AppImage` |
+| iOS | `SJ-Maintenance-1.5.0-iOS-unsigned.ipa` |
+| Web PWA | `SJ-Maintenance-1.5.0-Web-PWA.zip` |
+| Checksums | `SHA256SUMS.txt` |
 
-The Windows, Android, iOS, macOS and Linux packages were produced by Platform Preview workflow #7 from commit `20edbcd009f6d7a70edca28f6a8cc14ae5719134`; all seven jobs succeeded. These are preview artifacts, not signed commercial/store releases. The iOS IPA is unsigned. The Android package uses a temporary CI debug key unless owner signing secrets are configured. Back up app data before switching signing identities.
+فقط Assetهایی را دانلود کن که واقعاً در همان Release نمایش داده می‌شوند. فایل‌های CI یا Pre-release لزوماً امضای تجاری/فروشگاهی ندارند. قبل از تعویض نسخه Android از داده‌ها پشتیبان بگیر؛ APK با کلید Debug موقت، نصب قبلی با گواهی متفاوت را به‌روزرسانی نمی‌کند.
 
-## مهم: محدودیت‌های نسخه پیش‌نمایش
+## محدودیت‌های مهم محصول
 
-- Cloud sync بین دستگاه‌ها هنوز سرویس تولیدی و conflict-aware نیست؛ زیرساخت و migrationهای Supabase وجود دارند اما پروژه واقعی مالک پیکربندی نشده است.
-- دستیار آفلاین در برنامه وجود دارد؛ اتصال مدل زبانی OpenAI به gateway نیاز دارد و gateway باید روی سرور تحت کنترل مالک deploy و با کلید API پیکربندی شود.
-- دیاگ ELM327 فقط روی Android و برای چند PID عمومی و خواندن خطا/Freeze Frame محدود است. آزمایش روی آداپتور و خودروی واقعی هنوز انجام نشده است.
-- بانک جهانی و کامل تعمیرات OEM، نقشه انفجاری، محل پیچ‌ها، گشتاورها، نقشه سیم‌کشی و تطبیق قطعه برای تمام VINها در مخزن موجود نیست.
-- پشتیبانی OBD روی iOS و Windows پیاده‌سازی نشده است.
-- این پیاده‌سازی از Web UI مشترک، Java/WebView برای Android، Swift/WKWebView برای iOS و Electron برای دسکتاپ استفاده می‌کند. در کد فعلی Mojo استفاده نشده است.
-- اطلاعات شخصی خودروها را در GitHub commit نکنید. GitHub محل سورس و انتشار فایل نصب است؛ Sync نیاز به backend امن و پیکربندی‌شده دارد.
+- انتخاب خودروی فعال در نوار بالایی، زمینه مشترک فرم‌های سرویس/یادآور/بازرسی، دیاگ و دستیار AI را تعیین می‌کند و در داده اصلی و نسخه پشتیبان ذخیره می‌شود.
+- همگام‌سازی هسته سوابق، منطق conflict-aware دارد؛ اما تا وقتی پروژه Supabase تحت کنترل مالک ایجاد، پیکربندی و روی دو دستگاه واقعی آزمایش نشود، سرویس ابری تولیدی محسوب نمی‌شود. محتوای JSON ابری در حال حاضر رمزنگاری سرتاسری ندارد.
+- دیاگ زنده ELM327 محدود به Android و چند فرمان عمومی read-only از OBD-II است. آزمون CI با Fixture انجام می‌شود و جای تست آداپتور و خودروی واقعی را نمی‌گیرد.
+- ABS، SRS، TCM، UDS، CAN-FD، DoIP، J2534، کدنویسی/برنامه‌ریزی ECU و آزمون‌های دوطرفه به‌عنوان قابلیت کامل پشتیبانی نمی‌شوند.
+- بانک جهانیِ تعمیرات OEM، نقشه سیم‌کشی، گشتاورها، ظرفیت مایعات، دستورالعمل‌های تعمیر و تطبیق قطعه برای تمام VINها در مخزن موجود نیست. کاتالوگ فنی فقط زمانی می‌تواند رکورد OEM قابل انتشار داشته باشد که حقوق استفاده/بازنشر و تطبیق دقیق خودرو تأیید شده باشد.
+- دستیار آفلاین مبتنی بر بانک دانش SJ موجود است. مدل زبانی محلی Ollama فقط در نسخه Desktop اجرا می‌شود و باید جداگانه توسط کاربر نصب شود. این مدل جایگزین داده OEM تأییدشده یا عیب‌یابی قطعی نیست.
+- پشتیبانی OBD روی iOS، Windows و macOS پیاده‌سازی نشده است. بسته‌های iOS و Desktop نیز در Pre-release ممکن است unsigned/notarized نباشند.
+- فایل‌های خودرو و اطلاعات شخصی را در GitHub commit نکن. برای نسخه پشتیبان، از خروجی داخل برنامه و محل امن تحت کنترل خودت استفاده کن.
 
 ## Current development build history
+
+
 
 ## Implemented in the merged 1.5.0 preview
 
