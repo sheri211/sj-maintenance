@@ -136,7 +136,7 @@ for (const [km, litres, cost, date] of [["42000", "40", "50", "2026-03-22"], ["4
   await page.fill("#fuelForm [name=odometer]", km);
   await page.fill("#fuelForm [name=liters]", litres);
   await page.fill("#fuelForm [name=cost]", cost);
-  await page.fill("#fuelForm [name=date]", date);
+  await page.locator("#fuelForm [name=date]").fill(date, { force: true });
   await submit("#fuelForm");
 }
 assert.match(await page.textContent("#fuelStats"), /۷/);
