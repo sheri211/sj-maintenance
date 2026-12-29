@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   function integer(value, name, maximum) {
-    if (value === "" || value === null || value === undefined) return 0;
+    if (value === "" || value === null || value === undefined || value === 0 || value === "0") return 0;
     const number = Number(value);
     if (!Number.isSafeInteger(number) || number < 1 || number > maximum) {
       throw new Error(name + " باید عدد صحیح بین ۱ و " + maximum.toLocaleString("en-US") + " باشد.");
