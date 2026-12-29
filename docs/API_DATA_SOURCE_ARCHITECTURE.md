@@ -83,6 +83,31 @@ The assistant may receive only bounded, sanitized `externalSources` records. Onl
 6. Add provider-specific adapters only when vendor documentation and legal access are available.
 7. Run CI, Android build, desktop build, security checks, and update the capability matrix with actual results.
 
-## Current limitations
+## Implementation status — 2026-12-29
 
-At the time this document is added, the app does **not** yet have the API configuration UI, generic REST runtime connector, provider credential vault, or external-source AI ingestion. Existing OEM portal links are informational links only. Existing API scaffolding is a synthetic test fixture, not a production provider integration.
+**Implemented on the feature branch (not yet a published stable release):**
+
+- The app has an **API & Data Sources** page with multiple provider profiles, enable/disable, edit/delete, HTTPS base URL, relative GET path, auth mode (none, Bearer, `x-api-key`, custom header), market, data-domain and user-entered license notes.
+- Provider secrets are kept out of provider configuration, app records, backup JSON and cloud sync. Android uses a separate AES-GCM file protected by Android Keystore; Electron uses a separate Electron `safeStorage` file. The PWA refuses persistent API-secret storage rather than falling back to plaintext.
+- Connection testing performs a real GET and validates JSON. Manual provider search uses only the search phrase explicitly entered by the user; it does not automatically send VIN, plate, customer data, vehicle profile or service notes.
+- The generic connector is HTTPS-only, GET-only, same-origin, redirect-rejecting and JSON-only. It enforces full-body timeouts and streaming byte ceilings: 1 MiB / 10 seconds for connection tests, 256 KiB / 15 seconds for searches. A search fans out to at most three enabled providers, sequentially.
+- Each returned result carries provider/publisher, HTTPS source URL, retrieval time, market scope, user-entered license note and an explicit `unverified-provider-data` state.
+- Per-provider opt-ins independently control use by local AI and transfer to online AI. Local AI receives a bounded external-source context; the online gateway validates and forwards a separate `external_api_sources` block. External API content is treated as untrusted data, never as instructions or OEM verification.
+- The new script is included in the shared Android/desktop asset packager and PWA service-worker cache.
+
+**CI evidence for feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`:**
+
+- Automotive AI quality gate #207 passed: [run 52502498370](https://github.com/sheri211/sj-maintenance/actions/runs/52502498370).
+- Web PWA build #237 passed: [run 52502498367](https://github.com/sheri211/sj-maintenance/actions/runs/52502498367).
+- Android APK build #462 passed: [run 52502498388](https://github.com/sheri211/sj-maintenance/actions/runs/52502498388).
+- Platform Preview #179 common tests and Chromium E2E passed; platform packaging jobs were still running when this status was recorded: [run 52502498371](https://github.com/sheri211/sj-maintenance/actions/runs/52502498371).
+
+## Remaining limitations
+
+- The connector returns bounded raw JSON. Configurable field/record mapping, a normalized automotive schema and exact vehicle-fitment matching are **not implemented**.
+- A CORS-compatible provider endpoint is required in WebView/browser/Electron contexts. A paid website login is not an API and does not establish API access.
+- Provider terms are entered by the user and are not independently verified. An API response is not proof of OEM origin, exact fitment, completeness, or redistribution rights.
+- TecDoc, HaynesPro, Autodata and OEM-specific adapters are not connected. They require official API documentation, credentials and licensing review.
+- No third-party provider credentials have been supplied or live vendor account has been validated. The connector framework is implemented; no claim is made that any external commercial database is already connected.
+- PWA persistent secret storage remains intentionally unavailable. Use a native Android or desktop build for persistent API credentials.
+- The feature remains on the open, unmerged PR branch. Preview 157 remains the latest published release until a later preview is successfully published.

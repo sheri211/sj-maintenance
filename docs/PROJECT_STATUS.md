@@ -162,3 +162,10 @@ Limitations that remain:
 - Core backup JSON in Supabase is protected by HTTPS and user-scoped RLS, but is not end-to-end encrypted by this app. Technical-library PDFs/images are not included in automatic sync.
 - Simultaneous offline edits on both devices are surfaced as a conflict; they are not merged record-by-record automatically. An explicit user choice is required.
 - The diagnostic code path remains generic ELM327 OBD-II on Android. It does not add ABS/SRS/TCM or UDS manufacturer-specific scanning.
+
+
+## API data-source integration increment — 2026-12-29
+
+Feature branch `feature/automotive-ai-core` now contains the API & Data Sources page, generic read-only REST connector, Android/Electron encrypted API credential stores, fail-closed PWA secret behavior, manual provider search and opt-in local/online AI context ingestion. The connector currently accepts bounded raw JSON and preserves source provenance; response mapping, exact fitment normalization and vendor-specific TecDoc/HaynesPro/Autodata/OEM adapters remain pending.
+
+For feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`, Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed while packaging jobs were still running. Preview 157 remains the latest published pre-release; PR #12 remains open and unmerged.

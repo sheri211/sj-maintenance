@@ -93,3 +93,17 @@ For each protocol/function, record:
 - Release channel and minimum app version.
 
 Never replace a limitation with a generic statement such as “supports all vehicles”.
+
+
+## API & external automotive data sources — feature branch
+
+| Capability | Current state | Limitation |
+|---|---|---|
+| Multi-provider API settings | Implemented; provider profiles are local configuration | Provider profiles are not synced/backed up |
+| Generic REST connector | Implemented; HTTPS GET, auth headers, manual search, bounded JSON | Requires provider CORS; no POST/write operations |
+| API credential vault | Android Keystore AES-GCM and Electron safeStorage implemented | PWA does not persist API secrets |
+| API data to AI | Local and online AI ingestion is opt-in per provider | Raw JSON only; no normalized schema or response mapping |
+| Data provenance | Provider, URL, retrieval time, market, license note and unverified state attached | Provider identity, license and exact fitment are not independently verified |
+| TecDoc / HaynesPro / Autodata / OEM adapters | Not implemented | Official API documentation, credentials and license review required |
+
+CI evidence on feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`: Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed; packaging was still running when recorded. These are CI/build results, not commercial-data licensing or real-vehicle validation.
