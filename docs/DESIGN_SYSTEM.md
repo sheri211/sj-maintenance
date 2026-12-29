@@ -24,7 +24,7 @@ Spacing: 4 px base unit. Radius varies by importance: metrics 14, items 16, pane
 - Text is at least 12 px and meets WCAG AA contrast (4.5:1, 3:1 for large text) in both themes.
 - Buttons, links, fields and chips are at least 44 x 44 px.
 - Every form field has a label or `aria-label`.
-- No page scrolls sideways at 360 px.
+- No page scrolls sideways at 360, 390, 768 or 1440 px.
 - Focus is always visible (2 px red ring); animations stop under `prefers-reduced-motion`.
 
-Not covered by tests: text over gradient backgrounds (hero) is checked by eye, and English mode translates only part of the interface.
+CI stores desktop and mobile dashboard screenshots as visual evidence. Not covered by automated checks: text over gradient backgrounds (hero) still needs manual review, and English mode translates only part of the interface.
