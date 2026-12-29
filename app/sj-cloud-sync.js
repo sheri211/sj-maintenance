@@ -99,7 +99,7 @@
         return { state: "uploaded", updatedAt: inserted.updated_at };
       }
 
-      if (isEmptyData(localData)) {
+      if (isEmptyData(localSnapshot)) {
         await applyRemote(remote.payload);
         const restoredHash = fingerprint(remote.payload);
         await saveBaseline(userId, { updatedAt: remote.updated_at, localFingerprint: restoredHash });

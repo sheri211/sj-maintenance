@@ -19,7 +19,9 @@ class CloudSyncContractTests(unittest.TestCase):
         self.assertIn('reason: "both-changed"', core)
         self.assertIn('reason: "compare-and-swap-race"', core)
         self.assertIn('reason: "remote-missing"', core)
-        self.assertIn("updateRemote(userId, baseline.updatedAt, localData)", core)
+        self.assertIn("updateRemote(userId, baseline.updatedAt, localSnapshot)", core)
+        self.assertIn("const localHash = fingerprint(localSnapshot)", core)
+        self.assertIn("if (isEmptyData(localSnapshot))", core)
 
     def test_ui_runs_auto_sync_only_after_auth_and_when_visible_online(self):
         app = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
