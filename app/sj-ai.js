@@ -188,7 +188,7 @@ function vehicleContext(vehicleId){
  };
 }
 const history=[];
-async function askOnline(question,vehicleId,offline,diagnosticSessions){
+async function askOnline(question,vehicleId,offline,diagnosticSessions,externalSources){
  const cfg=config(),endpoint=new URL(cfg.endpoint);
  if(endpoint.protocol!=="https:")throw Error("آدرس سرور باید https باشد.");
  let token=loadToken();
@@ -207,7 +207,7 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
   const response=await fetch(endpoint.href,{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
-   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,language})});
+   body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,externalSources:externalSources||[],language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
   return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[],technicalEvidence:knowledge.filter(item=>item&&item.technical_record)};
@@ -258,7 +258,7 @@ async function ask(question){
     provenance:{publisher:"SJ Maintenance editorial knowledge base",revision:KB.version,market_scope:"general; market unspecified",vehicle_fitment:"not vehicle-specific",verification_state:"editorial-general-not-OEM"}
    }));
    const knowledge=[...technical,...editorial].slice(0,5);
-   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,history:history.slice(-6),language});
+   const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,externalSources:localExternalSources,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=(offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"")+renderSafetyAssessment(offline.diagnosticTriage);
    const sources=(result.evidence||[]).map(x=>{
@@ -278,7 +278,7 @@ async function ask(question){
  if(cfg.online&&cfg.endpoint){
   const wait=bubble("bot","<p>در حال فکر کردن…</p>");
   try{
-   const result=await askOnline(question,vehicleId,offline,recordedSessions);
+   const onlineExternalSources=window.SJApiSources?window.SJApiSources.forAssistant("online"):[];\n   const result=await askOnline(question,vehicleId,offline,recordedSessions,onlineExternalSources);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=(offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"")+renderSafetyAssessment(offline.diagnosticTriage);
    const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
