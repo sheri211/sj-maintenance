@@ -266,3 +266,25 @@ footer a{display:inline-flex;align-items:center;min-height:42px;padding:0 4px}
 html[lang="en"] body{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 html[lang="en"] .vehicle-context,html[lang="en"] .search,html[lang="en"] .brand{direction:ltr}
 html[lang="fa"] body{font-family:Vazirmatn,"Segoe UI",system-ui,sans-serif}
+
+/* Accessibility floor: readable labels, WCAG contrast and comfortable touch targets. */
+body :where(p,li,a[href],span,label,small,th,td) {
+  font-size: max(12px, 1em) !important;
+}
+button,
+a[href],
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+.chip {
+  min-height: 44px;
+}
+button { min-width: 44px; }
+.icon-btn { min-width: 44px; min-height: 44px; height: 44px; }
+.ghost,.primary,.danger { min-height: 44px; }
+input:not([type=file]):not([type=checkbox]),select,textarea { min-height: 44px; }
+.chip { min-height: 44px; }
+.bottom .tab { min-height: 52px; font-size: 12px; }
+:root[data-theme="dark"] .primary {
+  color: #171a17;
+}
