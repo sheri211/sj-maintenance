@@ -235,7 +235,7 @@ assert.equal(await page.locator("html").getAttribute("dir"), "ltr");
 assert.equal((await page.locator(".hero h2").textContent()).trim(), "Your car, precisely managed");
 await page.evaluate(() => window.SJUI.go("dashboard"));
 assert.match(await page.textContent("#insights"), /overdue/i, "dashboard insights are translated to English");
-assert.match(await page.locator(".metrics").textContent(), /Registered vehicles/);
+assert.match(await page.locator("#dashboard .metrics").textContent(), /Registered vehicles/);
 assert.match(await page.textContent("#recent"), /Oil change/);
 assert.match(await page.textContent("#dbState"), /Technical database|Database ready/);
 await page.click("#language");
