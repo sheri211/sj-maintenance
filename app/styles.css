@@ -498,3 +498,14 @@ html[lang="en"] .search{direction:ltr}
 html[lang="en"] .brand{direction:ltr}
 html[lang="en"] .hero .car{transform:scaleX(1)}
 html[lang="fa"] body{font-family:Vazirmatn,"Segoe UI",system-ui,sans-serif}
+
+/* Compact mobile header: preserve the page title and active-vehicle selector. */
+
+@media(max-width:600px){
+  .topbar{gap:6px;padding-inline:10px}
+  .topbar h1{flex:1 1 0;min-width:48px;max-width:110px;font-size:14px}
+  .vehicle-context{flex:0 1 auto;min-width:0;gap:0}
+  .vehicle-context>span{display:none}
+  .vehicle-context select{width:clamp(88px,29vw,112px);min-width:0;max-width:none;padding-inline:8px}
+  .topbar .icon-btn{width:40px;min-width:40px}
+}

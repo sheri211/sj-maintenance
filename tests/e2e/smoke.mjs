@@ -333,6 +333,11 @@ for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(overflow <= 1, `page ${id} overflows by ${overflow}px on a narrow phone`);
 }
+await page.evaluate(() => window.SJI18N?.apply("en"));
+await page.evaluate(() => window.SJUI.go("dashboard"));
+const mobileTitle = await page.locator("#pageTitle").evaluate(el => ({ text: el.textContent, width: el.clientWidth, scroll: el.scrollWidth }));
+assert.equal(mobileTitle.text, "Overview");
+assert.ok(mobileTitle.scroll <= mobileTitle.width + 1, `mobile page title is clipped: ${JSON.stringify(mobileTitle)}`);
 step("every page fits a 360px phone");
 
 /* Design quality floor: touch targets, accessible names, text size and WCAG AA contrast, in both themes. */
@@ -443,6 +448,11 @@ await page.evaluate(() => window.SJUI.go("inspection"));
 assert.equal(await page.locator("#inspectionForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
 await page.evaluate(() => window.SJUI.go("costs"));
 assert.equal(await page.locator("#costFilters label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
+await page.evaluate(() => window.SJUI.go("workshop"));
+assert.equal(await page.locator('#wsBody [data-ws-act="new"]').textContent(), "＋ Receive vehicle");
+assert.equal(await page.locator("#wsBody .chips button").first().textContent(), "Open or unpaid");
+await page.evaluate(() => window.SJUI.go("ai"));
+assert.equal(await page.locator("#aiChips .chip").first().textContent(), "Engine overheating");
 await page.evaluate(() => window.SJI18N?.apply("fa"));
 assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "خودروها");
 await page.evaluate(() => window.SJUI.go("dashboard"));

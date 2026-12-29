@@ -281,19 +281,20 @@ $("closeVehicleDetails").onclick=()=>{$("vehicleDetails").classList.add("hidden"
 $("search").onclick=search;$("query").onkeydown=e=>{if(e.key==="Enter")search()};
 function dbHealth(){
  try{
+  const english=language==="en",locale=english?"en-US":"fa-IR";
   if(window.SJBridge){
    const d=JSON.parse(SJBridge.status());let label="";
    if(SJBridge.dataManifest){
     const m=JSON.parse(SJBridge.dataManifest());
-    if(m.vehiclesdb&&m.obdex)label=Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" مدل مرجع · "+Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" کد خطای عمومی";
-    if(m.epa)label+=m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" نسخه EPA":" · EPA موقتاً در دسترس نیست";
+    if(m.vehiclesdb&&m.obdex)label=Number(m.vehiclesdb.models||0).toLocaleString(locale)+(english?" reference models · ":" مدل مرجع · ")+Number(m.obdex.dtc_records||0).toLocaleString(locale)+(english?" generic DTC codes":" کد خطای عمومی");
+    if(m.epa)label+=m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(locale)+(english?" EPA configurations":" نسخه EPA"):(english?" · EPA temporarily unavailable":" · EPA موقتاً در دسترس نیست");
    }
-   const engineState=d.database_installed?"دیتابیس نسل/موتور آماده":(d.database_installing?"دریافت دیتابیس فنی…":"دیتابیس نسل/موتور دریافت نشده");
+   const engineState=d.database_installed?(english?"Generation / engine database ready":"دیتابیس نسل/موتور آماده"):(d.database_installing?(english?"Downloading technical database…":"دریافت دیتابیس فنی…"):(english?"Generation / engine database not installed":"دیتابیس نسل/موتور دریافت نشده"));
    $("dbState").textContent="● "+engineState+(label?" · "+label:"");
    return;
   }
-  SJData.status().then(label=>$("dbState").textContent=label).catch(()=>fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● دیتابیس نصب نشده"));
- }catch(e){$("dbState").textContent="● خطا"}
+  SJData.status().then(label=>$("dbState").textContent=label).catch(()=>fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?(english?"● Database ready":"● دیتابیس آماده"):(english?"● Database not installed":"● دیتابیس نصب نشده")).catch(()=>$("dbState").textContent=english?"● Database not installed":"● دیتابیس نصب نشده"));
+ }catch(e){$("dbState").textContent=language==="en"?"● Error":"● خطا"}
 }
 window.SJRefreshStatus=()=>dbHealth();
 $("retryVehicleDb").onclick=()=>{

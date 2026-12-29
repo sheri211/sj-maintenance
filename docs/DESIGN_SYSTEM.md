@@ -40,3 +40,10 @@ The current app is vanilla HTML/CSS/JavaScript with Android and Electron shells.
 - Elements with explicit `data-fa` / `data-en` labels remain the source of truth. The runtime translator applies them in both directions and translates other authored Persian text nodes, placeholders, titles and accessible labels.
 - User-entered content, vehicle names, diagnostic responses and technical identifiers are not machine-translated. This avoids changing customer data or altering the meaning of source-backed technical content.
 - New static UI copy must receive an English translation. Both directions must be tested after dynamic rendering.
+
+
+### Mobile header and English workflow coverage
+
+- The compact mobile header hides the redundant active-vehicle caption while preserving the selector and page title.
+- Database readiness, workshop labels/status filters, assistant starter prompts and long technical/legal explanations must be localized in English; user-entered names and source-provided technical content remain unchanged.
+- Playwright checks that the mobile page title is not clipped and verifies English copy in dashboard, workshop and assistant workflows.
