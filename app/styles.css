@@ -35,7 +35,7 @@ svg.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;s
 h1,h2,h3,h4{line-height:1.45}
 .hidden{display:none!important}
 /* Accessibility floor: readable content and practical touch targets across every screen. */
-.page :is(span,p,li,a,label,small,.muted,.badge){font-size:max(12px,1em)}
+body :is(span,p,li,a,label,small,.muted,.badge){font-size:max(12px,1em)}
 .page a{display:inline-flex;align-items:center;min-height:44px}
 .page :is(button,input,select,textarea){min-height:44px}
 
