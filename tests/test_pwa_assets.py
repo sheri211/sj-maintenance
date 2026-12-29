@@ -33,7 +33,7 @@ class PwaAssetsTests(unittest.TestCase):
 
     def test_stylesheet_has_no_escaped_newlines_or_joined_rules(self):
         css = (APP / "styles.css").read_text(encoding="utf-8")
-        self.assertNotIn(r"\\n", css, "literal escaped newline can corrupt adjacent CSS rules")
+        self.assertNotIn(r"\n", css, "literal escaped newline can corrupt adjacent CSS rules")
         self.assertIn("input[type=file]::file-selector-button", css)
         self.assertIn("footer a{", css)
 
