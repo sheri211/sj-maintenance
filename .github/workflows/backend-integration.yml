@@ -49,11 +49,17 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
       - name: Verify organization payment-order migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
+      - name: Apply provider-neutral verified payment event migration
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/007_verified_payment_event_ingestion.sql
+      - name: Verify payment event migration can be safely re-applied
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/007_verified_payment_event_ingestion.sql
       - name: Run static schema policy tests
         run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
       - name: Verify tenant isolation, billing boundaries and diagnostic history
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_core_rls_integration.sql
       - name: Verify server-authoritative entitlements, payment-order ownership and tenant isolation
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_entitlement_integration.sql
+      - name: Verify provider-neutral payment event idempotency, matching and state transitions
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_payment_event_integration.sql
       - name: Verify compare-and-swap revision trigger advances server-side
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_backup_revision_integration.sql
