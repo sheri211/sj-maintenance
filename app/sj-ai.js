@@ -308,9 +308,11 @@ $("aiSettings").onsubmit=e=>{
  catch(err){alert(err.message)}
 };
 function fillVehicles(){
- const select=$("aiVehicle"),old=select.value;
- select.innerHTML='<option value="">بدون خودرو (پرسش عمومی)</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
- select.value=data.vehicles.some(v=>v.id===old)?old:(data.vehicles[0]?.id||"");
+ const select=$("aiVehicle");
+ if(!select)return;
+ const placeholder=language==="fa"?"بدون خودرو (پرسش عمومی)":"No vehicle (general question)";
+ select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+ select.value=data.vehicles.some(v=>v.id===data.selectedVehicleId)?data.selectedVehicleId:"";
 }
 document.addEventListener("sj:render",fillVehicles);
 fillVehicles();
