@@ -23,7 +23,7 @@ class ApiSourceFeatureTests(unittest.TestCase):
  def test_vendor_specific_connectors_are_not_claimed_as_implemented(self):
   self.assertIn("اتصال اختصاصی TecDoc، HaynesPro و Autodata",self.html)
  def test_api_search_is_manual_and_ai_transfer_is_opt_in(self):
-  self.assertIn('apiSearchBtn',self.html)
+  self.assertIn('apiSearchBtn',self.html);self.assertIn('for="apiSearchQuery"',self.html)
   self.assertIn('useLocalAI',self.html)
   self.assertIn('sendOnlineAI',self.html)
   self.assertIn('forAssistant:mode',self.js)
