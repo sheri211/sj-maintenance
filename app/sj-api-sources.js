@@ -47,6 +47,6 @@ $("apiSearchBtn").addEventListener("click",async()=>{
 });
 window.SJApiSources=Object.freeze({
  list:()=>rows().filter(x=>x.enabled).map(({id,name,domains,market,baseUrl,lastTest})=>({id,name,domains,market,baseUrl,lastTest})),
- forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.id===r.provider_id&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:JSON.stringify(r.content).slice(0,12000)}))
+ forAssistant:mode=>latestResults.filter(r=>{const p=rows().find(x=>x.id===r.provider_id&&x.enabled);return p&&(mode==="local"?p.useLocalAI===true:p.sendOnlineAI===true)}).slice(0,3).map(r=>({...r,content:JSON.stringify(r.content).slice(0,4000)}))
 });
 })();

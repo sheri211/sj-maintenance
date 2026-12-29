@@ -168,7 +168,7 @@
     const externalSources=(Array.isArray(input.externalSources)?input.externalSources:[]).slice(0,3).map((item,index)=>{
       let content="";try{content=typeof item.content==="string"?item.content:JSON.stringify(item.content||{});}catch{content="[unreadable provider payload]";}
       const sourceUrl=String(item.source_url||"");
-      return {id:"external-api-"+(index+1),provider:cleanText(item.provider,120),publisher:cleanText(item.publisher||item.provider,120),source_url:sourceUrl.startsWith("https://")?cleanText(sourceUrl,500):"",retrieved_at:cleanText(item.retrieved_at,40),market_scope:cleanText(item.market_scope||"unknown",120),license_status:cleanText(item.license_status||"not recorded",180),verification_state:"unverified-provider-data",content:cleanText(content,12000)};
+      return {id:"external-api-"+(index+1),provider:cleanText(item.provider,120),publisher:cleanText(item.publisher||item.provider,120),source_url:sourceUrl.startsWith("https://")?cleanText(sourceUrl,500):"",retrieved_at:cleanText(item.retrieved_at,40),market_scope:cleanText(item.market_scope||"unknown",120),license_status:cleanText(item.license_status||"not recorded",180),verification_state:"unverified-provider-data",content:cleanText(content,4000)};
     });
     const diagnosticSessions=safeDiagnosticSessions(input.diagnosticSessions);
     const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
