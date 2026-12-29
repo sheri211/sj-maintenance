@@ -5,20 +5,19 @@
 **Default branch:** `main`  
 **Verified main commit:** `399698edd802b68b60deb69f361759083e87bb6c`  
 **Working branch:** `feature/automotive-ai-core`  
-**Verified Preview 157 application source:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
-**Latest documentation commit at this update:** `34242770fb3dadd4b6b7ea51cd921b40be5cc0d0`  
+**Latest published preview:** [Preview 187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187), built from application source `b22b316af860d341a94385adffb28bf74c5cbb44`  
+**Latest feature-branch documentation head:** `ae77dd100479a5e6641d64927a61db5cbe4b3bc7`  
 **Promotion PR:** [#12 — open, not merged](https://github.com/sheri211/sj-maintenance/pull/12)  
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157)
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187)
 
 > Preview 157 is a published multi-platform **pre-release**. It is not a stable, commercially signed, OEM-certified or production-approved release. The feature branch remains separate from `main`; no merge has been performed.
 
-## Latest feature-branch build — Preview 157
+## Latest feature-branch build — Preview 187
 
 - Release source: `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
-- [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157).
-- [Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully. All seven jobs passed: common tests, Android, Linux desktop, iOS simulator/package, macOS desktop, Windows desktop and publication.
-- [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) passed.
-- [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) passed.
+- [Preview 187 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187).
+- [Platform Preview workflow #187](https://github.com/sheri211/sj-maintenance/actions/runs/52505513901) completed successfully. All seven jobs passed: common tests, Android, Linux desktop, iOS simulator/package, macOS desktop, Windows desktop and publication.
+- [Automotive AI quality gate #224](https://github.com/sheri211/sj-maintenance/actions/runs/52505522042), [Web PWA #249](https://github.com/sheri211/sj-maintenance/actions/runs/52505522086), [Android APK #466](https://github.com/sheri211/sj-maintenance/actions/runs/52505513910), [PostgreSQL integration #170](https://github.com/sheri211/sj-maintenance/actions/runs/52505522038) and [CodeQL #188](https://github.com/sheri211/sj-maintenance/actions/runs/52505522070) passed. Dependency Review #153 was skipped.
 - The published release contains Windows Setup and Portable executables, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
 - The deterministic diagnostic safety triage module is included in the offline app shell and PWA cache; regression tests cover selected oil-pressure, over-temperature, transmission and system-voltage DTC handling, historical-code provenance and unsupported-code behavior.
 - The local AI diagnostic protocol now requires vehicle applicability, evidence/provenance, cautious hypotheses, safe next tests and stop-driving criteria. This is prompt/context and deterministic safety logic; it does not retrain model weights or prove diagnostic accuracy on real vehicles.
