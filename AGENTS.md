@@ -4,8 +4,8 @@ Before changing the application, inspect the current repository, preserve existi
 
 ## Mandatory UI quality skills
 For any UI/UX, frontend, responsive, localization or visual change:
-1. Read `.agents/skills/cross-platform-ui-quality/SKILL.md`, `docs/UI-QUALITY-STANDARD.md` and `docs/DESIGN_SYSTEM.md`.
-2. Apply the Taste Skill approach (distinctive art direction and critique-first refinement), current Vercel Web Design Guidelines for web surfaces, and TypeUI/Awesome Design Skills as reference systems only.
+1. Read `.agents/skills/cross-platform-ui-quality/SKILL.md`, `.agents/skills/design-taste-frontend/SKILL.md`, `.agents/skills/web-interface-guidelines/SKILL.md`, `.agents/skills/awesome-design-skills/SKILL.md`, `.agents/skills/typeui/SKILL.md`, `.agents/skills/playwright-cli/SKILL.md`, `docs/UI-QUALITY-STANDARD.md` and `docs/DESIGN_SYSTEM.md`.
+2. Apply Taste Skill critique-first art direction, fetch the current Vercel guideline rules before web audits, use Awesome Design/TypeUI only as adapted references, and use Playwright CLI for live browser exploration plus deterministic E2E tests.
 3. Reuse the SJ engineering practices: frontend-art-direction, visual-ui-ux-engineering, design-system-governance, responsive-rtl-engineering, accessibility-wcag-engineering and cross-platform-ui-quality, visual-regression-qa from the SJ AI Engineering Library when available. If unavailable locally, consult the linked canonical source; do not claim a skill was installed.
 4. Preserve the current automotive identity unless a documented design review justifies a change.
 5. Use Playwright CLI for live web/PWA inspection. Keep the existing Chromium end-to-end suite as deterministic regression coverage. Do not use Playwright as a substitute for Android/iOS/Electron native checks.
