@@ -350,3 +350,138 @@ button, .chip { min-width: 44px !important; }
  :root[data-theme="dark"] .hero h2{font-size:27px;max-width:100%}
  :root[data-theme="dark"] .hero p{font-size:12px;max-width:100%;margin:9px 0 16px}
 }
+
+
+/* Dashboard refinement: instrument-like metrics and a calmer editorial rhythm. */
+:root[data-theme="dark"] #dashboard>.hero{
+  min-height:clamp(300px,32vw,390px);
+  padding:clamp(28px,4vw,54px);
+  margin:0 0 26px;
+  border:1px solid rgba(183,162,126,.22);
+  border-radius:12px;
+  background:
+    radial-gradient(ellipse at 78% 40%,rgba(183,162,126,.17),transparent 34%),
+    linear-gradient(118deg,#101619 0%,#151c1e 54%,#20231f 100%);
+}
+:root[data-theme="dark"] #dashboard>.hero:before{
+  content:"SJ  /  AUTOMOTIVE INTELLIGENCE";
+  color:#c8b38c;
+  letter-spacing:.28em;
+  font-size:10px;
+}
+:root[data-theme="dark"] #dashboard>.hero:after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:10% 3% 10% 48%;
+  border:1px solid rgba(201,184,147,.18);
+  border-radius:50%;
+  transform:scaleX(1.32);
+  box-shadow:0 0 0 26px rgba(201,184,147,.035),0 0 0 54px rgba(201,184,147,.022),0 0 0 82px rgba(201,184,147,.014);
+}
+:root[data-theme="dark"] #dashboard>.hero .car{
+  display:block;
+  width:min(58%,690px);
+  top:50%;
+  inset-inline-end:1%;
+  transform:translateY(-42%);
+  opacity:.78;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.35));
+}
+:root[data-theme="dark"] #dashboard>.hero .car path{stroke:#c3b18d;stroke-width:1.35}
+:root[data-theme="dark"] #dashboard>.hero .car path.r{stroke:#e0cfaa;stroke-width:2.2}
+:root[data-theme="dark"] #dashboard>.hero .car circle{fill:#151a19;stroke:#c3b18d;stroke-width:1.5}
+:root[data-theme="dark"] #dashboard>.hero h2{max-width:570px;font-size:clamp(30px,3.4vw,46px);line-height:1.28}
+:root[data-theme="dark"] #dashboard>.hero p{max-width:470px;color:#c0c3bd;font-size:14px;line-height:1.9}
+:root[data-theme="dark"] #dashboard>.hero .form-actions{gap:10px}
+:root[data-theme="dark"] #dashboard>.hero .primary{min-width:150px;background:#c0ad89;border-color:#c0ad89}
+:root[data-theme="dark"] #dashboard>.hero .ghost{border-color:rgba(222,215,198,.34);background:rgba(255,255,255,.035)}
+#dashboard>.metrics{
+  position:relative;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:10px;
+  margin:26px 0 30px;
+  border:0;
+}
+#dashboard>.metrics:before{
+  content:"نمای سریع";
+  grid-column:1/-1;
+  margin:0 0 3px;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.04em;
+}
+#dashboard>.metrics>.metric{
+  min-width:0;
+  min-height:112px;
+  justify-content:space-between;
+  gap:14px;
+  padding:16px 17px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--surface);
+}
+#dashboard>.metrics>.metric:first-child{border-inline-start:1px solid var(--line)}
+#dashboard>.metrics>.metric span{font-size:11px;line-height:1.7}
+#dashboard>.metrics>.metric strong{font-size:clamp(22px,2.1vw,30px);letter-spacing:-.045em}
+:root[data-theme="dark"] #dashboard>.metrics>.metric{
+  border-color:#303a3d;
+  background:linear-gradient(145deg,#151c1f,#101619);
+  box-shadow:0 12px 30px rgba(0,0,0,.13);
+}
+:root[data-theme="dark"] #dashboard>.metrics>.metric strong{color:#e9e5da}
+#dashboard>.panel:has(#recent){
+  padding:20px clamp(17px,2.5vw,28px);
+  border-radius:10px;
+}
+#dashboard>.panel:has(#recent) .section-head{
+  align-items:center;
+  margin-bottom:8px;
+  padding-bottom:13px;
+}
+#dashboard>.panel:has(#recent) .section-head h2{font-size:16px}
+#dashboard #recent .activity{
+  align-items:center;
+  min-height:54px;
+  padding:12px 4px;
+  font-size:12px;
+}
+#dashboard #recent .activity b{font-weight:700}
+#dashboard #recent .activity span{
+  flex:none;
+  padding:4px 8px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  font-size:10px;
+}
+@media(max-width:980px){
+  #dashboard>.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root[data-theme="dark"] #dashboard>.hero{min-height:330px}
+}
+@media(max-width:620px){
+  :root[data-theme="dark"] #dashboard>.hero{
+    min-height:340px;
+    justify-content:flex-end;
+    padding:25px 20px 23px;
+    border-radius:10px;
+  }
+  :root[data-theme="dark"] #dashboard>.hero:after{inset:2% -8% 36% 10%;transform:scaleX(1.2)}
+  :root[data-theme="dark"] #dashboard>.hero .car{
+    width:100%;
+    max-width:440px;
+    top:8%;
+    inset-inline-end:0;
+    transform:none;
+    opacity:.62;
+  }
+  :root[data-theme="dark"] #dashboard>.hero h2{font-size:29px;max-width:100%}
+  :root[data-theme="dark"] #dashboard>.hero p{font-size:12px;max-width:100%;margin:8px 0 14px}
+  #dashboard>.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:20px 0 24px}
+  #dashboard>.metrics>.metric{min-height:96px;padding:13px}
+  #dashboard>.metrics>.metric strong{font-size:24px}
+}
+@media(max-width:360px){
+  #dashboard>.metrics>.metric{padding:11px}
+  #dashboard>.metrics>.metric span{font-size:12px}
+}
