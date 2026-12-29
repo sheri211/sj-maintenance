@@ -76,7 +76,7 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 .vehicle-context{display:flex;align-items:center;gap:10px;flex:0 1 285px;min-width:0}
 .vehicle-context>span{color:var(--subtle);font-size:10px;white-space:nowrap}
 .vehicle-context select{width:100%;max-width:190px;min-width:110px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:2px;background:var(--surface);font-size:11px}
-.icon-btn{display:grid;place-items:center;min-width:44px;min-height:44px;height:44px;padding:0 11px;border:1px solid var(--line);border-radius:2px;background:transparent;color:var(--muted);font-size:11px;font-weight:600}
+.icon-btn{display:grid;place-items:center;min-width:44px;min-height:44px;height:44px;padding:0 11px;border:1px solid var(--line);border-radius:2px;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
 .icon-btn:hover{background:var(--surface-2);border-color:var(--accent);color:var(--text)}
 .menu-btn{display:none}
 .shell{width:100%;max-width:var(--content);margin:0 auto;padding:43px clamp(24px,4.2vw,68px) 90px}
@@ -258,7 +258,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--mute
  .shell{padding:32px 24px 105px}
  .bottom{position:fixed;inset-inline:0;inset-block-end:0;z-index:35;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(11,14,14,.96);backdrop-filter:blur(22px)}
  :root[data-theme="light"] .bottom{background:rgba(249,248,244,.96)}
- .bottom .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:54px;padding:3px 2px;border:0;border-radius:2px;background:transparent;color:var(--subtle);font-size:9px}
+ .bottom .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:54px;padding:3px 2px;border:0;border-radius:2px;background:transparent;color:var(--subtle);font-size:12px}
+ .bottom .tab span{font-size:12px}
  .bottom .tab svg{width:18px;height:18px}
  .bottom .tab.active{color:var(--accent)}
  .bottom .tab.active:before{content:"";position:absolute;inset-block-start:0;width:18px;height:2px;background:var(--accent)}
@@ -309,7 +310,8 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--mute
  .section-head h2{font-size:18px}
  .panel{padding:14px}
  .bottom{padding-inline:5px}
- .bottom .tab{font-size:8px}
+ .bottom .tab{font-size:12px}
+ .bottom .tab span{font-size:12px}
  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  #dashboard>.metrics>.metric span{font-size:11px}
 }
@@ -350,3 +352,12 @@ html[lang="en"] .side{inset-inline-start:0}
  .invoice-sheet{width:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;box-shadow:none}
  .invoice-sheet .no-print{display:none!important}
 }
+
+/* Final cross-page readability and touch-target floor; placed after responsive rules. */
+.page :is(span,p,li,a,label,small,.muted,.badge){font-size:max(12px,1em)}
+.page a{display:inline-flex;align-items:center;min-height:44px}
+.page :is(button,input,select,textarea){min-height:44px}
+.db-pill{font-size:12px}
+.icon-btn{font-size:12px}
+.bottom .tab,.bottom .tab span{font-size:12px}
+footer a{display:inline-flex;align-items:center;min-height:44px}
