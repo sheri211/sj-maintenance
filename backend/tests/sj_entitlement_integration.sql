@@ -2,17 +2,21 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- Create a real tenant using the authenticated owner flow.
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.sj_create_organization('Entitlement Test Org');
+reset role;
+
 -- Seed paid state as the trusted backend role, never as an app client.
 set role service_role;
 do $sj$
 declare
   user_one uuid := '11111111-1111-4111-8111-111111111111';
-  user_two uuid := '22222222-2222-4222-8222-222222222222';
-  org_one uuid;
   sub_id uuid := gen_random_uuid();
+  org_one uuid;
 begin
-  perform set_config('request.jwt.claim.sub', user_one::text, true);
-  org_one := public.sj_create_organization('Entitlement Test Org');
+  select id into org_one from public.sj_organizations where name='Entitlement Test Org';
   insert into public.sj_subscriptions(id,user_id,plan_key,provider_key,status,current_period_end)
     values(sub_id,user_one,'plus','test-provider','active',now()+interval '30 days');
   insert into public.sj_entitlements(user_id,feature_key,source_subscription_id,expires_at)
