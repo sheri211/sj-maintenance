@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "sj-maintenance-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "1.5.0-ownership-costs-1";
+const CACHE_NAME = CACHE_PREFIX + "1.5.0-bilingual-1";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
@@ -19,6 +19,7 @@ const APP_SHELL = [
   "./sj-diagnostic-triage.js",
   "./sj-api-sources.js",
   "./sj-ai.js",
+  "./sj-i18n.js",
   "./fonts/vazirmatn-arabic-wght-normal.woff2",
   "./fonts/vazirmatn-latin-wght-normal.woff2",
   "./manifest.webmanifest",

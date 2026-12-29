@@ -434,18 +434,18 @@ console.log(`ok - ${visualPages.length * visualProfiles.length} review screensho
 /* English UI smoke assertions: verify actual copy, not only the lang attribute. */
 await page.evaluate(() => window.SJI18N?.apply("en"));
 assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "Vehicles");
-await tab("dashboard");
+await page.evaluate(() => window.SJUI.go("dashboard"));
 assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "Registered vehicles");
-await tab("garage");
+await page.evaluate(() => window.SJUI.go("garage"));
 assert.equal(await page.locator("#vehicleForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Make");
 assert.equal(await page.locator("#vehicleForm button[type=submit]").textContent(), "Save vehicle");
-await tab("inspection");
+await page.evaluate(() => window.SJUI.go("inspection"));
 assert.equal(await page.locator("#inspectionForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
-await tab("costs");
+await page.evaluate(() => window.SJUI.go("costs"));
 assert.equal(await page.locator("#costFilters label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Vehicle");
 await page.evaluate(() => window.SJI18N?.apply("fa"));
 assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "خودروها");
-await tab("dashboard");
+await page.evaluate(() => window.SJUI.go("dashboard"));
 assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "خودروهای ثبت‌شده");
 step("core form labels and dashboard metrics translate both ways between Persian and English");
 
