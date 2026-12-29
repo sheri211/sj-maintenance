@@ -1,0 +1,33 @@
+# Automotive API integration scaffolding
+
+## Scope
+
+This directory contains a **local synthetic HTTP fixture for automated tests only**. It is not a production API server and does not provide real NHTSA or EPA data.
+
+- `mock-server.js` exports `createMockServer()` and pure fixture functions.
+- Requiring/importing the module does not start a listener.
+- Running the file directly starts a loopback-only server on `127.0.0.1`; the default port is 3456 and can be overridden with `MOCK_SERVER_PORT`.
+- Responses identify themselves as synthetic and must never be shown as live provider results.
+- The fixture returns no fabricated fuel-economy measurements.
+
+Run its tests from the repository root:
+
+```powershell
+node --test tests/sj-api-integration.test.cjs
+```
+
+## Actual public provider integrations
+
+The application integrations are implemented elsewhere:
+
+- NHTSA vPIC VIN decoding, recalls and ODI complaints are called by the Android native layer in `app/src/main/java/com/sj/maintenance/MainActivity.java`.
+- NHTSA recall and complaint lookups are by make/model/model year. They do not establish recall applicability to an individual VIN; ODI complaints are consumer reports, not confirmed defects.
+- EPA/FuelEconomy.gov data ingestion is implemented by `scripts/build_epa_bundle.py` and creates a local SQLite dataset from the official public bulk download.
+
+These public NHTSA/EPA sources do not require API keys for the documented public endpoints/dataset. The NHTSA coverage is primarily U.S.-market; it is not a global OEM repair-data catalogue.
+
+The API contract at `backend/openapi/sj-platform-v1.yaml` remains planned-only. This scaffolding directory does not contain a deployed production REST backend.
+
+## Configuration example
+
+`config.example.json` is a documentation-only reference for public provider base URLs and the local fixture. It is not loaded by the production application and contains no credentials.

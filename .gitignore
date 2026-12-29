@@ -15,3 +15,5 @@ desktop/dist/
 desktop/node_modules/
 ios/web/
 ios/*.xcodeproj/
+api-test-results.log
+epa-build-test.log

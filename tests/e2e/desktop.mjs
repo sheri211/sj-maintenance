@@ -14,6 +14,15 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "sj-desktop-"));
 const linuxFlags = process.platform === "linux" ? ["--no-sandbox", "--password-store=gnome-libsecret"] : [];
 const step = name => console.log("ok -", name);
 
+async function openTab(page, id) {
+  const target = page.locator('.side .tab[data-tab="' + id + '"]');
+  const section = target.locator("xpath=ancestor::details[1]");
+  if (await section.count() && !(await section.evaluate(node => node.open))) {
+    await section.locator("summary").click();
+  }
+  await target.click();
+}
+
 /* On failure, print what the page looked like so a CI-only problem can be diagnosed from the log. */
 async function fillField(page, selector, value, state) {
   try {
@@ -52,11 +61,22 @@ assert.equal(page.url(), "sj://app/index.html");
 assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ["undefined", "undefined"]);
 step("loads from sj:// without Node access in the page");
 const encrypted = await page.evaluate(() => Boolean(window.SJStore));
-await page.click('.side .tab[data-tab="garage"]');
+await openTab(page, "garage");
 await page.click("#addVehicleBtn");
 await fillField(page, "#vehicleForm [name=make]", "Peugeot", state);
 await fillField(page, "#vehicleForm [name=model]", "SecretModel207", state);
 await page.click("#vehicleForm button[type=submit]");
+const vehicleId = await page.locator("#activeVehicle").inputValue();
+assert.ok(vehicleId, "first registered vehicle becomes active");
+await page.click("#addVehicleBtn");
+await page.fill("#vehicleForm [name=make]", "Skoda");
+await page.fill("#vehicleForm [name=model]", "Octavia");
+await page.click("#vehicleForm button[type=submit]");
+const secondVehicleId = await page.locator("#activeVehicle").locator("option").nth(2).getAttribute("value");
+assert.ok(secondVehicleId && secondVehicleId !== vehicleId, "second vehicle is available in the global selector");
+await page.selectOption("#activeVehicle", secondVehicleId);
+assert.equal(await page.locator("#serviceForm [name=vehicleId]").inputValue(), secondVehicleId);
+await page.selectOption("#activeVehicle", vehicleId);
 const file = path.join(profile, "sj-data.enc");
 if (encrypted) {
   const testSession = JSON.stringify({
@@ -77,9 +97,11 @@ assert.deepEqual(problems, []);
 await app.close();
 
 ({ app, page, problems, state } = await launch());
-await page.click('.side .tab[data-tab="garage"]');
+await openTab(page, "garage");
 await page.locator("#garage").getByText("SecretModel207").first().waitFor();
-step("records survive a restart");
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "active vehicle selection survives encrypted desktop restart");
+assert.equal(await page.locator("#aiVehicle").inputValue(), vehicleId, "AI assistant restores the active vehicle context");
+step("records and active vehicle context survive a restart");
 if (encrypted) {
   const loadedSession = await page.evaluate(() => window.SJSessionStore.load());
   assert.equal(loadedSession.ok, true);
@@ -89,7 +111,7 @@ if (encrypted) {
   assert.deepEqual(await page.evaluate(() => window.SJSessionStore.load()), { ok: true, data: "" });
   step("cloud session survives restart and logout removes the encrypted session");
 }
-await page.click('.side .tab[data-tab="dtc"]');
+await openTab(page, "dtc");
 await page.fill("#dtcQuery", "P0300");
 await page.press("#dtcQuery", "Enter");
 await page.waitForFunction(() => document.querySelector("#dtcResults").textContent.includes("Misfire"));
@@ -100,7 +122,7 @@ await app.close();
 if (encrypted) {
   fs.writeFileSync(file, "damaged");
   const damaged = await launch();
-  await damaged.page.click('.side .tab[data-tab="garage"]');
+  await openTab(damaged.page, "garage");
   await damaged.page.click("#addVehicleBtn");
   await damaged.page.locator("#vehicleForm [name=model]").waitFor({ timeout: 60000 });
   await fillField(damaged.page, "#vehicleForm [name=make]", "X", damaged.state);

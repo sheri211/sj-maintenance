@@ -11,12 +11,28 @@ This file is the source of truth for what the current repository actually does. 
 - **Released:** passed product release gates and is shipped as a supported capability.
 - **Planned / Not implemented:** target only.
 
-## Current development baseline
+## Current release baseline — Preview 157
+
+**Branch:** `feature/automotive-ai-core` · **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) (open, not merged) · **Release:** [preview-157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) · **Release target:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
+
+[Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully with all seven jobs: common tests, Android, Linux desktop, iOS, macOS desktop, Windows desktop and publication. [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) and [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) also passed. This is CI/build evidence, not proof of production readiness or real-vehicle diagnostics.
+
+| Preview artifact | Verified state | Distribution limitation |
+|---|---|---|
+| Android APK | Built and published | Confirm owner-controlled persistent signing before update-safe distribution |
+| Windows Setup / Portable | Built and published | Commercial code signing is not established |
+| macOS DMG | Built and published | Notarization is not established |
+| Linux DEB / AppImage | Built and published | Package build success does not replace independent installation testing on target distributions |
+| iOS IPA | Built and published | Explicitly unsigned; not App Store/TestFlight-ready |
+| Web PWA ZIP | Built and published | Installable PWA behavior requires HTTPS hosting |
+| SHA256SUMS | Published | Verify downloaded artifacts against the manifest |
+
+**Current development baseline**
 
 | Area | Current status | Important limitation |
 |---|---|---|
-| Android application | Implemented; CI build #288 tested | Not a cross-platform release; current APK is Debug-signed, not owner-release-signed |
-| Web PWA app shell | Manifest, service worker and ZIP build workflow CI-tested (Build #19) | Static app shell and browser-local features only; no production API, native VCI or global cloud sync |
+| Android application | Implemented; Preview 91 APK built and signature-verified | Current APK is signed with temporary Android Debug key, not the owner's persistent release key |
+| Web PWA app shell | Manifest, service worker, offline bundle and PWA ZIP passed Preview 91 CI/E2E | Static/browser-local capabilities; no deployed production API or native VCI |
 | Owner-supplied launcher icon | Build pipeline uses shared WebP source | Verify final launcher appearance on multiple Android launchers |
 | Vehicle records | Implemented | Current local model; not yet full global cloud domain |
 | Service history | Implemented | Local-first |
@@ -45,13 +61,16 @@ This file is the source of truth for what the current repository actually does. 
 | Professional UDS | Planned / partial not supported | No complete tested implementation |
 | CAN FD / DoIP / J2534 | Not supported as a released feature | Requires native adapters, compatible hardware and tests |
 | ECU programming/coding | Not supported as universal feature | Requires licensed OEM flows, VCI and recovery safety |
-| iOS / Desktop / Linux | 1.5.0 preview shells: Electron (Windows, macOS, Linux) and Swift WKWebView (iOS) sharing the web UI; built by `platform-preview.yml`; Electron flow checked by `tests/e2e/desktop.mjs` | Not store-signed (macOS ad-hoc, IPA unsigned); no Bluetooth/OBD on these platforms; not tested on physical Apple or Windows devices |
-| AI diagnostic assistant | Offline curated Persian knowledge base with retrieval (`sj-ai-knowledge.js`, `sj-ai.js`); optional LLM through the owner's gateway (`backend/supabase/functions/sj-ai`), with gateway unit tests | Not a trained model; knowledge base is general and not manufacturer-verified; evaluation set is an in-house regression check, not an independent evaluation; gateway not deployed |
+| iOS / Desktop / Linux | Preview 91 successfully packaged Windows/macOS/Linux Electron and iOS Swift/WKWebView shells; Windows/macOS desktop E2E, iOS simulator smoke and packaging gates passed | Windows unsigned; macOS notarization skipped; iOS IPA unsigned; Linux desktop-launch test skipped; no Bluetooth/OBD on these platforms |
+| Deterministic diagnostic safety triage | Implemented and CI-tested for selected DTCs P0217, P0218, P0524, P0700, P0562 and P0563; distinguishes historical saved-session codes from current/user-entered observations | Limited ruleset, not a complete DTC database or a confirmed diagnosis; no physical vehicle validation; exact OEM procedures/specifications still require authoritative vehicle-specific sources |
+| AI diagnostic assistant | Deterministic offline guidance plus optional cloud gateway; desktop-local Ollama model discovery/chat, restricted Electron IPC, vehicle/service/generic-DTC evidence context and local-only model policy are CI-tested in Preview 91 | Ollama weights are user-installed; Modelfile is not fine-tuning; no streaming/cancellation/resource preflight; local mode only on desktop; generic DTC/editorial data are not OEM-complete; no physical validation or full independent automotive evaluation |
+| Automotive AI knowledge pipeline | Existing pinned VehiclesDB, ODbL vehicle-makes-models, OBDex and US government bundles; new local retrieval passes selected vehicle context and exact generic DTC records to Ollama | No full global service manual, wiring/torque/parts corpus or universal VIN fitment; commercial/OEM sources require contracts; applicability coverage is not complete |
+| UI/UX refresh | `feature/automotive-ai-core` adds flatter global surfaces and compact AI local-model controls | This is an initial visual cleanup, not yet a complete screen-by-screen redesign across every module/platform |
 | Workshop/Fleet/Marketplace | Workshop basics implemented on device: customers, work orders, parts stock, payments, invoices, monthly report (e2e-tested) | Single device and user; not tax/accounting software; Fleet and Marketplace not implemented |
 | Fuel log, consumption, dashboard insights | Implemented (e2e-tested) | Depends on user-entered odometer readings |
 | Vehicle names and DTC/PID search without Android | VehiclesDB (CC BY 4.0) and OBDex (CC0) shipped as JSON; Iranian model names list (names only) | Names only for vehicles; generic codes only; Iranian list is unverified |
 | Protected storage on desktop/iOS | OS keychain encryption on Windows/macOS/Linux keyring; iOS Data Protection file | Linux without a keyring and plain browsers use unencrypted localStorage; technical library (IndexedDB) is not app-encrypted |
-| CodeQL static analysis | Workflow #25 passed for Java/Kotlin, JavaScript/TypeScript and Python | Static analysis only; not a penetration test or security certification |
+| CodeQL static analysis | Workflow #96 passed for Java/Kotlin, JavaScript/TypeScript and Python on the Preview 91 code target | Static analysis only; not a penetration test or security certification |
 | Dependency Review | Workflow #8 skipped by configuration | Enable GitHub Dependency Graph and set `SJ_ENABLE_DEPENDENCY_REVIEW=true` |
 | Production security audit | Not completed | Independent review required |
 | Stable Android release signing | Not configured (`stable_owner_signing=false` in Build #288) | Owner keystore and four protected GitHub Actions secrets required |
@@ -74,3 +93,31 @@ For each protocol/function, record:
 - Release channel and minimum app version.
 
 Never replace a limitation with a generic statement such as “supports all vehicles”.
+
+
+## API & external automotive data sources — feature branch
+
+| Capability | Current state | Limitation |
+|---|---|---|
+| Multi-provider API settings | Implemented; provider profiles are local configuration | Provider profiles are not synced/backed up |
+| Generic REST connector | Implemented; HTTPS GET, auth headers, manual search, bounded JSON | Requires provider CORS; no POST/write operations |
+| API credential vault | Android Keystore AES-GCM and Electron safeStorage implemented | PWA does not persist API secrets |
+| API data to AI | Local and online AI ingestion is opt-in per provider | Normalized mapped records only; no automatic fitment verification |
+| Data normalization | User-configured restricted JSON dot-path mapping into `sj-automotive-record-v1`; up to 20 records | Mapping must match vendor response docs; not full JSONPath or fitment validation |
+| Data provenance | Provider, URL, retrieval time, market, license note, schema version and unverified state attached | Provider identity, license and exact fitment are not independently verified |
+| TecDoc / HaynesPro / Autodata / OEM adapters | Not implemented | Official API documentation, credentials and license review required |
+
+CI evidence on feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`: Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed; packaging was still running when recorded. These are CI/build results, not commercial-data licensing or real-vehicle validation.
+
+
+### API mapping implementation increment — 2026-12-29
+
+The API source editor now includes a per-provider JSON mapping. Search results are normalized into a bounded automotive record schema before display and optional AI transfer. Supported fields include vehicle make/model/year/generation, engine/transmission codes, DTC, part number and technical specifications. Up to 20 records are retained per provider response. The mapping uses restricted dot paths and must be configured from each provider's documented JSON structure. Exact fitment matching and OEM verification remain out of scope.
+
+
+### JSON mapping CI status
+
+The implementation commit `9b5147e26a1468593c5641c8bb4e8280d49fb2c6` passed Automotive AI quality gate #212, Web PWA build #241 and PostgreSQL integration #164. Platform Preview #181 was cancelled; CodeQL #182 was still in progress at the time of this note. These results validate CI checks only; no new downloadable release or vendor API connection is claimed.
+
+
+Latest hardening follow-up is commit `dc3d14635ca909e734efeb80dddb7d544b46521d`: prototype-safe JSON field traversal, stricter connection-test auth validation, and safer credential update/rollback behavior. CI was queued at documentation time.

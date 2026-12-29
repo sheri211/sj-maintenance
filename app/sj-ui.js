@@ -11,7 +11,7 @@ applyTheme(store(THEME_KEY)||(matchMedia("(prefers-color-scheme: light)").matche
 $("themeBtn").onclick=()=>{const next=root.dataset.theme==="light"?"dark":"light";applyTheme(next);store(THEME_KEY,next)};
 
 function drawer(open){$("side").classList.toggle("open",open);$("scrim").classList.toggle("open",open)}
-$("menuBtn").onclick=$("moreBtn").onclick=()=>drawer(true);
+$("menuBtn").onclick=()=>drawer(true);
 $("scrim").onclick=()=>drawer(false);
 function currentTitle(){
  const id=document.querySelector(".page.active")?.id;

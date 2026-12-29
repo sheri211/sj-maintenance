@@ -32,9 +32,22 @@ page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
-const tab = id => page.click(`.side .tab[data-tab="${id}"]`);
+const tab = async id => {
+  const target = page.locator('.side .tab[data-tab="' + id + '"]');
+  const section = target.locator("xpath=ancestor::details[1]");
+  if (await section.count() && !(await section.evaluate(node => node.open))) {
+    await section.locator("summary").click();
+  }
+  await target.click();
+};
 const submit = form => page.click(`${form} button[type=submit]`);
 const step = name => console.log("ok -", name);
+
+assert.equal(await page.locator(".side .nav-section[open]").count(), 0, "secondary navigation starts collapsed");
+await tab("reminders");
+assert.equal(await page.locator("#reminders").evaluate(node => node.classList.contains("active")), true,
+  "expanding a secondary group must expose and open its page");
+step("collapsible secondary navigation opens nested pages");
 
 await tab("garage");
 await page.click("#addVehicleBtn");
@@ -43,11 +56,27 @@ await page.fill("#vehicleForm [name=model]", "207i");
 await page.fill("#vehicleForm [name=odometer]", "40000");
 await submit("#vehicleForm");
 const vehicleId = (await stored()).vehicles[0].id;
-step("vehicle saved");
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "first registered vehicle becomes the active vehicle");
+await page.click("#addVehicleBtn");
+await page.fill("#vehicleForm [name=make]", "BMW");
+await page.fill("#vehicleForm [name=model]", "320i");
+await submit("#vehicleForm");
+const secondVehicleId = (await stored()).vehicles[1].id;
+await page.selectOption("#activeVehicle", secondVehicleId);
+assert.equal(await page.locator("#serviceForm [name=vehicleId]").inputValue(), secondVehicleId, "changing the global vehicle updates maintenance forms");
+await page.selectOption("#activeVehicle", vehicleId);
+await page.reload();
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "active vehicle selection survives a reload");
+assert.equal((await stored()).selectedVehicleId, vehicleId, "active vehicle ID is persisted with local records");
+assert.equal(await page.locator("#aiVehicle").inputValue(), vehicleId, "AI assistant follows the active vehicle");
+step("global active vehicle selection, form context and reload persistence");
 
 await tab("service");
 await page.click("#addServiceBtn");
+await page.selectOption("#serviceForm [name=vehicleId]", secondVehicleId);
+assert.equal(await page.locator("#activeVehicle").inputValue(), secondVehicleId, "a form-level vehicle change updates the global context");
 await page.selectOption("#serviceForm [name=vehicleId]", vehicleId);
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "the global context follows the form selection");
 const dateBoxes = page.locator("#serviceForm .jdate select");
 await dateBoxes.nth(2).selectOption("1405");
 await dateBoxes.nth(1).selectOption("1");
@@ -262,7 +291,15 @@ step("every page fits a 360px phone");
 
 /* Design quality floor: touch targets, accessible names, text size and WCAG AA contrast, in both themes. */
 function qualityFindings() {
-  const parse = v => { const m = v.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 } };
+  const parse = v => {
+    // Chromium serializes color-mix() backgrounds as color(srgb r g b / a).
+    // Those channels are normalized to 0..1, unlike rgb()'s 0..255 values.
+    const srgb = v.match(/color\(\s*srgb\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)(?:\s*\/\s*([-+]?\d*\.?\d+))?\s*\)/i);
+    if (srgb) return { c: srgb.slice(1, 4).map(Number).map(x => x * 255), a: srgb[4] === undefined ? 1 : Number(srgb[4]) };
+    const m = v.match(/[-+]?\d*\.?\d+/g)?.map(Number) ?? [];
+    if (m.length < 3) throw new Error(`Unsupported computed CSS color: ${v}`);
+    return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 };
+  };
   const mix = (top, bottom) => ({ c: top.c.map((x, i) => x * top.a + bottom.c[i] * (1 - top.a)), a: 1 });
   const L = ([r, g, b]) => { const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b) };
   const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) };

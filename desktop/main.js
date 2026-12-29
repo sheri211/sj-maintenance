@@ -3,6 +3,7 @@ const { app, BrowserWindow, Menu, ipcMain, net, protocol, safeStorage, session, 
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { isLocalOllamaModel, hasInstalledLocalModel } = require("./local-ai-policy");
 
 const WEB = path.join(__dirname, "web");
 const ORIGIN = "sj://app/";
@@ -13,6 +14,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "sj", privileges: { standard: tr
 
 const dataFile = () => path.join(app.getPath("userData"), "sj-data.enc");
 const sessionFile = () => path.join(app.getPath("userData"), "sj-cloud-session.enc");
+const apiSecretsFile = () => path.join(app.getPath("userData"), "sj-api-secrets.enc");
 const trusted = event => Boolean(event.senderFrame?.url.startsWith(ORIGIN));
 
 /* Encryption key is held by the OS (DPAPI, Keychain, Secret Service). Without a real keyring we do not claim encryption. */
@@ -80,6 +82,74 @@ ipcMain.on("sj:session-save", (event, text) => {
     console.error("secure session save failed", error.message);
     event.returnValue = false;
   }
+});
+
+
+ipcMain.on("sj:api-secrets-load", event => {
+  try {
+    if (!trusted(event) || !encryptionAvailable()) throw new Error("secure API storage unavailable");
+    const file = apiSecretsFile();
+    const data = fs.existsSync(file) ? safeStorage.decryptString(fs.readFileSync(file)) : "{}";
+    event.returnValue = { ok: true, data };
+  } catch { event.returnValue = { ok: false, data: "", error: "مخزن امن کلیدهای API قابل خواندن نیست." }; }
+});
+ipcMain.on("sj:api-secrets-save", (event, text) => {
+  try {
+    if (!trusted(event) || typeof text !== "string" || Buffer.byteLength(text, "utf8") > 64 * 1024 || !encryptionAvailable()) throw new Error("rejected");
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid secret map");
+    const file = apiSecretsFile();
+    if (!Object.keys(parsed).length) { if (fs.existsSync(file)) fs.unlinkSync(file); event.returnValue = true; return; }
+    fs.writeFileSync(file + ".tmp", safeStorage.encryptString(text), { mode: 0o600 });
+    fs.renameSync(file + ".tmp", file);
+    event.returnValue = true;
+  } catch (error) { console.error("secure API secret save failed", error.message); event.returnValue = false; }
+});
+
+// Local automotive model service. The UI cannot choose an arbitrary host or URL:
+// this bridge is intentionally pinned to Ollama on the same machine.
+const OLLAMA_ORIGIN = "http://127.0.0.1:11434";
+async function ollamaRequest(path, init = {}) {
+  const url = new URL(path, OLLAMA_ORIGIN);
+  if (url.origin !== OLLAMA_ORIGIN || !url.pathname.startsWith("/api/")) throw new Error("درخواست محلی نامعتبر است.");
+  const response = await fetch(url.href, { ...init, signal: AbortSignal.timeout(45000),
+    headers: { Accept: "application/json", ...(init.headers || {}) }, cache: "no-store" });
+  if (!response.ok) throw new Error("Ollama در دسترس نیست یا خطا برگرداند (HTTP " + response.status + ").");
+  return response.json();
+}
+ipcMain.handle("sj:local-ai-models", async event => {
+  if (!trusted(event)) throw new Error("untrusted sender");
+  const payload = await ollamaRequest("/api/tags");
+  return { models: (Array.isArray(payload.models) ? payload.models : []).filter(isLocalOllamaModel).map(row => ({
+    name: String(row.name || row.model || "").slice(0, 160),
+    size: Number(row.size || 0),
+    modified_at: String(row.modified_at || "").slice(0, 80)
+  })).filter(row => row.name) };
+});
+ipcMain.handle("sj:local-ai-chat", async (event, input) => {
+  if (!trusted(event) || !input || typeof input !== "object") throw new Error("درخواست مجاز نیست.");
+  const model = typeof input.model === "string" ? input.model.trim().slice(0, 160) : "";
+  const messages = Array.isArray(input.messages) ? input.messages : [];
+  if (!model || messages.length < 2 || messages.length > 10) throw new Error("درخواست مدل ناقص است.");
+  if (Buffer.byteLength(JSON.stringify(messages), "utf8") > 128 * 1024) throw new Error("زمینه ارسالی بیش از حد بزرگ است.");
+  for (const message of messages) {
+    if (!message || !["system", "user", "assistant"].includes(message.role) ||
+        typeof message.content !== "string" || message.content.length > 20000) {
+      throw new Error("ساختار پیام مدل معتبر نیست.");
+    }
+  }
+  const available = await ollamaRequest("/api/tags");
+  const installed = hasInstalledLocalModel(available.models, model);
+  if (!installed) throw new Error("مدل انتخاب‌شده در Ollama نصب نیست.");
+  const payload = await ollamaRequest("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages, stream: false,
+      options: { temperature: 0.15, num_ctx: 8192 } })
+  });
+  const reply = payload && payload.message && payload.message.content;
+  if (typeof reply !== "string" || !reply.trim()) throw new Error("پاسخ مدل محلی خالی یا نامعتبر است.");
+  return { message: { content: reply.slice(0, 12000) }, model };
 });
 
 function serve(request) {

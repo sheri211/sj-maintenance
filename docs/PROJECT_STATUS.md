@@ -1,16 +1,47 @@
 # SJ Maintenance — Project Status
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Default branch:** `main`  
-**Current main commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
-**Merged development source:** `claude/v2-platform` at `20edbcd009f6d7a70edca28f6a8cc14ae5719134`  
-**Promotion PR:** [#2 — merged](https://github.com/sheri211/sj-maintenance/pull/2)  
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 7](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7)
+**Verified main commit:** `399698edd802b68b60deb69f361759083e87bb6c`  
+**Working branch:** `feature/automotive-ai-core`  
+**Verified Preview 157 application source:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
+**Latest documentation commit at this update:** `34242770fb3dadd4b6b7ea51cd921b40be5cc0d0`  
+**Promotion PR:** [#12 — open, not merged](https://github.com/sheri211/sj-maintenance/pull/12)  
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157)
 
-> The cross-platform development source is now on the default branch and its CI preview packages are downloadable. The product is **not a complete production release**. The blockers below remain visible and must not be hidden by calling Preview 7 final.
+> Preview 157 is a published multi-platform **pre-release**. It is not a stable, commercially signed, OEM-certified or production-approved release. The feature branch remains separate from `main`; no merge has been performed.
 
-## Promotion and CI evidence
+## Latest feature-branch build — Preview 157
+
+- Release source: `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
+- [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157).
+- [Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully. All seven jobs passed: common tests, Android, Linux desktop, iOS simulator/package, macOS desktop, Windows desktop and publication.
+- [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) passed.
+- [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) passed.
+- The published release contains Windows Setup and Portable executables, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
+- The deterministic diagnostic safety triage module is included in the offline app shell and PWA cache; regression tests cover selected oil-pressure, over-temperature, transmission and system-voltage DTC handling, historical-code provenance and unsupported-code behavior.
+- The local AI diagnostic protocol now requires vehicle applicability, evidence/provenance, cautious hypotheses, safe next tests and stop-driving criteria. This is prompt/context and deterministic safety logic; it does not retrain model weights or prove diagnostic accuracy on real vehicles.
+- User-entered vehicle profile specifications are explicitly treated as unverified unless independently sourced. They must not be presented as OEM-confirmed values.
+
+### Release and validation limitations
+
+- The release is a **pre-release**, not a stable or commercial production release.
+- Android signing must be checked against the owner-controlled permanent release keystore before update-safe distribution; a temporary debug signature is not a production signing identity.
+- Windows packages are not represented as commercially code-signed; macOS notarization and iOS distribution signing remain separate release requirements. The iOS IPA is explicitly unsigned.
+- CI tests and simulator runs do not establish physical ELM327/vehicle compatibility. No physical adapter/vehicle validation is claimed.
+- The CodeQL workflow has a known Android NHTSA HTTPS certificate-pinning warning; HTTPS-only transport, host allowlisting, redirect restrictions and response caps do not replace certificate pinning or an independent security review.
+- OEM repair manuals, wiring diagrams, torque specifications, verified parts fitment and global VIN-specific configuration are not comprehensively licensed or present.
+- Production Supabase deployment, end-to-end encryption of cloud backup payloads, and real two-device operational validation are not established.
+- No production penetration test, legal/license sign-off or complete automotive diagnostic certification is claimed.
+
+The current working source is ahead of `main`; it must not be represented as already merged or stable.
+
+## Downloadable artifacts
+
+See [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) and [installation instructions](INSTALLATION.md). The release includes Windows Setup/Portable, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
+
+## Historical promotion and CI evidence — earlier baseline
 
 PR #2 merged into `main` on 2026-12-28. The merged head contains the 1.5.0 cross-platform development snapshot.
 
@@ -33,7 +64,7 @@ The source commit is merged, but a successful CI build is not a production secur
 
 ## Downloadable artifacts
 
-Preview 7 includes:
+Preview 91 includes:
 - Windows setup and portable executables.
 - Android APK.
 - iOS unsigned IPA.
@@ -42,12 +73,24 @@ Preview 7 includes:
 - Web PWA ZIP.
 - SHA256 checksum manifest.
 
-See [the release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-7) and [installation instructions](INSTALLATION.md).
+See [the release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91) and [installation instructions](INSTALLATION.md).
 
 Signing restrictions:
 - Android uses a temporary runner-generated debug signing key unless the owner configures the four protected Android signing secrets. Such an APK is not guaranteed to update an existing copy.
 - The iOS IPA is unsigned and needs Apple signing/provisioning for normal installation.
 - Desktop packages are not commercially code-signed/notarized in the current preview.
+
+
+## Preview 91 release facts
+
+- Android build is APK-signature verified but uses a temporary Debug certificate because owner-controlled signing secrets were not configured. It is not guaranteed to update any previously installed copy.
+- Windows Setup and Portable executables were built successfully but have no code-signing certificate.
+- macOS DMG was built successfully; notarization was skipped because credentials/options were not configured.
+- iOS artifact is unsigned and is not an App Store/TestFlight-ready build.
+- The Linux Electron package was built; its desktop launch/storage E2E step is skipped on Linux by the workflow.
+- No physical ELM327/vehicle validation was performed. The E2E OBD test uses a mock protocol fixture to test persistence, not hardware compatibility.
+- Local Ollama AI is implemented only for the desktop shell. The model weights are installed separately by the owner; the included Modelfile is prompt-specialization, not fine-tuning.
+- The EPA data source returned HTTP 503 on this build. EPA records are deliberately not included in this release.
 
 ## Implemented in code / CI-tested
 
@@ -91,7 +134,7 @@ Never put keystores, passwords, API keys, VINs, user records or personal backups
 
 ## Current release decision
 
-**Preview 7 is available for evaluation and personal testing within its documented limitations. It is not the requested fully finished automotive super-app.** Do not advertise complete OEM repair coverage, full multi-module diagnostics, cross-device cloud sync, or signed production distribution until the relevant gates in `docs/RELEASE_GATES.md` and `ARCHITECTURE-DECISION.md` pass.
+**Preview 91 is available for evaluation and personal testing within its documented limitations. It is not the requested fully finished automotive super-app.** Do not advertise complete OEM repair coverage, full multi-module diagnostics, cross-device cloud sync, or signed production distribution until the relevant gates in `docs/RELEASE_GATES.md` and `ARCHITECTURE-DECISION.md` pass.
 
 ---
 
@@ -100,7 +143,7 @@ Never put keystores, passwords, API keys, VINs, user records or personal backups
 Sections and reports below this point in earlier project snapshots described builds 1.4.x, the original development branch and the earlier Draft PR #1. They are retained for audit history only; the current branch, merged PR, preview artifact and release blockers are recorded above.
 
 
-## Current hardening branch — automatic cloud backup and diagnostic history
+## Historical implementation branch — automatic cloud backup and diagnostic history
 
 **Branch:** `feature/automatic-cloud-sync`  
 **Latest implementation source at this update:** `1fa1557b8c593689596703c14e9879d75cd860c6`  
@@ -119,3 +162,21 @@ Limitations that remain:
 - Core backup JSON in Supabase is protected by HTTPS and user-scoped RLS, but is not end-to-end encrypted by this app. Technical-library PDFs/images are not included in automatic sync.
 - Simultaneous offline edits on both devices are surfaced as a conflict; they are not merged record-by-record automatically. An explicit user choice is required.
 - The diagnostic code path remains generic ELM327 OBD-II on Android. It does not add ABS/SRS/TCM or UDS manufacturer-specific scanning.
+
+
+## API data-source integration increment — 2026-12-29
+
+Feature branch `feature/automotive-ai-core` now contains the API & Data Sources page, generic read-only REST connector, Android/Electron encrypted API credential stores, fail-closed PWA secret behavior, manual provider search and opt-in local/online AI context ingestion. The connector now accepts bounded JSON and supports per-provider restricted dot-path mapping into `sj-automotive-record-v1` records (up to 20 per response), preserving source provenance before opt-in AI transfer. Exact fitment matching and vendor-specific TecDoc/HaynesPro/Autodata/OEM adapters remain pending.
+
+For feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`, Automotive AI quality gate #207, Web PWA build #237 and Android APK build #462 passed. Platform Preview #179 Chromium E2E passed while packaging jobs were still running. Preview 157 remains the latest published pre-release; PR #12 remains open and unmerged.
+
+
+## JSON-to-automotive record mapping — 2026-12-29
+
+Added a per-provider mapping editor and bounded normalization step. The user maps the provider's record array and JSON fields into supported automotive fields; only primitive values are accepted, text lengths are bounded, model year is range-checked, and at most 20 records per response are passed to AI. The feature does not infer a provider schema, verify fitment or establish OEM authority. CI is running against the new commit; no new release is claimed.
+
+
+Latest API mapping implementation commit: `9b5147e26a1468593c5641c8bb4e8280d49fb2c6`. Automotive AI quality gate #212, Web PWA build #241 and PostgreSQL integration #164 passed. Platform Preview #181 was cancelled before packaging/publication, so Preview 157 remains the latest published pre-release. CodeQL #182 was still running when checked.
+
+
+Latest API hardening code commit: `dc3d14635ca909e734efeb80dddb7d544b46521d`. It adds prototype-safe JSON mapping, stricter auth validation and safer credential update/rollback behavior. Its quality, PWA and APK workflows were queued at the time of this update; prior successful CI does not certify this later commit.

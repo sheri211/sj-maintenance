@@ -44,5 +44,46 @@ class NhtsaComplaintsTests(unittest.TestCase):
         self.assertIn("not confirmed defects", readme)
 
 
+    def test_vpic_decoder_uses_the_official_extended_api(self):
+        source = JAVA.read_text(encoding="utf-8")
+        self.assertIn("https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValuesExtended/", source)
+        self.assertIn('clean.matches("[A-HJ-NPR-Z0-9]{17}")', source)
+        self.assertIn('out.put("source", "NHTSA vPIC")', source)
+
+    def test_recalls_are_queried_by_make_model_and_model_year_not_claimed_as_vin_specific(self):
+        source = JAVA.read_text(encoding="utf-8")
+        helper = source.split("private JSONObject decodeVinAndRecalls", 1)[1].split(
+            "private boolean hasBluetoothConnectPermission", 1
+        )[0]
+        self.assertIn("https://api.nhtsa.gov/recalls/recallsByVehicle?make=", helper)
+        self.assertIn("&model=", helper)
+        self.assertIn("&modelYear=", helper)
+        self.assertIn("NHTSA", helper)
+
+    def test_public_nhtsa_http_client_has_connection_and_read_timeouts(self):
+        source = JAVA.read_text(encoding="utf-8")
+        helper = source.split("private String httpGet", 1)[1].split("private void callback", 1)[0]
+        self.assertIn("setConnectTimeout(12000)", helper)
+        self.assertIn("setReadTimeout(20000)", helper)
+
+    def test_nhtsa_http_client_enforces_https_host_allowlist_and_response_size_cap(self):
+        source = JAVA.read_text(encoding="utf-8")
+        helper = source.split("private String httpGet", 1)[1].split("private void callback", 1)[0]
+        self.assertIn('"https".equalsIgnoreCase(endpoint.getProtocol())', helper)
+        self.assertIn('"vpic.nhtsa.dot.gov".equalsIgnoreCase(host)', helper)
+        self.assertIn('"api.nhtsa.gov".equalsIgnoreCase(host)', helper)
+        self.assertIn("setInstanceFollowRedirects(false)", helper)
+        self.assertIn("setUseCaches(false)", helper)
+        self.assertIn("4 * 1024 * 1024", helper)
+        self.assertIn("getContentLength()", helper)
+        self.assertIn("out.size() + n > maxResponseBytes", helper)
+        self.assertIn("finally {", helper)
+        self.assertIn("for (int attempt = 0; attempt < 2; attempt++)", helper)
+        self.assertIn("code == 504", helper)
+        self.assertIn("code == 503", helper)
+        self.assertIn("catch (java.io.IOException networkError)", helper)
+        self.assertIn("Thread.sleep(1000L)", helper)
+
+
 if __name__ == "__main__":
     unittest.main()

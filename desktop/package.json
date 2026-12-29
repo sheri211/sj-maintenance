@@ -24,6 +24,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "local-ai-policy.js",
       "web/**"
     ],
     "directories": {

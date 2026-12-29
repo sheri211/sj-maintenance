@@ -156,6 +156,7 @@ public class MainActivity extends Activity {
     private static final String STORE_ALIAS = "sj_maintenance_local_data_v1";
     private File secureDataFile() { return new File(getFilesDir(), "sj-user-data.enc"); }
     private File aiTokenFile() { return new File(getFilesDir(), "sj-ai-token.enc"); }
+    private File apiSecretsFile() { return new File(getFilesDir(), "sj-api-secrets.enc"); }
     private SecretKey getStorageKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
         if (!ks.containsAlias(STORE_ALIAS)) {
@@ -559,19 +560,73 @@ public class MainActivity extends Activity {
     }
 
     private String httpGet(String urlText) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(urlText).openConnection();
-        c.setConnectTimeout(12000); c.setReadTimeout(20000);
-        c.setRequestProperty("Accept", "application/json");
-        try {
-            int code = c.getResponseCode();
-            InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
-            if (in == null) throw new Exception("HTTP " + code);
-            byte[] data = new byte[0]; java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) != -1) out.write(buf,0,n);
-            in.close(); data = out.toByteArray();
-            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-            return new String(data, "UTF-8");
-        } finally { c.disconnect(); }
+        URL endpoint = new URL(urlText);
+        String host = endpoint.getHost();
+        boolean allowedHost = "vpic.nhtsa.dot.gov".equalsIgnoreCase(host) ||
+            "api.nhtsa.gov".equalsIgnoreCase(host);
+        if (!"https".equalsIgnoreCase(endpoint.getProtocol()) || !allowedHost) {
+            throw new Exception("Blocked non-HTTPS or unapproved automotive data endpoint.");
+        }
+
+        final int maxResponseBytes = 4 * 1024 * 1024;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection c = (HttpURLConnection) endpoint.openConnection();
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(20000);
+            c.setRequestProperty("Accept", "application/json");
+            boolean retry = false;
+            try {
+                int code = c.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    boolean transientStatus = code == 408 || code == 500 || code == 502 ||
+                        code == 503 || code == 504;
+                    if (attempt == 0 && transientStatus) {
+                        retry = true;
+                    } else {
+                        throw new Exception("HTTP " + code);
+                    }
+                } else {
+                    int contentLength = c.getContentLength();
+                    if (contentLength > maxResponseBytes) {
+                        throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
+                    }
+
+                    try (InputStream in = c.getInputStream();
+                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            if (out.size() + n > maxResponseBytes) {
+                                throw new Exception("NHTSA response exceeded the 4 MiB safety limit.");
+                            }
+                            out.write(buf, 0, n);
+                        }
+                        return new String(out.toByteArray(), "UTF-8");
+                    }
+                }
+            } catch (java.io.IOException networkError) {
+                if (attempt == 0) {
+                    retry = true;
+                } else {
+                    throw networkError;
+                }
+            } finally {
+                c.disconnect();
+            }
+
+            if (retry && attempt == 0) {
+                try {
+                    Thread.sleep(1000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new Exception("NHTSA request retry was interrupted.", interrupted);
+                }
+            }
+        }
+        throw new Exception("NHTSA request failed after one retry.");
     }
 
     private void callback(String name, JSONObject payload) {
@@ -746,6 +801,36 @@ public class MainActivity extends Activity {
                 o.put("data", token);
             } catch (Exception e) { resultPut(o, "ok", false); }
             return o.toString();
+        }
+        @JavascriptInterface public boolean secureApiSecretsSave(String content) {
+            try {
+                if (content == null || content.isEmpty() || "{}".equals(content)) { File file=apiSecretsFile(); File previous=new File(getFilesDir(),"sj-api-secrets.enc.previous"); File temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp"); boolean ok=true; if(file.exists())ok=file.delete()&&ok; if(previous.exists())ok=previous.delete()&&ok; if(temporary.exists())ok=temporary.delete()&&ok; return ok; }
+                if (content.getBytes("UTF-8").length > 64 * 1024) return false;
+                JSONObject parsed = new JSONObject(content);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, getStorageKey());
+                byte[] encrypted = cipher.doFinal(parsed.toString().getBytes("UTF-8"));
+                File target=apiSecretsFile(), temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp");
+                try(FileOutputStream out=new FileOutputStream(temporary)){out.write(cipher.getIV());out.write(encrypted);out.getFD().sync();}
+                replacePrivateFile(temporary,target,"sj-api-secrets.enc.previous");
+                File previous=new File(getFilesDir(),"sj-api-secrets.enc.previous"); if(previous.exists()&&!previous.delete())throw new Exception("Could not clear obsolete API secret backup");
+                return true;
+            } catch(Exception e){return false;}
+        }
+        @JavascriptInterface public String secureApiSecretsLoad() {
+            JSONObject result=new JSONObject();
+            try {
+                File file=apiSecretsFile(); recoverPrivateFile(file,"sj-api-secrets.enc.previous"); String data="{}";
+                if(file.isFile()){
+                    if(file.length()<13||file.length()>80*1024)throw new Exception("Invalid encrypted API secret file");
+                    byte[] all=new byte[(int)file.length()];
+                    try(java.io.DataInputStream in=new java.io.DataInputStream(new FileInputStream(file))){in.readFully(all);}
+                    Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+                    cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,java.util.Arrays.copyOfRange(all,0,12)));
+                    data=new String(cipher.doFinal(java.util.Arrays.copyOfRange(all,12,all.length)),"UTF-8");new JSONObject(data);
+                }
+                result.put("ok",true);result.put("data",data);
+            } catch(Exception e){resultPut(result,"ok",false);resultPut(result,"error","Secure API secret storage unavailable");}
+            return result.toString();
         }
         @JavascriptInterface public String secureLoad() {
             JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }

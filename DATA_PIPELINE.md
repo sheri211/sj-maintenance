@@ -106,3 +106,17 @@ Reference pages:
 - Audi erWin terms and transition notice: https://audi.erwin-store.com/erwin/showTermsOfBusiness.do
 - Porsche PCSS access and subscription prerequisites: https://pcss-tsi.porsche.com/landing/static/US/start
 
+
+
+## Strict technical-record catalog contract (schema v2)
+
+The machine-readable catalog is `data/technical-records/catalog.json`; its contract is `data/schemas/vehicle-technical-record.schema.json`. The catalog is deliberately empty until verified, source-authorized records are available. An empty catalog is preferable to guessed torque values, oil capacities, wiring pinouts or part fitment.
+
+Each technical record is tied to a make/model, model-year range, market and an exact configuration identifier (generation, platform, engine or transmission as appropriate). Data types have field-level checks:
+- torque values include fastener location/thread, tightening stages, reuse rule and lubrication condition;
+- fluid capacities distinguish dry fill, service refill, filter-change and total-system capacity, with the fluid specification/approval and fill condition;
+- wiring/connector/fuse and parts records require revision/hash and exact vehicle applicability;
+- diagnostic definitions distinguish generic OBD from manufacturer-specific module definitions and require a test plan;
+- document-backed records require SHA-256 provenance.
+
+The release validator is fail-closed. A `shippable` record requires an explicit `approved_for_redistribution` source-registry status, explicit redistribution permission on the record, verified evidence and exact applicability. A technician login, subscription, public URL or successful API response is not a redistribution license. User-owned or privately licensed content remains local-only and is not included in distributable bundles.
