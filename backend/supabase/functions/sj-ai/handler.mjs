@@ -150,7 +150,7 @@ export function validate(body) {
     const fields = [
       "make", "model", "year", "modelYear", "generation", "platformCode",
       "engine", "engineCode", "transmission", "transmissionCode", "ecuModule",
-      "trim", "market", "drivetrain", "bodyStyle", "vinWmi", "km"
+      "trim", "market", "drivetrain", "bodyStyle", "engineDisplacementCc", "cylinderCount", "fuelType", "induction", "powerKw", "torqueNm", "transmissionType", "gearCount", "emissionsStandard", "driveLayout", "vinWmi", "km"
     ];
     safeVehicle = {};
     for (const key of fields) {

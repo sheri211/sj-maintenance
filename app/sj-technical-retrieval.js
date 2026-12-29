@@ -37,7 +37,17 @@
     ["ecu_module", ["ecuModule", "ecu_module"]],
     ["trim", ["trim"]],
     ["drivetrain", ["drivetrain"]],
-    ["body_style", ["bodyStyle", "body_style"]]
+    ["body_style", ["bodyStyle", "body_style"]],
+    ["engine_displacement_cc", ["engineDisplacementCc", "engine_displacement_cc"]],
+    ["cylinder_count", ["cylinderCount", "cylinder_count"]],
+    ["fuel_type", ["fuelType", "fuel_type"]],
+    ["induction", ["induction"]],
+    ["power_kw", ["powerKw", "power_kw"]],
+    ["torque_nm", ["torqueNm", "torque_nm"]],
+    ["transmission_type", ["transmissionType", "transmission_type"]],
+    ["gear_count", ["gearCount", "gear_count"]],
+    ["emissions_standard", ["emissionsStandard", "emissions_standard"]],
+    ["drive_layout", ["driveLayout", "drive_layout"]]
   ];
 
   function normalize(value) {
@@ -251,6 +261,12 @@
       trim: app.trim || "",
       drivetrain: app.drivetrain || "",
       body_style: app.body_style || "",
+      engine_displacement_cc: app.engine_displacement_cc ?? null,
+      cylinder_count: app.cylinder_count ?? null,
+      fuel_type: app.fuel_type || "", induction: app.induction || "",
+      power_kw: app.power_kw ?? null, torque_nm: app.torque_nm ?? null,
+      transmission_type: app.transmission_type || "", gear_count: app.gear_count ?? null,
+      emissions_standard: app.emissions_standard || "", drive_layout: app.drive_layout || "",
       vin_wmi: Array.isArray(app.vin_wmi) ? app.vin_wmi.slice(0, 8) : [],
       vehicle_fitment: hit.applicability,
       verification_state: verification.status || "unknown",

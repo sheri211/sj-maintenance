@@ -26,7 +26,7 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
         parser.feed(form)
         expected = {
             "market", "modelYear", "generation", "platformCode", "engineCode",
-            "transmissionCode", "ecuModule", "trim", "drivetrain", "bodyStyle", "vinWmi"
+            "transmissionCode", "ecuModule", "trim", "drivetrain", "bodyStyle", "engineDisplacementCc", "cylinderCount", "fuelType", "induction", "powerKw", "torqueNm", "transmissionType", "gearCount", "emissionsStandard", "driveLayout", "vinWmi"
         }
         self.assertTrue(expected.issubset(parser.names), f"Missing fields: {sorted(expected - parser.names)}")
         self.assertNotIn("vin", parser.names, "The form must not collect a full VIN in this profile block.")
@@ -37,7 +37,9 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
         self.assertIn("modelYear,", app)
         for field in (
             "generation", "platformCode", "engineCode", "transmissionCode",
-            "ecuModule", "trim", "drivetrain", "bodyStyle"
+            "ecuModule", "trim", "drivetrain", "bodyStyle", "engineDisplacementCc", "cylinderCount",
+            "fuelType", "induction", "powerKw", "torqueNm", "transmissionType", "gearCount",
+            "emissionsStandard", "driveLayout"
         ):
             self.assertIn(f'{field}:optional("{field}")', app)
         self.assertIn('market:optional("market").toUpperCase()', app)
@@ -52,7 +54,9 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
         local_ai = (ROOT / "app" / "sj-local-ai.js").read_text(encoding="utf-8")
         for field in (
             "modelYear", "generation", "platformCode", "engineCode",
-            "transmissionCode", "ecuModule", "vinWmi"
+            "transmissionCode", "ecuModule", "vinWmi", "engineDisplacementCc", "cylinderCount",
+            "fuelType", "induction", "powerKw", "torqueNm", "transmissionType", "gearCount",
+            "emissionsStandard", "driveLayout"
         ):
             self.assertIn(field, ai)
             self.assertIn(field, local_ai)
