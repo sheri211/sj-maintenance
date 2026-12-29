@@ -207,7 +207,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 /* Responsive shell and mobile navigation */
 @media(max-width:900px){
  :root{--side:290px}
- .side{inset-inline-start:auto;inset-inline-end:0;width:min(300px,86vw);padding:18px 13px 28px;transform:translateX(105%);transition:transform .22s ease;box-shadow:var(--shadow)}
+ .side{inset-inline-start:0;inset-inline-end:auto;width:min(300px,86vw);padding:18px 13px 28px;transform:translateX(105%);transition:transform .22s ease;box-shadow:var(--shadow)}
  html[dir="ltr"] .side{inset-inline-end:auto;inset-inline-start:0;transform:translateX(-105%)}
  html .side.open{transform:translateX(0)}
  .scrim.open{position:fixed;inset:0;z-index:25;display:block;background:rgba(0,0,0,.58)}
