@@ -10,6 +10,8 @@ import os from "node:os";
 const require = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url);
 const { chromium } = require("playwright");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "sj-web-"));
+const evidenceDir = process.env.UI_EVIDENCE_DIR || path.join(root, "ui-evidence");
+fs.mkdirSync(evidenceDir, { recursive: true });
 /* The data packs are exported when scripts/build_open_data_bundle.py has been run. */
 const hasData = fs.existsSync("app/src/main/assets/data/obdex.sqlite");
 execFileSync("python3", ["scripts/prepare_web_assets.py", root, ...(hasData ? ["--with-data"] : [])]);
@@ -31,6 +33,7 @@ page.on("pageerror", e => problems.push(e.message));
 page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
+await page.screenshot({ path: path.join(evidenceDir, "dashboard-desktop-1280.png"), fullPage: true });
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
 const tab = id => page.click(`.side .tab[data-tab="${id}"]`);
 const submit = form => page.click(`${form} button[type=submit]`);
@@ -252,13 +255,20 @@ if (hasData) {
   await page.click("#addVehicleBtn");
 }
 
-await page.setViewportSize({ width: 360, height: 740 });
-for (const id of await page.$$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab))) {
-  await page.evaluate(i => window.SJUI.go(i), id);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  assert.ok(overflow <= 1, `page ${id} overflows by ${overflow}px on a narrow phone`);
+const pageIds = await page.$eval(".side .tab", tabs => tabs.map(t => t.dataset.tab));
+for (const width of [360, 390, 768, 1440]) {
+  await page.setViewportSize({ width, height: width < 600 ? 800 : 900 });
+  for (const id of pageIds) {
+    await page.evaluate(i => window.SJUI.go(i), id);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, `page ${id} overflows by ${overflow}px at ${width}px`);
+  }
+  await page.evaluate(() => window.SJUI.go("dashboard"));
+  if (width === 360 || width === 390) {
+    await page.screenshot({ path: path.join(evidenceDir, `dashboard-mobile-${width}.png`), fullPage: true });
+  }
 }
-step("every page fits a 360px phone");
+step("every page fits 360px, 390px, 768px and 1440px viewports");
 
 /* Design quality floor: touch targets, accessible names, text size and WCAG AA contrast, in both themes. */
 function qualityFindings() {
