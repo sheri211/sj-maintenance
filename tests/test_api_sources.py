@@ -27,7 +27,7 @@ class ApiSourceFeatureTests(unittest.TestCase):
   self.assertIn('useLocalAI',self.html)
   self.assertIn('sendOnlineAI',self.html)
   self.assertIn('forAssistant:mode',self.js)
-  self.assertIn('provider_id:row.id',self.js);self.assertIn("function normalizeRecords(payload,mapping)",self.js);self.assertIn('schema_version:"sj-automotive-record-v1"',self.js)
+  self.assertIn('provider_id:row.id',self.js);self.assertIn("function normalizeRecords(payload,mapping)",self.js);self.assertIn("Object.prototype.hasOwnProperty.call(current,key)",self.js);self.assertIn('["none","bearer","x-api-key","custom"].includes(row.auth)',self.js);self.assertIn('schema_version:"sj-automotive-record-v1"',self.js)
   ai=(ROOT/"app"/"sj-ai.js").read_text(encoding="utf-8")
   local_ai=(ROOT/"app"/"sj-local-ai.js").read_text(encoding="utf-8")
   self.assertIn('externalSources:externalSources||[]',ai)
