@@ -48,7 +48,6 @@ h1,h2,h3{line-height:1.45}
 .shell{max-width:1180px;margin:auto;padding:24px 28px 48px}
 .skip-link{position:fixed;inset-block-start:8px;inset-inline-start:8px;z-index:100;transform:translateY(-160%);padding:10px 16px;border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--text);font-weight:700;box-shadow:var(--shadow)}
 .skip-link:focus{transform:translateY(0)}
-#mainContent:focus{outline:none}
 
 .db-pill{display:block;color:var(--muted);font-size:12px;margin:0 0 16px}
 .scrim,.bottom{display:none}
