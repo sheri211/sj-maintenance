@@ -31,6 +31,7 @@ page.on("pageerror", e => problems.push(e.message));
 page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
+assert.deepEqual(problems, [], "application loads without browser errors: " + problems.join("; "));
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
 const tab = async id => {
   const target = page.locator('.side .tab[data-tab="' + id + '"]');
