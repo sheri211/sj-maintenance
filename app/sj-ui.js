@@ -7,7 +7,7 @@ function applyTheme(theme){
  root.dataset.theme=theme;
  document.querySelector('meta[name="theme-color"]').content=theme==="light"?"#eef0f3":"#07080a";
 }
-applyTheme(store(THEME_KEY)||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
+applyTheme(store(THEME_KEY)||"dark");
 $("themeBtn").onclick=()=>{const next=root.dataset.theme==="light"?"dark":"light";applyTheme(next);store(THEME_KEY,next)};
 
 function drawer(open){$("side").classList.toggle("open",open);$("scrim").classList.toggle("open",open)}

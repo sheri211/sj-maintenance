@@ -301,3 +301,52 @@ button, .chip { min-width: 44px !important; }
 .vehicle-context select { min-height: 44px !important; }
 .search button:not(.primary):not(.ghost) { min-height: 44px !important; }
 :root[data-theme="dark"] .primary { color: #171a17 !important; }
+
+
+/* SJ dark-luxury automotive direction */
+:root[data-theme="dark"]{
+ --bg:#080a0c;--surface:#111518;--surface-2:#171e21;--surface-3:#20292c;--field:#0d1215;
+ --line:#283236;--line-strong:#3c484b;--text:#ebe9e2;--muted:#a5aaa5;--subtle:#89918d;
+ --accent:#b7a27e;--accent-strong:#d0bb94;--accent-soft:#2a281f;
+ --danger:#d58b7e;--danger-soft:#382623;--success:#9ab79b;--warning:#d2b27a;--info:#9cb7c5;
+ --shadow:0 24px 70px rgba(0,0,0,.4);--radius:9px;
+}
+:root[data-theme="dark"] body{background:var(--bg)}
+:root[data-theme="dark"] body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 82% 0%,rgba(183,162,126,.08),transparent 36%),radial-gradient(ellipse at 0% 85%,rgba(111,132,129,.045),transparent 34%)}
+:root[data-theme="dark"] .side{background:rgba(13,17,19,.96);border-color:#252e31;backdrop-filter:blur(22px)}
+:root[data-theme="dark"] .brand b{letter-spacing:3.5px}
+:root[data-theme="dark"] .brand small{color:var(--accent)}
+:root[data-theme="dark"] .side .tab.active{background:linear-gradient(100deg,rgba(183,162,126,.16),rgba(183,162,126,.025));border-color:rgba(183,162,126,.18)}
+:root[data-theme="dark"] .side .tab.active:before{background:var(--accent)}
+:root[data-theme="dark"] .topbar{background:rgba(8,10,12,.84);border-color:#252e31;backdrop-filter:blur(20px)}
+:root[data-theme="dark"] .icon-btn{background:#111719;border-color:#303a3d}
+:root[data-theme="dark"] .icon-btn:hover{border-color:var(--accent)}
+:root[data-theme="dark"] .panel,:root[data-theme="dark"] .item{background:linear-gradient(145deg,#141a1d,#101518);border-color:#2a3437;box-shadow:0 9px 28px rgba(0,0,0,.12)}
+:root[data-theme="dark"] .hero{min-height:330px;padding:42px clamp(24px,4vw,58px);border:1px solid #343b38;border-radius:8px;background:radial-gradient(ellipse at 78% 48%,rgba(183,162,126,.2),transparent 36%),linear-gradient(112deg,#111719 0%,#171d1e 54%,#22251f 100%);box-shadow:0 25px 65px rgba(0,0,0,.24)}
+:root[data-theme="dark"] .hero:before{content:"SJ  /  AUTOMOTIVE INTELLIGENCE";color:#c2ad86;font:700 9px/1.5 "Segoe UI",sans-serif;letter-spacing:.24em;margin-bottom:17px}
+:root[data-theme="dark"] .hero:after{content:"";position:absolute;z-index:-1;inset:12% 4% 12% 48%;border:1px solid rgba(201,184,147,.14);border-radius:50%;transform:scaleX(1.35);box-shadow:0 0 0 30px rgba(201,184,147,.025),0 0 0 60px rgba(201,184,147,.018)}
+:root[data-theme="dark"] .hero h2{color:#f0eee8;font-size:clamp(28px,3.3vw,45px);max-width:650px}
+:root[data-theme="dark"] .hero p{color:#b9bfba;max-width:510px}
+:root[data-theme="dark"] .hero .car{display:block;position:absolute;z-index:1;width:min(54%,650px);height:auto;inset-inline-end:2%;top:50%;transform:translateY(-42%);opacity:.65;overflow:visible}
+:root[data-theme="dark"] .hero .car path{fill:none;stroke:#b6a27f;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}
+:root[data-theme="dark"] .hero .car path:first-child{stroke-width:1.6}
+:root[data-theme="dark"] .hero .car path.r{stroke:#d6c39d;stroke-width:2}
+:root[data-theme="dark"] .hero .car circle{fill:#151a19;stroke:#b6a27f;stroke-width:1.2}
+:root[data-theme="dark"] .hero .primary{background:#b6a27f;color:#141716;border-color:#b6a27f}
+:root[data-theme="dark"] .hero .primary:hover{background:#d0bb94;border-color:#d0bb94}
+:root[data-theme="dark"] .hero .ghost{background:rgba(255,255,255,.025);border-color:#68716b;color:#e9e7e1}
+:root[data-theme="dark"] .metric{background:transparent;border-color:#293235}
+:root[data-theme="dark"] .metric strong{color:#f0eee8}
+:root[data-theme="dark"] .primary{background:var(--accent);border-color:var(--accent);color:#151716}
+:root[data-theme="dark"] .primary:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+:root[data-theme="dark"] input:not([type=file]):not([type=checkbox]),:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:#0d1215;border-color:#394448}
+:root[data-theme="dark"] .search,:root[data-theme="dark"] .composer{background:#111719;border-color:#354044}
+:root[data-theme="dark"] .table-wrap{border-color:#2b3538}
+:root[data-theme="dark"] th,:root[data-theme="dark"] td{border-color:#293235}
+@media(max-width:620px){
+ :root[data-theme="dark"] .hero{min-height:310px;justify-content:flex-end;padding:28px 21px 24px}
+ :root[data-theme="dark"] .hero:after{inset:5% -5% 34% 15%;transform:scaleX(1.25)}
+ :root[data-theme="dark"] .hero .car{width:94%;inset-inline-end:1%;top:10%;transform:none;opacity:.48}
+ :root[data-theme="dark"] .hero h2{font-size:27px;max-width:100%}
+ :root[data-theme="dark"] .hero p{font-size:12px;max-width:100%;margin:9px 0 16px}
+}
