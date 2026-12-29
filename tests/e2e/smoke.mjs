@@ -230,6 +230,13 @@ step("tampered backup is rejected");
 
 await page.click("#themeBtn");
 await page.click("#language");
+assert.equal(await page.locator("html").getAttribute("lang"), "en");
+assert.equal(await page.locator("html").getAttribute("dir"), "ltr");
+assert.equal((await page.locator(".hero h2").textContent()).trim(), "Your car, precisely managed");
+await page.click("#language");
+assert.equal(await page.locator("html").getAttribute("lang"), "fa");
+assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
+step("language switch updates document locale, direction and dashboard copy");
 if (hasData) {
   const results = async (tabId, input, value, output, expected) => {
     await tab(tabId);
