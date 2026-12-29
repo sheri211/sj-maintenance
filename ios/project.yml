@@ -1,0 +1,31 @@
+# Generate the Xcode project with XcodeGen:  xcodegen generate   (web/ comes from scripts/prepare_web_assets.py)
+name: SJMaintenance
+options:
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  SJMaintenance:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: web
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sj.maintenance
+        PRODUCT_NAME: SJMaintenance
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "11"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SJ Maintenance
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        # The technical library accepts photos; iOS requires these texts before offering the camera.
+        INFOPLIST_KEY_NSCameraUsageDescription: برای افزودن عکس مدرک فنی به کتابخانه همین دستگاه.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: فقط اگر هنگام انتخاب فایل، ضبط ویدئو را انتخاب کنید.

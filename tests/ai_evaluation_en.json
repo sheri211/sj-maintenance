@@ -1,0 +1,126 @@
+[
+  [
+    "engine overheating",
+    "overheat"
+  ],
+  [
+    "temperature gauge is high",
+    "overheat"
+  ],
+  [
+    "my car won't start",
+    "no-crank"
+  ],
+  [
+    "engine cranks but won't start",
+    "crank-no-start"
+  ],
+  [
+    "engine misfires",
+    "misfire"
+  ],
+  [
+    "oil pressure warning light",
+    "oil-light"
+  ],
+  [
+    "check engine light is on",
+    "check-engine"
+  ],
+  [
+    "battery warning light",
+    "battery-light"
+  ],
+  [
+    "brake pedal feels soft",
+    "brake-soft"
+  ],
+  [
+    "brakes are not working",
+    "brake-soft"
+  ],
+  [
+    "brakes squeal",
+    "brake-noise"
+  ],
+  [
+    "steering wheel vibrates at highway speed",
+    "steering-vibration"
+  ],
+  [
+    "car pulls to one side",
+    "pulling"
+  ],
+  [
+    "clutch is slipping",
+    "clutch-slip"
+  ],
+  [
+    "automatic transmission jerks",
+    "auto-jerk"
+  ],
+  [
+    "blue smoke from exhaust",
+    "smoke-blue"
+  ],
+  [
+    "thick white smoke from exhaust",
+    "smoke-white"
+  ],
+  [
+    "smell of gasoline inside the car",
+    "fuel-smell"
+  ],
+  [
+    "battery goes flat after two days",
+    "battery-drain"
+  ],
+  [
+    "air conditioner is not cold",
+    "ac-weak"
+  ],
+  [
+    "high fuel consumption",
+    "fuel-consumption"
+  ],
+  [
+    "when should I replace the timing belt",
+    "timing"
+  ],
+  [
+    "when should I change engine oil",
+    "oil-change"
+  ],
+  [
+    "I want to buy a used car",
+    "used-car"
+  ],
+  [
+    "CNG car misfires on gas",
+    "cng"
+  ],
+  [
+    "airbag warning light is on",
+    "airbag-light"
+  ],
+  [
+    "ABS light is on",
+    "abs-light"
+  ],
+  [
+    "water leak from the cooling system",
+    "coolant-loss"
+  ],
+  [
+    "what is tomorrow's weather",
+    null
+  ],
+  [
+    "tell me a joke",
+    null
+  ],
+  [
+    "help me plan my finances",
+    null
+  ]
+]
