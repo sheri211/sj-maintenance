@@ -39,16 +39,16 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/004_sj_entitlement_authorization.sql
       - name: Apply exclusive billing ownership migration
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/005_exactly_one_billing_owner.sql
-      - name: Apply organization payment-order migration
-        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
-      - name: Verify organization payment-order migration can be safely re-applied
-        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
       - name: Verify core migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/002_sj_core_platform.sql
       - name: Verify entitlement migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/004_sj_entitlement_authorization.sql
       - name: Verify exclusive billing ownership migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/005_exactly_one_billing_owner.sql
+      - name: Apply organization payment-order migration after core policy setup
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
+      - name: Verify organization payment-order migration can be safely re-applied
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/006_organization_payment_orders.sql
       - name: Run static schema policy tests
         run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
       - name: Verify tenant isolation, billing boundaries and diagnostic history
