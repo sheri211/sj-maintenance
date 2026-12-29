@@ -97,6 +97,7 @@ await tab("dashboard");
 assert.match(await page.textContent("#insights"), /از موعد گذشته/);
 step("overdue reminder appears on the dashboard");
 
+await tab("reminders");
 await page.click("#addReminderBtn");
 await page.selectOption("#reminderForm [name=vehicleId]", vehicleId);
 await page.fill("#reminderForm [name=title]", "فیلتر هوا");
