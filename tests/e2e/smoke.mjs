@@ -73,7 +73,10 @@ step("global active vehicle selection, form context and reload persistence");
 
 await tab("service");
 await page.click("#addServiceBtn");
+await page.selectOption("#serviceForm [name=vehicleId]", secondVehicleId);
+assert.equal(await page.locator("#activeVehicle").inputValue(), secondVehicleId, "a form-level vehicle change updates the global context");
 await page.selectOption("#serviceForm [name=vehicleId]", vehicleId);
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "the global context follows the form selection");
 const dateBoxes = page.locator("#serviceForm .jdate select");
 await dateBoxes.nth(2).selectOption("1405");
 await dateBoxes.nth(1).selectOption("1");
