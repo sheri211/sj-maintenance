@@ -53,5 +53,4 @@ if(!root.document)return;
  root.document.addEventListener("sj:render",render);
  render();
 })();
-}
 })(typeof window!=="undefined"?window:globalThis);
