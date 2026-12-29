@@ -321,3 +321,21 @@ html[lang="en"] .side{inset-inline-start:0}
  .shell{padding:0!important}
  .panel,.metric,.item{break-inside:avoid;box-shadow:none}
 }
+
+/* Search suggestions and invoice overlay were retained as functional UI surfaces. */
+.suggest{position:absolute;z-index:50;inset-inline:0;top:100%;max-height:272px;overflow:auto;margin:4px 0 0;padding:4px;border:1px solid var(--line-strong);border-radius:2px;background:var(--surface);box-shadow:var(--shadow);list-style:none}
+.suggest li{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--text);font-size:12px;cursor:pointer}
+.suggest li:hover,.suggest li[aria-selected=true]{background:var(--surface-2);color:var(--accent-strong)}
+.invoice{position:fixed;inset:0;z-index:90;overflow:auto;padding:clamp(14px,3vw,30px);background:rgba(0,0,0,.76);backdrop-filter:blur(8px)}
+.invoice-sheet{position:relative;z-index:1;width:min(100%,760px);min-height:240px;margin:0 auto;padding:clamp(20px,4vw,36px);border:1px solid #d6d1c5;border-radius:2px;background:#fbfaf7;color:#252923;box-shadow:0 30px 90px rgba(0,0,0,.35)}
+.invoice-sheet h2{margin:0 0 18px;font:500 clamp(20px,3vw,28px)/1.4 Georgia,"Times New Roman",serif;color:#252923}
+.invoice-sheet p{color:#4f554e}
+.invoice-sheet th,.invoice-sheet td{border-color:#dedbd3;color:#252923}
+.invoice-sheet .ghost{border-color:#c8c3b8;background:#f0eee8;color:#252923}
+.invoice-sheet .form-actions{margin-top:22px}
+.invoice-sheet .primary{border-color:#8b7651;background:#8b7651;color:#fff}
+@media print{
+ .invoice{position:static;overflow:visible;padding:0;background:#fff;backdrop-filter:none}
+ .invoice-sheet{width:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;box-shadow:none}
+ .invoice-sheet .no-print{display:none!important}
+}
