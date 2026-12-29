@@ -211,7 +211,7 @@ export function validate(body) {
     return {
       provider: boundedText(item.provider, 120),
       publisher: boundedText(item.publisher, 120),
-      source_url: httpsUrl(item.source_url),
+      source_url: (() => { try { const url = new URL(item.source_url); return url.protocol === "https:" && !url.username && !url.password ? url.href.slice(0, 500) : ""; } catch { return ""; } })(),
       retrieved_at: boundedText(item.retrieved_at, 40),
       market_scope: boundedText(item.market_scope, 120),
       license_status: boundedText(item.license_status, 180),
