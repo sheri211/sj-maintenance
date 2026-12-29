@@ -56,6 +56,27 @@ jobs:
           PLAYWRIGHT_FROM: ${{ runner.temp }}/pw/x
           UI_EVIDENCE_DIR: ${{ runner.temp }}/ui-evidence
         run: node tests/e2e/smoke.mjs
+      - name: Inspect built PWA with Playwright CLI
+        env:
+          PLAYWRIGHT_CLI_SESSION: sj-maintenance-ci
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-evidence"
+          python3 -m http.server 8765 --directory dist/sj-maintenance > "$RUNNER_TEMP/pwa-server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:8765/ >/dev/null; then break; fi
+            sleep 1
+          done
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli --help
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli open http://127.0.0.1:8765/
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli snapshot --filename="$RUNNER_TEMP/ui-evidence/playwright-cli-snapshot.md"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli find "نمای کلی"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli screenshot --filename="$RUNNER_TEMP/ui-evidence/playwright-cli-desktop.png"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" cli close
+          test -s "$RUNNER_TEMP/ui-evidence/playwright-cli-snapshot.md"
+          test -s "$RUNNER_TEMP/ui-evidence/playwright-cli-desktop.png"
       - name: Upload UI screenshot evidence
         if: always()
         uses: actions/upload-artifact@v4
