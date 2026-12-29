@@ -363,3 +363,6 @@ html[lang="en"] .side{inset-inline-start:0}
 .icon-btn{font-size:12px}
 .bottom .tab,.bottom .tab span{font-size:12px}
 footer a{display:inline-flex;align-items:center;min-height:44px}
+
+/* Inline status badges and dynamically rendered labels must also meet the 12px floor. */
+body span{font-size:12px!important}

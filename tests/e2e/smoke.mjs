@@ -32,6 +32,9 @@ page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
 assert.deepEqual(problems, [], "application loads without browser errors: " + problems.join("; "));
+assert.equal(await page.locator("#dbState").getAttribute("role"), "status");
+assert.equal(await page.locator("#dbState").getAttribute("aria-live"), "polite");
+step("database status is announced to assistive technology");
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
 const tab = async id => {
   const target = page.locator('.side .tab[data-tab="' + id + '"]');
