@@ -484,3 +484,9 @@ footer{margin-top:32px;border-color:var(--line)}
   .main{margin:0!important}
   .shell{padding:0!important}
 }
+
+/* Minimum readable type scale: enforced by the cross-page visual quality gate. */
+.nav-group>span{font-size:12px}
+.vehicle-context>span{font-size:12px}
+.db-pill{font-size:12px}
+.metric span{font-size:12px}
