@@ -11,7 +11,7 @@ class ApiSourceFeatureTests(unittest.TestCase):
   cls.preload=(ROOT/"desktop"/"preload.js").read_text(encoding="utf-8")
   cls.sw=(ROOT/"app"/"sw.js").read_text(encoding="utf-8")
  def test_api_settings_page_is_reachable_and_script_is_loaded(self):
-  self.assertIn('data-tab="apis"',self.html);self.assertIn('<section id="apis" class="page">',self.html);self.assertIn('<script src="sj-api-sources.js"></script>',self.html);self.assertIn('"./sj-api-sources.js"',self.sw)
+  self.assertIn('data-tab="apis"',self.html);self.assertIn('<section id="apis" class="page">',self.html);self.assertIn('<script src="sj-api-sources.js"></script>',self.html);self.assertIn('"./sj-api-sources.js"',self.sw);self.assertIn('"sj-api-sources.js"',(ROOT/"scripts"/"prepare_web_assets.py").read_text(encoding="utf-8"))
  def test_provider_requests_are_https_get_only_and_bounded(self):
   self.assertIn('root.protocol!=="https:"',self.js);self.assertIn('method:"GET"',self.js);self.assertIn('redirect:"manual"',self.js);self.assertIn('setTimeout(()=>controller.abort(),timeoutMs)',self.js);self.assertIn('response.body.getReader()',self.js);self.assertIn('total>maxBytes',self.js);self.assertIn('getJson(target,headers,1048576,10000,root.origin)',self.js)
  def test_secrets_are_not_written_to_provider_configuration(self):
