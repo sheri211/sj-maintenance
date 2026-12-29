@@ -5,6 +5,7 @@ on:
     paths:
       - 'app/**'
       - 'tests/test_pwa_assets.py'
+      - 'tests/e2e/smoke.mjs'
       - 'scripts/prepare_web_assets.py'
       - '.github/workflows/web-pwa-build.yml'
   pull_request:
@@ -45,6 +46,24 @@ jobs:
           test -s dist/sj-maintenance/icon.webp
           cd dist
           zip -qr SJ-Maintenance-Web-PWA.zip sj-maintenance
+      - name: Install Chromium for Playwright
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.66.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run browser UX and functional regression suite
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/pw/x
+          UI_EVIDENCE_DIR: ${{ runner.temp }}/ui-evidence
+        run: node tests/e2e/smoke.mjs
+      - name: Upload UI screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sj-maintenance-ui-evidence
+          path: ${{ runner.temp }}/ui-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload web PWA package
         uses: actions/upload-artifact@v4
         with:
