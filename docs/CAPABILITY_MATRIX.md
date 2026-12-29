@@ -113,3 +113,8 @@ CI evidence on feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`: Automoti
 ### API mapping implementation increment — 2026-12-29
 
 The API source editor now includes a per-provider JSON mapping. Search results are normalized into a bounded automotive record schema before display and optional AI transfer. Supported fields include vehicle make/model/year/generation, engine/transmission codes, DTC, part number and technical specifications. Up to 20 records are retained per provider response. The mapping uses restricted dot paths and must be configured from each provider's documented JSON structure. Exact fitment matching and OEM verification remain out of scope.
+
+
+### JSON mapping CI status
+
+The implementation commit `9b5147e26a1468593c5641c8bb4e8280d49fb2c6` passed Automotive AI quality gate #212, Web PWA build #241 and PostgreSQL integration #164. Platform Preview #181 was cancelled; CodeQL #182 was still in progress at the time of this note. These results validate CI checks only; no new downloadable release or vendor API connection is claimed.

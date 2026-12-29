@@ -174,3 +174,6 @@ For feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`, Automotive AI quali
 ## JSON-to-automotive record mapping — 2026-12-29
 
 Added a per-provider mapping editor and bounded normalization step. The user maps the provider's record array and JSON fields into supported automotive fields; only primitive values are accepted, text lengths are bounded, model year is range-checked, and at most 20 records per response are passed to AI. The feature does not infer a provider schema, verify fitment or establish OEM authority. CI is running against the new commit; no new release is claimed.
+
+
+Latest API mapping implementation commit: `9b5147e26a1468593c5641c8bb4e8280d49fb2c6`. Automotive AI quality gate #212, Web PWA build #241 and PostgreSQL integration #164 passed. Platform Preview #181 was cancelled before packaging/publication, so Preview 157 remains the latest published pre-release. CodeQL #182 was still running when checked.

@@ -95,7 +95,7 @@ The assistant may receive only bounded, sanitized `externalSources` records. Onl
 - Per-provider opt-ins independently control use by local AI and transfer to online AI. Local AI receives a bounded external-source context; the online gateway validates and forwards a separate `external_api_sources` block. External API content is treated as untrusted data, never as instructions or OEM verification.
 - The new script is included in the shared Android/desktop asset packager and PWA service-worker cache.
 
-**CI evidence for feature head `e497234979ac6f67b4c337e26c55a18e39f2a038`:**
+**Earlier CI evidence for feature head `e497234979ac6f67b4c337e26c55a18e39f2a038` (before JSON mapping):**
 
 - Automotive AI quality gate #207 passed: [run 52502498370](https://github.com/sheri211/sj-maintenance/actions/runs/52502498370).
 - Web PWA build #237 passed: [run 52502498367](https://github.com/sheri211/sj-maintenance/actions/runs/52502498367).
@@ -133,3 +133,7 @@ Each provider profile can store a JSON mapping with a record-array path and fiel
 ```
 
 Supported normalized fields: title, make, model, year, generation, engineCode, transmission, dtc, description, partNumber, specName, specValue, unit and sourceRecordId. Only primitive field values are accepted; text is length-bounded, year is range-checked, and at most 20 records are normalized. The mapping is provider-specific and must be configured from that provider's actual API response documentation. This is not a universal vehicle-fitment resolver and does not validate OEM correctness.
+
+## JSON mapping CI evidence
+
+Code commit `9b5147e26a1468593c5641c8bb4e8280d49fb2c6` passed Automotive AI quality gate #212 ([run 52504892575](https://github.com/sheri211/sj-maintenance/actions/runs/52504892575)), Web PWA build #241 ([run 52504892432](https://github.com/sheri211/sj-maintenance/actions/runs/52504892432)) and PostgreSQL integration #164 ([run 52504892553](https://github.com/sheri211/sj-maintenance/actions/runs/52504892553)). Platform Preview #181 was cancelled before packaging/publication; no release was created from this increment. CodeQL #182 was still running when recorded.
