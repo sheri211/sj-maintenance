@@ -137,3 +137,7 @@ Supported normalized fields: title, make, model, year, generation, engineCode, t
 ## JSON mapping CI evidence
 
 Code commit `9b5147e26a1468593c5641c8bb4e8280d49fb2c6` passed Automotive AI quality gate #212 ([run 52504892575](https://github.com/sheri211/sj-maintenance/actions/runs/52504892575)), Web PWA build #241 ([run 52504892432](https://github.com/sheri211/sj-maintenance/actions/runs/52504892432)) and PostgreSQL integration #164 ([run 52504892553](https://github.com/sheri211/sj-maintenance/actions/runs/52504892553)). Platform Preview #181 was cancelled before packaging/publication; no release was created from this increment. CodeQL #182 was still running when recorded.
+
+## API mapping and credential hardening follow-up
+
+Latest code commit: `dc3d14635ca909e734efeb80dddb7d544b46521d`. Follow-up hardening rejects prototype-related JSON path segments, reads mapped fields only through own object properties, validates auth mode and custom header on connection tests, validates provider name/mapping before changing credential storage, rolls back provider configuration if secure vault saving fails, and clears stored credentials when authentication is disabled. CI for this latest code commit was queued when this note was written; do not infer pass status from the preceding successful code commit.

@@ -177,3 +177,6 @@ Added a per-provider mapping editor and bounded normalization step. The user map
 
 
 Latest API mapping implementation commit: `9b5147e26a1468593c5641c8bb4e8280d49fb2c6`. Automotive AI quality gate #212, Web PWA build #241 and PostgreSQL integration #164 passed. Platform Preview #181 was cancelled before packaging/publication, so Preview 157 remains the latest published pre-release. CodeQL #182 was still running when checked.
+
+
+Latest API hardening code commit: `dc3d14635ca909e734efeb80dddb7d544b46521d`. It adds prototype-safe JSON mapping, stricter auth validation and safer credential update/rollback behavior. Its quality, PWA and APK workflows were queued at the time of this update; prior successful CI does not certify this later commit.
