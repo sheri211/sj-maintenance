@@ -29,6 +29,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block", acceptDownloads: true });
 const page = await context.newPage();
 const problems = [];
+const step = name => console.log("ok -", name);
 page.on("pageerror", e => problems.push(e.message));
 page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
@@ -41,7 +42,6 @@ await page.screenshot({ path: path.join(evidenceDir, "dashboard-desktop-1280.png
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
 const tab = id => page.click(`.side .tab[data-tab="${id}"]`);
 const submit = form => page.click(`${form} button[type=submit]`);
-const step = name => console.log("ok -", name);
 
 await tab("garage");
 await page.click("#addVehicleBtn");
