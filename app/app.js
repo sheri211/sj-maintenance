@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[]};
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[],selectedVehicleId:""};
 const EXTRA_COLLECTIONS=["fuel","customers","orders","parts","diagnostics"];
 const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/;
 function fmtDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return iso||"";if(language!=="fa")return iso;try{return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(iso+"T12:00:00Z"))}catch{return iso}}
@@ -32,6 +32,11 @@ function load(){
  }catch(e){if(window.SJBridge)secureStorageFatal=true;if(desktopStore)secureStorageFatal=true;console.error("Storage load failed",e);return {...emptyData}}
 }
 let data=load();
+function normalizeSelectedVehicle(){
+ if(!Array.isArray(data.vehicles))return;
+ if(!data.vehicles.some(vehicle=>vehicle.id===data.selectedVehicleId))data.selectedVehicleId=data.vehicles.length===1?data.vehicles[0].id:"";
+}
+normalizeSelectedVehicle();
 let lastPersistedData=JSON.stringify(data);
 function rollbackUnsavedChanges(){
  try{data=JSON.parse(lastPersistedData)}catch{data={...emptyData}}
@@ -80,7 +85,34 @@ function empty(text){return '<div class="empty">'+text+'</div>'}
 function showPage(id){if(id!=="obd")stopLiveDataMonitor("پایش زنده با خروج از صفحه دیاگ متوقف شد.");document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>$(b.dataset.cancel).classList.add("hidden"));
-function fillVehicleSelects(){document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{const old=s.value;s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+' '+v.model+' '+(v.year||""))+'</option>').join("");if(data.vehicles.some(v=>v.id===old))s.value=old})}
+function fillActiveVehicleSelect(){
+ const select=$("activeVehicle");if(!select)return;
+ const placeholder=language==="fa"?"انتخاب خودرو":"Select vehicle";
+ select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+ select.value=data.selectedVehicleId||"";
+ select.disabled=!data.vehicles.length;
+ select.setAttribute("aria-label",language==="fa"?"خودروی فعال":"Active vehicle");
+}
+function fillVehicleSelects(){
+ normalizeSelectedVehicle();
+ document.querySelectorAll('select[name="vehicleId"]').forEach(s=>{
+  s.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+  s.value=data.selectedVehicleId||"";
+ });
+ fillActiveVehicleSelect();
+}
+$("activeVehicle").onchange=e=>{
+ const id=e.target.value||"";
+ if(id&&!data.vehicles.some(vehicle=>vehicle.id===id))return;
+ if(data.selectedVehicleId!==id){data.selectedVehicleId=id;save()}
+};
+document.addEventListener("change",e=>{
+ const target=e.target;
+ if(!target.matches('select[name="vehicleId"],#obdVehicle,#aiVehicle'))return;
+ const id=target.value||"";
+ if(id&&!data.vehicles.some(vehicle=>vehicle.id===id))return;
+ if(data.selectedVehicleId!==id){data.selectedVehicleId=id;save()}
+});
 const inspectionLabels={brakes:"ترمزها",tires:"لاستیک‌ها",lights:"چراغ‌ها",fluids:"مایعات و روغن‌ها",leaks:"نشتی‌ها",battery:"باتری",steering:"فرمان و تعلیق",safety:"تجهیزات ایمنی"};
 const inspectionStates={not_checked:["بررسی نشده","inspection-unchecked"],good:["سالم","inspection-good"],monitor:["نیازمند پیگیری","inspection-monitor"],repair:["نیازمند اقدام","inspection-repair"]};
 function renderInspectionRecord(x){
@@ -92,6 +124,7 @@ function renderInspectionRecord(x){
  return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(fmtDate(x.date)||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
 }
 function renderAll(){
+ normalizeSelectedVehicle();
  $("mVehicles").textContent=money(data.vehicles.length);$("mServices").textContent=money(data.services.length);$("mReminders").textContent=money(data.reminders.filter(x=>!x.done).length);
  $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0));
  $("mInspections").textContent=money(data.inspections.length);
@@ -107,14 +140,14 @@ function renderAll(){
  document.dispatchEvent(new CustomEvent("sj:render"));
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
-$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const optional=name=>String(f.get(name)||"").trim();const modelYear=optional("modelYear");if(modelYear&&(!/^\d{4}$/.test(modelYear)||Number(modelYear)<1886||Number(modelYear)>2200)){alert("Model Year باید سال میلادی معتبر باشد.");return}const vinWmi=optional("vinWmi").toUpperCase();if(vinWmi&&!/^[A-HJ-NPR-Z0-9]{3}$/.test(vinWmi)){alert("WMI باید دقیقاً سه نویسه معتبر داشته باشد.");return}data.vehicles.push({id:uid(),make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer"),customerId:f.get("customerId")||"",market:optional("market").toUpperCase(),modelYear,generation:optional("generation"),platformCode:optional("platformCode"),engineCode:optional("engineCode"),transmissionCode:optional("transmissionCode"),ecuModule:optional("ecuModule"),trim:optional("trim"),drivetrain:optional("drivetrain"),bodyStyle:optional("bodyStyle"),vinWmi});e.target.reset();e.target.classList.add("hidden");save()};
+$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const optional=name=>String(f.get(name)||"").trim();const modelYear=optional("modelYear");if(modelYear&&(!/^\d{4}$/.test(modelYear)||Number(modelYear)<1886||Number(modelYear)>2200)){alert("Model Year باید سال میلادی معتبر باشد.");return}const vinWmi=optional("vinWmi").toUpperCase();if(vinWmi&&!/^[A-HJ-NPR-Z0-9]{3}$/.test(vinWmi)){alert("WMI باید دقیقاً سه نویسه معتبر داشته باشد.");return}const vehicleId=uid();data.vehicles.push({id:vehicleId,make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer"),customerId:f.get("customerId")||"",market:optional("market").toUpperCase(),modelYear,generation:optional("generation"),platformCode:optional("platformCode"),engineCode:optional("engineCode"),transmissionCode:optional("transmissionCode"),ecuModule:optional("ecuModule"),trim:optional("trim"),drivetrain:optional("drivetrain"),bodyStyle:optional("bodyStyle"),vinWmi});if(!data.selectedVehicleId)data.selectedVehicleId=vehicleId;e.target.reset();e.target.classList.add("hidden");save()};
 $("addServiceBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("serviceForm").classList.remove("hidden")};
 $("serviceForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get("vehicleId"))return;data.services.push({id:uid(),vehicleId:f.get("vehicleId"),date:f.get("date"),type:f.get("type"),odometer:f.get("odometer"),cost:f.get("cost"),notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
 $("addReminderBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("reminderForm").classList.remove("hidden")};
 $("reminderForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);data.reminders.push({id:uid(),vehicleId:f.get("vehicleId"),title:f.get("title"),dueDate:f.get("dueDate"),dueKm:f.get("dueKm"),done:false});e.target.reset();e.target.classList.add("hidden");save()};
 $("addInspectionBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return} $("inspectionForm").classList.remove("hidden");$("inspectionForm").scrollIntoView({behavior:"smooth",block:"center"})};
 $("inspectionForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const vehicleId=f.get("vehicleId");if(!vehicleId)return;const keys=Object.keys(inspectionLabels);const checks={};for(const key of keys){const value=f.get(key)||"not_checked";if(!Object.prototype.hasOwnProperty.call(inspectionStates,value)){alert("وضعیت یکی از موارد بازرسی معتبر نیست.");return}checks[key]=value}data.inspections.push({id:uid(),vehicleId,date:f.get("date"),odometer:f.get("odometer"),checks,notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
-document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);data.inspections=data.inspections.filter(x=>x.vehicleId!==vehicleId);data.fuel=data.fuel.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.deleteInspection){data.inspections=data.inspections.filter(x=>x.id!==t.dataset.deleteInspection);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
+document.addEventListener("click",e=>{const t=e.target;if(t.dataset.deleteVehicle){if(confirm("خودرو به‌همراه تمام سوابق سرویس و یادآورهای وابسته به آن حذف شود؟ این عملیات قابل بازگشت نیست.")){const vehicleId=t.dataset.deleteVehicle;data.vehicles=data.vehicles.filter(x=>x.id!==vehicleId);if(data.selectedVehicleId===vehicleId)data.selectedVehicleId=data.vehicles.length===1?data.vehicles[0].id:"";data.services=data.services.filter(x=>x.vehicleId!==vehicleId);data.reminders=data.reminders.filter(x=>x.vehicleId!==vehicleId);data.inspections=data.inspections.filter(x=>x.vehicleId!==vehicleId);data.fuel=data.fuel.filter(x=>x.vehicleId!==vehicleId);save()}}if(t.dataset.deleteService){data.services=data.services.filter(x=>x.id!==t.dataset.deleteService);save()}if(t.dataset.deleteReminder){data.reminders=data.reminders.filter(x=>x.id!==t.dataset.deleteReminder);save()}if(t.dataset.deleteInspection){data.inspections=data.inspections.filter(x=>x.id!==t.dataset.deleteInspection);save()}if(t.dataset.toggleReminder){const r=data.reminders.find(x=>x.id===t.dataset.toggleReminder);if(r){r.done=!r.done;save()}}});
 function catalogStatus(t){$("catalogStatus").textContent=t}
 
 function epaNumber(value, digits=1){return value===null||value===undefined||value===""?"—":Number(value).toLocaleString(language==="fa"?"fa-IR":"en-US",{maximumFractionDigits:digits})}
@@ -249,7 +282,7 @@ $("retryVehicleDb").onclick=()=>{
   SJBridge.retryVehicleDatabase();
  }catch(err){catalogStatus("ثبت درخواست مجدد ناموفق بود: "+err.message)}
 };
-$("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);dbHealth()};
+$("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);renderAll();dbHealth()};
 const CORE_BACKUP_SCHEMA="sj-maintenance-backup";
 const CORE_BACKUP_MAX_BYTES=10*1024*1024;
 function createCoreBackupText(){
@@ -284,9 +317,11 @@ function validateCoreBackupData(value){
    }
   }
  }
+ const selectedVehicleId=value.selectedVehicleId===undefined?"":value.selectedVehicleId;
+ if(typeof selectedVehicleId!=="string"||(selectedVehicleId&&(!SAFE_ID.test(selectedVehicleId)||!value.vehicles.some(vehicle=>vehicle.id===selectedVehicleId))))throw Error("خودروی فعال در نسخه پشتیبان معتبر نیست.");
  const extra={};
  for(const key of EXTRA_COLLECTIONS)extra[key]=validateExtraCollection(key,value[key]);
- return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[],...extra};
+ return {vehicles:value.vehicles,services:value.services,reminders:value.reminders,inspections:value.inspections||[],selectedVehicleId,...extra};
 }
 function validateExtraCollection(key,rows){
  if(rows===undefined)return [];
@@ -429,10 +464,9 @@ function obdCall(command){
 function setLiveDataStatus(message){const el=$("liveDataStatus");if(el)el.textContent=message}
 function fillObdVehicleSelect(){
  const select=$("obdVehicle");if(!select)return;
- const old=select.value;
+ normalizeSelectedVehicle();
  select.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
- if(data.vehicles.some(v=>v.id===old))select.value=old;
- else if(data.vehicles.length===1)select.value=data.vehicles[0].id;
+ select.value=data.selectedVehicleId||"";
 }
 function renderDiagnosticHistory(){
  const target=$("diagnosticHistory");if(!target)return;
