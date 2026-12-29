@@ -11,11 +11,11 @@ This file is the source of truth for what the current repository actually does. 
 - **Released:** passed product release gates and is shipped as a supported capability.
 - **Planned / Not implemented:** target only.
 
-## Current release baseline — Preview 157
+## Current release baseline — Preview 187
 
-**Branch:** `feature/automotive-ai-core` · **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) (open, not merged) · **Release:** [preview-157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) · **Release target:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
+**Branch:** `feature/automotive-ai-core` · **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) (open, not merged) · **Latest release:** [preview-187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187) · **Latest audited feature head:** `b4149dac1f1d53687efd8c7db1ef5a6fb9904d1a`. Preview 187 packages source commit `b22b316af860d341a94385adffb28bf74c5cbb44`; later commits update project documentation only.
 
-[Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully with all seven jobs: common tests, Android, Linux desktop, iOS, macOS desktop, Windows desktop and publication. [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) and [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) also passed. This is CI/build evidence, not proof of production readiness or real-vehicle diagnostics.
+[Platform Preview workflow #187](https://github.com/sheri211/sj-maintenance/actions/runs/52505513901) completed successfully with all seven jobs and published Preview 187. For the same application source commit, [Automotive AI quality gate #224](https://github.com/sheri211/sj-maintenance/actions/runs/52505522042), [Web PWA build #249](https://github.com/sheri211/sj-maintenance/actions/runs/52505522086), [Android APK #466](https://github.com/sheri211/sj-maintenance/actions/runs/52505513910), [PostgreSQL integration #170](https://github.com/sheri211/sj-maintenance/actions/runs/52505522038) and [CodeQL #188](https://github.com/sheri211/sj-maintenance/actions/runs/52505522070) passed. Dependency Review #153 was skipped. This is CI/build evidence, not proof of production readiness or real-vehicle diagnostics.
 
 | Preview artifact | Verified state | Distribution limitation |
 |---|---|---|
@@ -121,3 +121,12 @@ The implementation commit `9b5147e26a1468593c5641c8bb4e8280d49fb2c6` passed Auto
 
 
 Latest hardening follow-up is commit `dc3d14635ca909e734efeb80dddb7d544b46521d`: prototype-safe JSON field traversal, stricter connection-test auth validation, and safer credential update/rollback behavior. CI was queued at documentation time.
+
+
+## Provider API integration — CI verified, external sources not yet licensed
+
+The current feature branch includes a provider-management screen and generic, read-only HTTPS GET connector. It supports bounded JSON responses, per-provider authentication profiles, explicit manual lookup, restricted dot-path mapping into `sj-automotive-record-v1`, provenance retention and separate per-provider opt-ins for local/online AI context. Android and Electron use native secure credential stores; browser/PWA persistent secret storage fails closed.
+
+This is an integration framework, not a connected commercial catalog. No live TecDoc, HaynesPro, Autodata or OEM account is verified. Exact vehicle fitment matching is not implemented. Provider responses are unverified until their source, license, applicability and field semantics are independently established. The generic connector only issues read-only GET requests and depends on provider CORS behavior in browser contexts.
+
+[Latest API hardening and mapping CI evidence](https://github.com/sheri211/sj-maintenance/actions/runs/52505522042) passed on the application source commit. The project documentation checkpoint commit does not change application code.
