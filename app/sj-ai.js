@@ -210,7 +210,7 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions,externalS
    body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,externalSources:externalSources||[],language})});
   const body=await response.json();
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
-  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[],technicalEvidence:knowledge.filter(item=>item&&item.technical_record)};
+  return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[],technicalEvidence:knowledge.filter(item=>item&&item.technical_record),externalSourceEvidence:externalSources||[]};
  }finally{clearTimeout(timer)}
 }
 
@@ -246,6 +246,7 @@ async function ask(question){
  const offline=answer(question,vehicleId);
  const recordedSessions=vehicleId?storedDiagnosticSessions(vehicleId):[];
  const sessionCodes=storedDiagnosticCodes(recordedSessions);
+ const localExternalSources=window.SJApiSources?window.SJApiSources.forAssistant("local"):[];
  if(cfg.localEnabled){
   const wait=bubble("bot","<p>در حال تحلیل با مدل محلی روی همین دستگاه…</p>");
   try{
@@ -266,7 +267,9 @@ async function ask(question){
     const details=[x.source,x.verification,p.publisher,p.revision?( "نسخه "+p.revision):"",p.record_type,p.market_scope,p.generation,p.platform_code,p.engine_code,p.transmission_code,p.ecu_module,p.vehicle_fitment,p.source_url].filter(Boolean);
     return '<li>'+esc(x.title||x.id)+' · '+details.map(esc).join(" · ")+'</li>';
    }).join("");
+   const externalSourcesHtml=localExternalSources.length?'<div class="src"><strong>منابع API خارجی (تأییدنشده)</strong><ul>'+localExternalSources.map(x=>'<li>'+esc(x.provider)+' · '+esc(x.source_url)+' · '+esc(x.market_scope)+' · '+esc(x.verification_state)+'</li>').join("")+'</ul></div>':"";
    wait.innerHTML=safety+'<div class="text">'+esc(result.reply).replace(/\n/g,"<br>")+'</div><div class="src">مدل محلی Ollama · '+esc(result.model)+' · داده‌های ارسالی فقط به سرویس محلی همین دستگاه می‌روند.</div>'+(sources?'<div class="src"><strong>زمینه دانش بازیابی‌شده</strong><ul>'+sources+'</ul></div>':"");
+   wait.innerHTML += externalSourcesHtml;
    chips(offline.related.length?offline.related.map(e=>e.title):STARTERS);
    return;
   }catch(err){
@@ -278,14 +281,17 @@ async function ask(question){
  if(cfg.online&&cfg.endpoint){
   const wait=bubble("bot","<p>در حال فکر کردن…</p>");
   try{
-   const onlineExternalSources=window.SJApiSources?window.SJApiSources.forAssistant("online"):[];\n   const result=await askOnline(question,vehicleId,offline,recordedSessions,onlineExternalSources);
+   const onlineExternalSources=window.SJApiSources?window.SJApiSources.forAssistant("online"):[];
+   const result=await askOnline(question,vehicleId,offline,recordedSessions,onlineExternalSources);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=(offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"")+renderSafetyAssessment(offline.diagnosticTriage);
    const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
    const sessionEvidence=(result.diagnosticSessions||[]).map((s,i)=>'<li>جلسه '+(i+1)+' · '+esc(s.startedAt||"زمان نامشخص")+' · وضعیت: '+esc(s.status||"unknown")+' · کدهای ثبت‌شده: '+esc((s.dtcCodes||[]).join(", ")||"ندارد")+' · نمونه‌های تاریخی: '+esc((s.liveSamples||[]).length)+'</li>').join("");
    const inspectionEvidence=(result.inspectionEvidence||[]).map((record,i)=>'<li>بازرسی '+(i+1)+' · '+esc(record.date||"تاریخ نامشخص")+' · '+esc(record.km||"کیلومتر نامشخص")+' · '+(record.checks||[]).map(check=>esc(check.item)+": "+esc(check.status)).join("، ")+'</li>').join("");
    const technicalEvidence=(result.technicalEvidence||[]).map(item=>{const p=item.provenance||{};return '<li><strong>'+esc(item.title||item.id)+'</strong> · '+[p.publisher,p.record_type,p.document_revision,p.market_scope,p.generation,p.platform_code,p.engine_code,p.transmission_code,p.ecu_module,p.vehicle_fitment,p.verification_state,p.source_url].filter(Boolean).map(esc).join(" · ")+'</li>'}).join("");
+   const externalSourcesHtml=(result.externalSourceEvidence||[]).length?'<div class="src"><strong>منابع API خارجی (تأییدنشده)</strong><ul>'+result.externalSourceEvidence.map(x=>'<li>'+esc(x.provider)+' · '+esc(x.source_url)+' · '+esc(x.market_scope)+' · '+esc(x.verification_state)+'</li>').join("")+'</ul></div>':"";
    wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>'+(evidence?'<div class="src"><strong>مراجع کد خطای ارسالی یا ثبت‌شده</strong><ul>'+evidence+'</ul><p>کد خطا به‌تنهایی تشخیص قطعی یا اندازه‌گیری مستقیم ECU نیست.</p></div>':"")+(sessionEvidence?'<div class="src"><strong>تاریخچه دیاگ خودرو (ثبت‌های قبلی، نه داده زنده)</strong><ul>'+sessionEvidence+'</ul></div>':"")+(inspectionEvidence?'<div class="src"><strong>چک‌لیست‌های بازرسی ثبت‌شده توسط کاربر (نه اندازه‌گیری مستقل)</strong><ul>'+inspectionEvidence+'</ul></div>':"")+(technicalEvidence?'<div class="src"><strong>رکوردهای فنی بازیابی‌شده و دارای منبع</strong><ul>'+technicalEvidence+'</ul></div>':"");
+   wait.innerHTML += externalSourcesHtml;
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));

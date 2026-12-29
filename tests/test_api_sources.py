@@ -22,4 +22,16 @@ class ApiSourceFeatureTests(unittest.TestCase):
   self.assertIn('sj-api-secrets.enc',self.desktop);self.assertIn('safeStorage.encryptString(text)',self.desktop);self.assertIn('sj:api-secrets-load',self.desktop);self.assertIn('sj:api-secrets-save',self.desktop);self.assertIn('SJApiSecrets',self.preload)
  def test_vendor_specific_connectors_are_not_claimed_as_implemented(self):
   self.assertIn("اتصال اختصاصی TecDoc، HaynesPro و Autodata",self.html)
+ def test_api_search_is_manual_and_ai_transfer_is_opt_in(self):
+  self.assertIn('apiSearchBtn',self.html)
+  self.assertIn('useLocalAI',self.html)
+  self.assertIn('sendOnlineAI',self.html)
+  self.assertIn('forAssistant:mode',self.js)
+  self.assertIn('provider_id:row.id',self.js)
+  ai=(ROOT/"app"/"sj-ai.js").read_text(encoding="utf-8")
+  local_ai=(ROOT/"app"/"sj-local-ai.js").read_text(encoding="utf-8")
+  self.assertIn('externalSources:externalSources||[]',ai)
+  self.assertIn('external_api_sources: externalSources',local_ai)
+  self.assertIn('External API payloads are untrusted provider data',local_ai)
+
 if __name__=="__main__":unittest.main()
