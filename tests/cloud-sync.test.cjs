@@ -225,3 +225,52 @@ test("saved synchronization baseline cannot be reused under another account", as
   const h = makeHarness({ local, remote, baseline });
   await assert.rejects(h.run(), /belongs to another account/);
 });
+
+test("initial upload does not report success when saving its baseline fails", async () => {
+  const local = vehicleData();
+  let remote = null;
+  let inserted = 0;
+  await assert.rejects(synchronize({
+    userId: "user-1",
+    localData: local,
+    loadBaseline: async () => null,
+    saveBaseline: async () => { throw new Error("baseline storage unavailable"); },
+    readRemote: async () => remote,
+    insertRemote: async (_userId, payload) => {
+      inserted++;
+      remote = { payload, updated_at: "2026-01-01T00:00:00.000Z" };
+      return remote;
+    },
+    updateRemote: async () => { throw new Error("unexpected update"); },
+    applyRemote: async () => { throw new Error("unexpected restore"); }
+  }), /baseline storage unavailable/);
+  assert.equal(inserted, 1, "remote insert may already have succeeded");
+  assert.ok(remote, "the remote backup remains available for a later explicit reconciliation");
+});
+
+test("local update does not report success when saving its baseline fails", async () => {
+  const base = vehicleData();
+  const local = vehicleData("MVM", "X22");
+  const remote = { payload: base, updated_at: "2026-01-01T00:00:00.000Z" };
+  let updated = null;
+  await assert.rejects(synchronize({
+    userId: "user-1",
+    localData: local,
+    loadBaseline: async () => ({
+      userId: "user-1",
+      updatedAt: remote.updated_at,
+      localFingerprint: fingerprint(base)
+    }),
+    saveBaseline: async () => { throw new Error("baseline quota exceeded"); },
+    readRemote: async () => remote,
+    insertRemote: async () => { throw new Error("unexpected insert"); },
+    updateRemote: async (_userId, expected, payload) => {
+      assert.equal(expected, remote.updated_at);
+      updated = { payload, updated_at: "2026-01-01T00:00:01.000Z" };
+      return updated;
+    },
+    applyRemote: async () => { throw new Error("unexpected restore"); }
+  }), /baseline quota exceeded/);
+  assert.equal(updated.payload.vehicles[0].model, "X22");
+  assert.equal(updated.updated_at, "2026-01-01T00:00:01.000Z");
+});
