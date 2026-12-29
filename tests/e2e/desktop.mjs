@@ -66,6 +66,17 @@ await page.click("#addVehicleBtn");
 await fillField(page, "#vehicleForm [name=make]", "Peugeot", state);
 await fillField(page, "#vehicleForm [name=model]", "SecretModel207", state);
 await page.click("#vehicleForm button[type=submit]");
+const vehicleId = await page.locator("#activeVehicle").inputValue();
+assert.ok(vehicleId, "first registered vehicle becomes active");
+await page.click("#addVehicleBtn");
+await page.fill("#vehicleForm [name=make]", "Skoda");
+await page.fill("#vehicleForm [name=model]", "Octavia");
+await page.click("#vehicleForm button[type=submit]");
+const secondVehicleId = await page.locator("#activeVehicle").locator("option").nth(2).getAttribute("value");
+assert.ok(secondVehicleId && secondVehicleId !== vehicleId, "second vehicle is available in the global selector");
+await page.selectOption("#activeVehicle", secondVehicleId);
+assert.equal(await page.locator("#serviceForm [name=vehicleId]").inputValue(), secondVehicleId);
+await page.selectOption("#activeVehicle", vehicleId);
 const file = path.join(profile, "sj-data.enc");
 if (encrypted) {
   const testSession = JSON.stringify({
@@ -88,7 +99,9 @@ await app.close();
 ({ app, page, problems, state } = await launch());
 await openTab(page, "garage");
 await page.locator("#garage").getByText("SecretModel207").first().waitFor();
-step("records survive a restart");
+assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "active vehicle selection survives encrypted desktop restart");
+assert.equal(await page.locator("#aiVehicle").inputValue(), vehicleId, "AI assistant restores the active vehicle context");
+step("records and active vehicle context survive a restart");
 if (encrypted) {
   const loadedSession = await page.evaluate(() => window.SJSessionStore.load());
   assert.equal(loadedSession.ok, true);
