@@ -100,6 +100,14 @@ function fillVehicleSelects(){
   s.value=data.selectedVehicleId||"";
  });
  fillActiveVehicleSelect();
+ // Keep the AI vehicle context synchronized with the persisted global selection.
+ // This also makes the initial render independent of script load/event ordering.
+ const aiSelect=$("aiVehicle");
+ if(aiSelect){
+  const placeholder=language==="en"?"No vehicle (general question)":"بدون خودرو (پرسش عمومی)";
+  aiSelect.innerHTML='<option value="">'+esc(placeholder)+'</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+  aiSelect.value=data.vehicles.some(v=>v.id===data.selectedVehicleId)?data.selectedVehicleId:"";
+ }
 }
 $("activeVehicle").onchange=e=>{
  const id=e.target.value||"";
