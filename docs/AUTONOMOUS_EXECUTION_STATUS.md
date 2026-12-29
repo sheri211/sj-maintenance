@@ -148,3 +148,28 @@ Release assets visible on the GitHub release page:
 - No production release was created.
 
 The release workflow is now green and the preview deliverables are published. The overall product Definition of Done remains **not complete**. Outstanding work includes: actual Windows/Ollama validation on the owner's machine, robust model cancellation/streaming/resource management, completion of the full exact-fitment and provenance-backed AI knowledge pipeline, licensed OEM source coverage, physical ELM327/vehicle validation, real Supabase deployment/account isolation/multi-device sync verification, owner-controlled signing and notarization, deeper independent security/privacy review, full-screen before/after design evidence, and measured retrieval/fitment/unsupported-claim evaluation beyond the current 27/27 offline assistant evaluation. Do not equate green CI or the preview release with production readiness.
+
+
+## 2026-12-29 continuation checkpoint — latest verified state
+
+- Re-audited repository metadata, PR #12, the feature branch, project status and latest workflow runs.
+- Current feature head at audit time: `b22b316af860d341a94385adffb28bf74c5cbb44`; PR #12 remains open/unmerged. No change was made to `main` and no merge was performed.
+- Verified latest feature-head CI: Platform Preview #187, Android APK #466, Automotive AI quality gate #224, Web PWA #249, PostgreSQL integration #170 and CodeQL #188 all completed successfully. Dependency Review #153 was skipped and is not considered a pass.
+- Confirmed Preview 187 is now published with Windows, Android, iOS unsigned, macOS, Linux and PWA assets: https://github.com/sheri211/sj-maintenance/releases/tag/preview-187
+- Reviewed the provider integration PR description and diff: the generic read-only provider connector, secure native credential vaults, explicit AI opt-ins, bounded JSON mapping and credential rollback hardening are present. Exact fitment matching and vendor-specific licensed adapters are still absent.
+- Updated `docs/PROJECT_STATUS.md` with this audit, exact CI evidence, latest preview and explicit remaining owner-controlled gates.
+- No owner secrets, signing keys, paid API accounts, cloud tenants, physical adapters or vehicles are available in this repository session. These dependencies were not fabricated or bypassed.
+
+### Remaining Definition-of-Done blockers
+
+1. Official licensed provider integrations and exact vehicle fitment verification.
+2. Rights-cleared OEM technical records with exact vehicle applicability.
+3. Real VCI/vehicle validation and separately engineered ABS/SRS/TCM/UDS capability; not implemented by generic ELM327 tests.
+4. Owner-provisioned Supabase deployment, migrations/configuration and real two-device sync tests; current cloud payloads are not end-to-end encrypted.
+5. Owner-controlled AI gateway deployment and server-side API secret management.
+6. Permanent Android signing key, Apple signing/provisioning, macOS notarization and Windows code-signing identity.
+7. Dependency Review activation, certificate-pinning remediation and independent security/privacy/license/recovery reviews.
+
+### Safety / release decision
+
+Preview 187 is an evaluation pre-release, not a production-ready final release. Do not claim complete OEM coverage, advanced multi-module diagnostics, production cloud sync, signed commercial distribution or physical OBD compatibility until the corresponding gates are evidenced. Never add guessed torque, fluid, wiring, fitment or diagnostic records to make coverage appear complete.
