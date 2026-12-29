@@ -96,6 +96,17 @@
 <form id="aiForm" class="composer"><input id="aiInput" aria-label="پرسش از دستیار خودرو" type="text" maxlength="600" autocomplete="off" placeholder="مشکل را بنویس؛ مثلاً «ماشین جوش می‌آورد» یا P0300"><button class="primary" type="submit">بپرس</button></form>
 <p class="muted">راهنمایی عمومی است و جای معاینه مکانیک را نمی‌گیرد. دستیار هیچ فرمانی به ECU خودرو ارسال نمی‌کند.</p></section>
 <section id="costs" class="page">
+<div class="section-head"><div><h2>دفتر هزینه مالکیت</h2><p class="muted">هزینه‌های شخصی خودرو را جدا از فاکتورهای تعمیرگاه ثبت کنید.</p></div><button type="button" class="primary" id="addOwnershipExpense">＋ ثبت هزینه</button></div>
+<form id="ownershipExpenseForm" class="panel form-grid hidden">
+<label>خودرو<select name="vehicleId" required></select></label>
+<label>تاریخ<input name="date" type="date" required></label>
+<label>دسته‌بندی<select name="category" required><option value="insurance">بیمه</option><option value="tax">مالیات و عوارض</option><option value="toll">عوارض جاده‌ای</option><option value="tires">لاستیک</option><option value="parts">قطعات مصرفی</option><option value="parking">پارکینگ</option><option value="other">متفرقه</option></select></label>
+<label>مبلغ (واحد دلخواه)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label>کیلومتر (اختیاری)<input name="odometer" type="number" min="0" step="1"></label>
+<label class="wide">عنوان / توضیحات<input name="title" type="text" maxlength="160" required></label>
+<div class="form-actions"><button class="primary" type="submit">ذخیره هزینه</button><button class="ghost" type="button" data-cancel="ownershipExpenseForm">لغو</button></div>
+</form>
+<div id="ownershipExpenseList" class="stack"></div>
 <div class="section-head"><div><h2>گزارش هزینه مالکیت</h2><p class="muted">هزینه‌ها فقط از سوابق ثبت‌شده محاسبه می‌شوند؛ هزینه بیمه، مالیات، افت قیمت و موارد ثبت‌نشده در این گزارش نیستند.</p></div></div>
 <div class="panel form-grid" id="costFilters">
 <label>خودرو<select id="costVehicle"><option value="">همه خودروها</option></select></label>
@@ -105,7 +116,7 @@
 </div>
 <div id="costSummary" class="metrics" aria-live="polite"></div>
 <div class="panel"><h3>تفکیک هزینه‌های مالکیت</h3><div id="costBreakdown" class="stack"></div></div>
-<div class="panel"><h3>هزینه ماهانه</h3><div id="costMonthly" class="table-wrap"></div></div>
+<div class="panel"><h3>هزینه ماهانه</h3><div id="costMonthly" class="table-wrap"></div></div><div class="panel"><h3>گزارش سالانه</h3><div id="costYearly" class="table-wrap"></div></div>
 <div class="panel"><h3>سوابق مبنای گزارش</h3><div id="costRows" class="table-wrap"></div></div>
 <div class="panel"><h3>دفتر مالی تعمیرگاه (جدا از هزینه مالکیت)</h3><p class="muted">فاکتورهای دستورکار تعمیرگاه در جمع هزینه شخصی خودرو وارد نمی‌شوند؛ این ارقام برای جلوگیری از دوباره‌شماری جدا نمایش داده می‌شوند.</p><div id="costWorkshop" class="metrics"></div></div>
 </section>

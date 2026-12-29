@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);let language="fa";
-const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[],selectedVehicleId:""};
-const EXTRA_COLLECTIONS=["fuel","customers","orders","parts","diagnostics"];
+const KEY="sj-maintenance-v1";const emptyData={vehicles:[],services:[],reminders:[],inspections:[],fuel:[],customers:[],orders:[],parts:[],diagnostics:[],ownershipExpenses:[],selectedVehicleId:""};
+const EXTRA_COLLECTIONS=["fuel","customers","orders","parts","diagnostics","ownershipExpenses"];
 const SAFE_ID=/^[A-Za-z0-9_-]{1,64}$/;
 function fmtDate(iso){if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||""))return iso||"";if(language!=="fa")return iso;try{return new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(iso+"T12:00:00Z"))}catch{return iso}}
 let secureMigrationPending=false,secureStorageFatal=false;
@@ -149,7 +149,7 @@ function renderAll(){
  normalizeSelectedVehicle();
  renderDashboardInsights();
  $("mVehicles").textContent=money(data.vehicles.length);$("mServices").textContent=money(data.services.length);$("mReminders").textContent=money(data.reminders.filter(x=>!x.done).length);
- $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0));
+ $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0)+data.fuel.reduce((a,x)=>a+Number(x.cost||0),0)+data.ownershipExpenses.reduce((a,x)=>a+Number(x.amount||0),0));
  $("mInspections").textContent=money(data.inspections.length);
  $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>'<article class="item"><div class="item-head"><h3>'+esc(v.make)+' '+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+esc(v.id)+'">حذف</button></div><p>سال: '+esc(v.year||"—")+' · موتور: '+esc(v.engine||"—")+'</p><p>پلاک/شناسه: '+esc(v.plate||"—")+' · کیلومتر: '+money(v.odometer)+'</p></article>').join(""):empty("خودرویی ثبت نشده است.");
  $("serviceList").innerHTML=data.services.length?data.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const v=data.vehicles.find(x=>x.id===s.vehicleId);return '<article class="item"><div class="item-head"><h3>'+esc(s.type)+'</h3><button class="danger" data-delete-service="'+esc(s.id)+'">حذف</button></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · '+esc(fmtDate(s.date))+' · '+money(s.cost)+'</p><p>کیلومتر: '+esc(s.odometer||"—")+'</p><p>'+esc(s.notes||"بدون توضیحات")+'</p></article>'}).join(""):empty("سابقه‌ای ثبت نشده است.");
