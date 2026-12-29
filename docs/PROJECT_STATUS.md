@@ -5,7 +5,8 @@
 **Default branch:** `main`  
 **Verified main commit:** `399698edd802b68b60deb69f361759083e87bb6c`  
 **Working branch:** `feature/automotive-ai-core`  
-**Verified feature HEAD:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
+**Verified Preview 157 application source:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
+**Latest documentation commit at this update:** `34242770fb3dadd4b6b7ea51cd921b40be5cc0d0`  
 **Promotion PR:** [#12 — open, not merged](https://github.com/sheri211/sj-maintenance/pull/12)  
 **Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157)
 
@@ -40,7 +41,7 @@ The current working source is ahead of `main`; it must not be represented as alr
 
 See [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) and [installation instructions](INSTALLATION.md). The release includes Windows Setup/Portable, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
 
-## Promotion and CI evidence
+## Historical promotion and CI evidence — earlier baseline
 
 PR #2 merged into `main` on 2026-12-28. The merged head contains the 1.5.0 cross-platform development snapshot.
 
@@ -142,7 +143,7 @@ Never put keystores, passwords, API keys, VINs, user records or personal backups
 Sections and reports below this point in earlier project snapshots described builds 1.4.x, the original development branch and the earlier Draft PR #1. They are retained for audit history only; the current branch, merged PR, preview artifact and release blockers are recorded above.
 
 
-## Current hardening branch — automatic cloud backup and diagnostic history
+## Historical implementation branch — automatic cloud backup and diagnostic history
 
 **Branch:** `feature/automatic-cloud-sync`  
 **Latest implementation source at this update:** `1fa1557b8c593689596703c14e9879d75cd860c6`  
