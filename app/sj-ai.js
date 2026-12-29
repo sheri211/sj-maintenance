@@ -5,6 +5,7 @@
 (()=>{
 const KB=window.SJKnowledge;
 const TECHNICAL_RETRIEVAL=window.SJTechnicalRetrieval||null;
+const DIAGNOSTIC_TRIAGE=window.SJDiagnosticTriage||null;
 const LEVEL={stop:["bad","ادامه رانندگی را متوقف کن"],soon:["warn","به‌زودی بررسی شود"],plan:["ok","نگهداری و آگاهی"]};
 const CFG_KEY="sj-ai-config-v1";
 
@@ -112,13 +113,26 @@ function answer(question,vehicleId){
   entry:best?best.entry:null,
   confidence:!best?"":best.score>=11?"بالا":best.score>=7?"متوسط":"کم",
   related:hits.slice(1,4).map(h=>h.entry),
-  technicalEvidence:technicalKnowledge(question,vehicleId)
+  technicalEvidence:technicalKnowledge(question,vehicleId),
+  diagnosticTriage:DIAGNOSTIC_TRIAGE?DIAGNOSTIC_TRIAGE.assess(question,storedDiagnosticSessions(vehicleId)):[]
  };
 }
 
 const list=items=>"<ul>"+items.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+function renderSafetyAssessment(items){
+ if(!Array.isArray(items)||!items.length)return "";
+ const isEnglish=typeof language!=="undefined"&&language==="en";
+ const rows=items.map(item=>{
+  const title=isEnglish?item.title_en:item.title_fa;
+  const action=isEnglish?item.action_en:item.action_fa;
+  const provenance=item.historical?(isEnglish?"Historical stored session; not a current ECU reading.":"ثبت‌شده در جلسه قبلی؛ وضعیت فعلی ECU نیست."):(isEnglish?"Code typed by the user; active ECU status is not confirmed.":"کد واردشده در پرسش؛ فعال بودن آن در ECU تأیید نشده است.");
+  const level=item.severity==="stop"?"bad":"warn";
+  return '<li><strong>'+esc(title)+'</strong><div class="alert '+level+'">'+esc(action)+'</div><small class="muted">'+esc(provenance)+(item.code?" · "+esc(item.code):"")+(item.capturedAt?" · "+esc(item.capturedAt):"")+'</small></li>';
+ }).join("");
+ return '<section class="src"><strong>'+(isEnglish?"Deterministic safety triage":"ارزیابی ایمنی و اولویت بررسی")+'</strong><ul>'+rows+'</ul><p class="muted">'+(isEnglish?"This is a safety triage aid, not a diagnosis or proof of a currently active fault.":"این ارزیابی فقط برای اولویت‌بندی ایمنی است؛ تشخیص قطعی یا اثبات فعال بودن خطا نیست.")+'</p></section>';
+}
 function renderAnswer(a){
- let html="";
+ let html=renderSafetyAssessment(a.diagnosticTriage);
  for(const c of a.codes)html+='<h3>'+esc(c.code)+(c.title?" · "+esc(c.title):"")+'</h3><p>سیستم: '+c.system+' · '+(c.generic?"کد استاندارد عمومی":"کد اختصاصی سازنده؛ معنی دقیق آن فقط از منبع همان خودرو معلوم می‌شود")+'</p>';
  if(a.entry){
   const e=a.entry,level=LEVEL[e.level];
@@ -246,7 +260,7 @@ async function ask(question){
    const knowledge=[...technical,...editorial].slice(0,5);
    const result=await SJLocalAI.chat({model:cfg.localModel,question,vehicle:vehicleContext(vehicleId),knowledge,diagnosticCodes:await enrichDtcEvidence([...(offline.codes||[]),...sessionCodes]),diagnosticSessions:recordedSessions,history:history.slice(-6),language});
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
-   const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
+   const safety=(offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"")+renderSafetyAssessment(offline.diagnosticTriage);
    const sources=(result.evidence||[]).map(x=>{
     const p=x.provenance||{};
     const details=[x.source,x.verification,p.publisher,p.revision?( "نسخه "+p.revision):"",p.record_type,p.market_scope,p.generation,p.platform_code,p.engine_code,p.transmission_code,p.ecu_module,p.vehicle_fitment,p.source_url].filter(Boolean);
@@ -266,7 +280,7 @@ async function ask(question){
   try{
    const result=await askOnline(question,vehicleId,offline,recordedSessions);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
-   const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
+   const safety=(offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"")+renderSafetyAssessment(offline.diagnosticTriage);
    const evidence=(result.diagnosticEvidence||[]).map(x=>'<li><strong>'+esc(x.code)+'</strong> · '+esc(x.title||"شرح کد در دسترس نیست")+' · '+esc(x.source)+' · '+esc(x.verification)+'</li>').join("");
    const sessionEvidence=(result.diagnosticSessions||[]).map((s,i)=>'<li>جلسه '+(i+1)+' · '+esc(s.startedAt||"زمان نامشخص")+' · وضعیت: '+esc(s.status||"unknown")+' · کدهای ثبت‌شده: '+esc((s.dtcCodes||[]).join(", ")||"ندارد")+' · نمونه‌های تاریخی: '+esc((s.liveSamples||[]).length)+'</li>').join("");
    const inspectionEvidence=(result.inspectionEvidence||[]).map((record,i)=>'<li>بازرسی '+(i+1)+' · '+esc(record.date||"تاریخ نامشخص")+' · '+esc(record.km||"کیلومتر نامشخص")+' · '+(record.checks||[]).map(check=>esc(check.item)+": "+esc(check.status)).join("، ")+'</li>').join("");

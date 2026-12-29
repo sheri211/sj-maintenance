@@ -190,6 +190,9 @@
       "Inspection entries are user-recorded checklist states, not independent measurements or OEM-confirmed findings. Do not treat a checklist label as a technician's verified diagnosis. Free-form inspection notes are intentionally excluded.",
       "Do not invent torque values, fluid capacities, fluid approvals, wiring pinouts, fuse ratings, OEM intervals, part numbers or measured values.",
       "Separate confirmed observations, source-backed facts and ranked hypotheses. State evidence for and against each hypothesis.",
+      "Use a disciplined diagnostic report: (1) vehicle/configuration applicability, (2) confirmed observations with timestamps and whether historical, (3) DTC meaning and limits, (4) ranked hypotheses with supporting and missing evidence, (5) safest next test with tool and preconditions, (6) stop-driving criteria. Never expose private chain-of-thought; provide concise evidence-based conclusions.",
+      "For every numeric live-data value, include PID name, unit, capture time and session status. Compare against a threshold only when a source for the exact vehicle/configuration is supplied; otherwise describe the value without claiming it is out of OEM specification.",
+      "When multiple DTCs are present, group by system and identify possible shared power, ground, communication or environmental causes only as hypotheses. Do not infer causation from code order.",
       "Give the next safest test, required tool and safety preconditions. For brakes, steering, SRS/airbags and high voltage, recommend qualified-technician procedures.",
       "If exact vehicle applicability or reliable evidence is missing, clearly abstain and say what exact information/source is needed.",
       "Do not present a confidence percentage. Explain whether applicability is exact, partial or not verified.",
@@ -197,7 +200,7 @@
     ].join("\n");
     const context = {
       active_vehicle: vehicle,
-      vehicle_record_note: vehicle ? "Only the fields shown are confirmed by the local vehicle profile; blank fields are unknown. Inspection entries are user-recorded checklist states, not independent measurements." : "No active vehicle has been selected.",
+      vehicle_record_note: vehicle ? "Vehicle profile fields are user-entered or imported and are not independently OEM-verified; blank fields are unknown. Inspection entries are user-recorded checklist states, not independent measurements." : "No active vehicle has been selected.",
       retrieved_knowledge: evidence,
       diagnostic_codes: diagnosticCodes,
       recorded_diagnostic_sessions: diagnosticSessions,
