@@ -110,6 +110,8 @@ test("sends grounded context only to the loopback Ollama chat endpoint", async (
   assert.match(joined, /ترمزها/);
   assert.match(joined, /repair/);
   assert.match(joined, /user-recorded checklist states/);
+  assert.match(joined, /Vehicle profile fields are user-entered or imported and are not independently OEM-verified/);
+  assert.doesNotMatch(joined, /Only the fields shown are confirmed by the local vehicle profile/);
   assert.match(joined, /editorial-general-not-OEM/);
   assert.match(joined, /general; market unspecified/);
   assert.match(joined, /not vehicle-specific/);

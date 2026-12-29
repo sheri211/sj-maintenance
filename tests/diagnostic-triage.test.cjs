@@ -10,7 +10,7 @@ function load() {
 }
 test("prioritizes engine oil pressure and over-temperature safety codes", () => {
   const result = load().assess("قرائت خطا P0700 و P0524 و P0217", []);
-  assert.deepEqual(result.map(x => x.code), ["P0524", "P0217", "P0700"]);
+  assert.deepEqual(Array.from(result, x => x.code), ["P0524", "P0217", "P0700"]);
   assert.equal(result[0].severity, "stop");
   assert.equal(result[0].historical, false);
 });
@@ -25,5 +25,5 @@ test("a code typed by the user is not incorrectly downgraded by an older session
   assert.equal(result[0].historical, false);
 });
 test("does not invent a diagnosis for unsupported codes or arbitrary text", () => {
-  assert.deepEqual(load().assess("P0301 U0100 no codes", []), []);
+  assert.equal(load().assess("P0301 U0100 no codes", []).length, 0);
 });
