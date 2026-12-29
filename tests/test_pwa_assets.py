@@ -37,6 +37,14 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn("sj-diagnostic-triage.js", FILES)
         self.assertIn("sj-reminders.js", FILES)
 
+    def test_ownership_costs_module_is_loaded_cached_and_packaged(self):
+        html = (APP / "index.html").read_text(encoding="utf-8")
+        sw = (APP / "sw.js").read_text(encoding="utf-8")
+        self.assertIn('src="sj-costs.js"', html)
+        self.assertIn('"./sj-costs.js"', sw)
+        from scripts.prepare_web_assets import FILES
+        self.assertIn("sj-costs.js", FILES)
+
     def test_service_worker_caches_only_app_shell_and_skips_api(self):
         sw = (APP / "sw.js").read_text(encoding="utf-8")
         for path in ('"./index.html"', '"./styles.css"', '"./app.js"', '"./manifest.webmanifest"', '"./icon.webp"'):
