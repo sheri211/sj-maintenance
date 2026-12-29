@@ -1,28 +1,44 @@
 # SJ Maintenance — Project Status
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Default branch:** `main`  
-**Current main commit:** `5fff7b3476796e00ec3c5b1c8bc86352250cc5a8`  
-**Merged development source:** `claude/v2-platform` at `20edbcd009f6d7a70edca28f6a8cc14ae5719134`  
-**Promotion PR:** [#2 — merged](https://github.com/sheri211/sj-maintenance/pull/2)  
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91)
+**Verified main commit:** `399698edd802b68b60deb69f361759083e87bb6c`  
+**Working branch:** `feature/automotive-ai-core`  
+**Verified feature HEAD:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
+**Promotion PR:** [#12 — open, not merged](https://github.com/sheri211/sj-maintenance/pull/12)  
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157)
 
-> The cross-platform foundation is merged into `main`. The current automotive AI and UI hardening is on the open feature PR #12. Preview 91 is a complete multi-platform **pre-release** build for evaluation; it is **not the final production release**. The remaining gates below are real blockers, not cosmetic tasks.
+> Preview 157 is a published multi-platform **pre-release**. It is not a stable, commercially signed, OEM-certified or production-approved release. The feature branch remains separate from `main`; no merge has been performed.
 
-## Latest feature-branch build — Preview 91
+## Latest feature-branch build — Preview 157
 
-- Working branch: `feature/automotive-ai-core`.
-- PR #12: https://github.com/sheri211/sj-maintenance/pull/12 (open; not merged).
-- Release target: `0ae4941f603cad772a798073ea632e883cb22e6f`.
-- [Preview 91 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91).
-- [Platform Preview workflow #91](https://github.com/sheri211/sj-maintenance/actions/runs/52296594652) — all jobs passed: common tests + Chromium E2E, Android APK, Windows, macOS and Linux Electron packages, iOS unsigned IPA + simulator test, and publication.
-- [Automotive AI quality gate #36](https://github.com/sheri211/sj-maintenance/actions/runs/52296603675), [PWA #113](https://github.com/sheri211/sj-maintenance/actions/runs/52296603704) and [CodeQL #96](https://github.com/sheri211/sj-maintenance/actions/runs/52296603668) passed on the release target.
-- The release contains Android, Windows Setup/Portable, macOS DMG, Linux DEB/AppImage, iOS unsigned IPA, Web PWA ZIP and SHA256SUMS.
-- Release signing is not production-ready: Android used the temporary Android Debug key, Windows executables are unsigned, macOS notarization was skipped, and the iOS IPA is unsigned.
-- The EPA bulk endpoint returned HTTP 503 during release packaging. The app must show the EPA catalog as unavailable when the data pack is absent; the workflow did not fabricate EPA data.
+- Release source: `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
+- [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157).
+- [Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully. All seven jobs passed: common tests, Android, Linux desktop, iOS simulator/package, macOS desktop, Windows desktop and publication.
+- [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) passed.
+- [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) passed.
+- The published release contains Windows Setup and Portable executables, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
+- The deterministic diagnostic safety triage module is included in the offline app shell and PWA cache; regression tests cover selected oil-pressure, over-temperature, transmission and system-voltage DTC handling, historical-code provenance and unsupported-code behavior.
+- The local AI diagnostic protocol now requires vehicle applicability, evidence/provenance, cautious hypotheses, safe next tests and stop-driving criteria. This is prompt/context and deterministic safety logic; it does not retrain model weights or prove diagnostic accuracy on real vehicles.
+- User-entered vehicle profile specifications are explicitly treated as unverified unless independently sourced. They must not be presented as OEM-confirmed values.
 
-The current working source is therefore ahead of `main`; it must not be represented as already merged or stable.
+### Release and validation limitations
+
+- The release is a **pre-release**, not a stable or commercial production release.
+- Android signing must be checked against the owner-controlled permanent release keystore before update-safe distribution; a temporary debug signature is not a production signing identity.
+- Windows packages are not represented as commercially code-signed; macOS notarization and iOS distribution signing remain separate release requirements. The iOS IPA is explicitly unsigned.
+- CI tests and simulator runs do not establish physical ELM327/vehicle compatibility. No physical adapter/vehicle validation is claimed.
+- The CodeQL workflow has a known Android NHTSA HTTPS certificate-pinning warning; HTTPS-only transport, host allowlisting, redirect restrictions and response caps do not replace certificate pinning or an independent security review.
+- OEM repair manuals, wiring diagrams, torque specifications, verified parts fitment and global VIN-specific configuration are not comprehensively licensed or present.
+- Production Supabase deployment, end-to-end encryption of cloud backup payloads, and real two-device operational validation are not established.
+- No production penetration test, legal/license sign-off or complete automotive diagnostic certification is claimed.
+
+The current working source is ahead of `main`; it must not be represented as already merged or stable.
+
+## Downloadable artifacts
+
+See [Preview 157 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) and [installation instructions](INSTALLATION.md). The release includes Windows Setup/Portable, Android APK, unsigned iOS IPA, macOS DMG, Linux DEB/AppImage, Web PWA ZIP and SHA256SUMS.
 
 ## Promotion and CI evidence
 

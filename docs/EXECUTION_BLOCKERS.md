@@ -1,9 +1,9 @@
 # SJ Maintenance — Owner-Controlled Blockers Registry
 
-**Last updated:** 2026-12-28  
+**Last updated:** 2026-12-29  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Working branch:** `feature/automotive-ai-core`  
-**Verified implementation HEAD before this registry update:** `3a70c3cbbb9ce327f7ca237dcf1ff4027a6d2965`  
+**Verified implementation HEAD:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`  
 **Associated PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged
 
 ## Purpose and rules

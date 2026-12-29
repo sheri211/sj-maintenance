@@ -11,20 +11,21 @@ This file is the source of truth for what the current repository actually does. 
 - **Released:** passed product release gates and is shipped as a supported capability.
 - **Planned / Not implemented:** target only.
 
-## Current release baseline — Preview 91
+## Current release baseline — Preview 157
 
-**Branch:** `feature/automotive-ai-core` · **PR:** #12 (open, not merged) · **Release:** [preview-91](https://github.com/sheri211/sj-maintenance/releases/tag/preview-91) · **Release target:** `0ae4941f603cad772a798073ea632e883cb22e6`.
+**Branch:** `feature/automotive-ai-core` · **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) (open, not merged) · **Release:** [preview-157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157) · **Release target:** `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
 
-The multi-platform preview workflow #91 passed all jobs, including Chromium E2E, Android APK, Windows/macOS/Linux Electron packaging, iOS unsigned IPA and simulator smoke test, and GitHub pre-release publication. Automotive AI quality gate #36, PWA #113 and CodeQL #96 also passed on that release target. This is CI evidence, not proof of production readiness or real-vehicle diagnostics.
+[Platform Preview workflow #157](https://github.com/sheri211/sj-maintenance/actions/runs/52481252563) completed successfully with all seven jobs: common tests, Android, Linux desktop, iOS, macOS desktop, Windows desktop and publication. [Automotive AI quality gate #163](https://github.com/sheri211/sj-maintenance/actions/runs/52481252528) and [Web PWA build #200](https://github.com/sheri211/sj-maintenance/actions/runs/52481252543) also passed. This is CI/build evidence, not proof of production readiness or real-vehicle diagnostics.
 
 | Preview artifact | Verified state | Distribution limitation |
 |---|---|---|
-| Android APK | Built, signature-verified and released | Temporary Android Debug certificate; not update-safe against an install signed by another key |
-| Windows Setup / Portable | Built and released | Unsigned; Windows SmartScreen may warn |
-| macOS DMG | Built and released | Notarization skipped; Gatekeeper may warn |
-| Linux DEB / AppImage | Built and released | Linux Electron launch/storage E2E was skipped in workflow |
-| iOS IPA | Built and released; simulator workflow passed | Unsigned; not a normal App Store/TestFlight package |
-| Web PWA ZIP | Built and released | Requires HTTPS hosting for installable PWA behavior |
+| Android APK | Built and published | Confirm owner-controlled persistent signing before update-safe distribution |
+| Windows Setup / Portable | Built and published | Commercial code signing is not established |
+| macOS DMG | Built and published | Notarization is not established |
+| Linux DEB / AppImage | Built and published | Package build success does not replace independent installation testing on target distributions |
+| iOS IPA | Built and published | Explicitly unsigned; not App Store/TestFlight-ready |
+| Web PWA ZIP | Built and published | Installable PWA behavior requires HTTPS hosting |
+| SHA256SUMS | Published | Verify downloaded artifacts against the manifest |
 
 **Current development baseline**
 
@@ -61,6 +62,7 @@ The multi-platform preview workflow #91 passed all jobs, including Chromium E2E,
 | CAN FD / DoIP / J2534 | Not supported as a released feature | Requires native adapters, compatible hardware and tests |
 | ECU programming/coding | Not supported as universal feature | Requires licensed OEM flows, VCI and recovery safety |
 | iOS / Desktop / Linux | Preview 91 successfully packaged Windows/macOS/Linux Electron and iOS Swift/WKWebView shells; Windows/macOS desktop E2E, iOS simulator smoke and packaging gates passed | Windows unsigned; macOS notarization skipped; iOS IPA unsigned; Linux desktop-launch test skipped; no Bluetooth/OBD on these platforms |
+| Deterministic diagnostic safety triage | Implemented and CI-tested for selected DTCs P0217, P0218, P0524, P0700, P0562 and P0563; distinguishes historical saved-session codes from current/user-entered observations | Limited ruleset, not a complete DTC database or a confirmed diagnosis; no physical vehicle validation; exact OEM procedures/specifications still require authoritative vehicle-specific sources |
 | AI diagnostic assistant | Deterministic offline guidance plus optional cloud gateway; desktop-local Ollama model discovery/chat, restricted Electron IPC, vehicle/service/generic-DTC evidence context and local-only model policy are CI-tested in Preview 91 | Ollama weights are user-installed; Modelfile is not fine-tuning; no streaming/cancellation/resource preflight; local mode only on desktop; generic DTC/editorial data are not OEM-complete; no physical validation or full independent automotive evaluation |
 | Automotive AI knowledge pipeline | Existing pinned VehiclesDB, ODbL vehicle-makes-models, OBDex and US government bundles; new local retrieval passes selected vehicle context and exact generic DTC records to Ollama | No full global service manual, wiring/torque/parts corpus or universal VIN fitment; commercial/OEM sources require contracts; applicability coverage is not complete |
 | UI/UX refresh | `feature/automotive-ai-core` adds flatter global surfaces and compact AI local-model controls | This is an initial visual cleanup, not yet a complete screen-by-screen redesign across every module/platform |
