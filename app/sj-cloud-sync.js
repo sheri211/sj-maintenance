@@ -64,7 +64,19 @@
       if (typeof fn !== "function") throw new TypeError(name + " must be a function");
     }
 
-    const localHash = fingerprint(localData);
+    // Capture one immutable JSON snapshot before the first await. Callers may mutate
+    // their live application state while network requests are pending; hashing one
+    // value and uploading another would create a false synchronization baseline.
+    let localSnapshot;
+    try {
+      localSnapshot = JSON.parse(JSON.stringify(localData));
+    } catch (error) {
+      throw new TypeError("localData must be JSON-serializable: " + error.message);
+    }
+    if (!localSnapshot || typeof localSnapshot !== "object" || Array.isArray(localSnapshot)) {
+      throw new TypeError("localData must serialize to a JSON object");
+    }
+    const localHash = fingerprint(localSnapshot);
     const baseline = await loadBaseline(userId) || null;
     const remote = await readRemote(userId);
 
@@ -74,14 +86,14 @@
 
     if (!baseline) {
       if (!remote) {
-        const inserted = await insertRemote(userId, localData);
+        const inserted = await insertRemote(userId, localSnapshot);
         if (!validRemote(inserted)) {
           onStatus("conflict", "A different device created the first cloud backup at the same time.");
           return { state: "conflict", reason: "initial-insert-race" };
         }
         await saveBaseline(userId, {
           updatedAt: inserted.updated_at,
-          localFingerprint: fingerprint(localData)
+          localFingerprint: localHash
         });
         onStatus("uploaded", "Initial device backup uploaded.");
         return { state: "uploaded", updatedAt: inserted.updated_at };
@@ -134,7 +146,7 @@
     }
 
     if (localChanged) {
-      const updated = await updateRemote(userId, baseline.updatedAt, localData);
+      const updated = await updateRemote(userId, baseline.updatedAt, localSnapshot);
       if (!validRemote(updated)) {
         onStatus("conflict", "The cloud changed during upload. No data was overwritten; synchronization will retry.");
         return { state: "conflict", reason: "compare-and-swap-race" };

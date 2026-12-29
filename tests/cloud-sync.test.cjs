@@ -41,6 +41,35 @@ test("fingerprint ignores object property ordering", () => {
   assert.equal(fingerprint({ b: 2, a: 1 }), fingerprint({ a: 1, b: 2 }));
 });
 
+test("sync uploads the immutable local snapshot captured before asynchronous reads", async () => {
+  const original = vehicleData("MVM", "315");
+  let uploaded = null;
+  let releaseRead;
+  const readGate = new Promise(resolve => { releaseRead = resolve; });
+  const running = synchronize({
+    userId: "user-1",
+    localData: original,
+    loadBaseline: async () => null,
+    saveBaseline: async () => {},
+    readRemote: async () => {
+      original.vehicles[0].model = "MUTATED-WHILE-WAITING";
+      await readGate;
+      return null;
+    },
+    insertRemote: async (_userId, payload) => {
+      uploaded = payload;
+      return { payload, updated_at: "2026-01-01T00:00:00.000Z" };
+    },
+    updateRemote: async () => { throw new Error("unexpected update"); },
+    applyRemote: async () => { throw new Error("unexpected restore"); }
+  });
+  releaseRead();
+  const result = await running;
+  assert.equal(result.state, "uploaded");
+  assert.equal(uploaded.vehicles[0].model, "315");
+  assert.equal(original.vehicles[0].model, "MUTATED-WHILE-WAITING");
+});
+
 test("first device creates the initial cloud backup", async () => {
   const h = makeHarness({ local: vehicleData(), remote: null });
   const result = await h.run();
