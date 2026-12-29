@@ -97,6 +97,31 @@ await tab("dashboard");
 assert.match(await page.textContent("#insights"), /از موعد گذشته/);
 step("overdue reminder appears on the dashboard");
 
+await page.click("#addReminderBtn");
+await page.selectOption("#reminderForm [name=vehicleId]", vehicleId);
+await page.fill("#reminderForm [name=title]", "فیلتر هوا");
+await page.fill("#reminderForm [name=dueDate]", "2027-01-15");
+await page.fill("#reminderForm [name=dueKm]", "50000");
+await page.fill("#reminderForm [name=intervalDays]", "180");
+await page.fill("#reminderForm [name=intervalKm]", "10000");
+await submit("#reminderForm");
+let recurrenceData = await stored();
+const recurringSource = recurrenceData.reminders.find(x => x.title === "فیلتر هوا");
+assert.ok(recurringSource, "recurring reminder is saved");
+await page.locator(`[data-toggle-reminder="${recurringSource.id}"]`).click();
+recurrenceData = await stored();
+const nextOccurrence = recurrenceData.reminders.find(x => x.parentReminderId === recurringSource.id);
+assert.ok(nextOccurrence, "completing a recurring reminder creates the next occurrence");
+const expectedDate = await page.evaluate(() => { const d = new Date(window.SJUI.today() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 180); return d.toISOString().slice(0, 10); });
+assert.equal(nextOccurrence.dueDate, expectedDate);
+assert.equal(Number(nextOccurrence.dueKm), 51000, "next kilometre target is based on the latest saved odometer plus the interval");
+assert.equal(nextOccurrence.intervalDays, 180);
+assert.equal(nextOccurrence.intervalKm, 10000);
+await page.locator(`[data-toggle-reminder="${recurringSource.id}"]`).click();
+await page.locator(`[data-toggle-reminder="${recurringSource.id}"]`).click();
+assert.equal((await stored()).reminders.filter(x => x.parentReminderId === recurringSource.id).length, 1, "reopening and completing the same reminder does not duplicate its next occurrence");
+step("recurring date-and-odometer reminders generate exactly one persisted next occurrence");
+
 await tab("fuel");
 for (const [km, litres] of [["42000", "40"], ["42500", "35"]]) {
   await page.click("#addFuelBtn");
