@@ -30,8 +30,5 @@ test("does not invent a diagnosis for unsupported codes or arbitrary text", () =
 
 const aiSource = fs.readFileSync(require("node:path").join(__dirname, "../app/sj-ai.js"), "utf8");
 test("historical safety triage is treated as answer evidence", () => {
-  assert.match(
-    aiSource,
-    "}else if(!a.codes.length&&!(a.technicalEvidence||[]).length&&!(a.diagnosticTriage||[]).length){"
-  );
+  assert.ok(aiSource.includes("}else if(!a.codes.length&&!(a.technicalEvidence||[]).length&&!(a.diagnosticTriage||[]).length){"));
 });
