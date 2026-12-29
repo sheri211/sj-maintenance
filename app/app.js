@@ -232,15 +232,15 @@ function dbHealth(){
    const d=JSON.parse(SJBridge.status());let label="";
    if(SJBridge.dataManifest){
     const m=JSON.parse(SJBridge.dataManifest());
-    if(m.vehiclesdb&&m.obdex)label=Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" مدل مرجع · "+Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" کد خطای عمومی";
-    if(m.epa)label+=m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+" نسخه EPA":" · EPA موقتاً در دسترس نیست";
+    if(m.vehiclesdb&&m.obdex)label=Number(m.vehiclesdb.models||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+tr(" مدل مرجع · "," reference models · ")+Number(m.obdex.dtc_records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+tr(" کد خطای عمومی"," generic fault codes");
+    if(m.epa)label+=m.epa.available?" · "+Number(m.epa.records||0).toLocaleString(language==="fa"?"fa-IR":"en-US")+tr(" نسخه EPA"," EPA configurations"):tr(" · EPA موقتاً در دسترس نیست"," · EPA temporarily unavailable");
    }
-   const engineState=d.database_installed?"دیتابیس نسل/موتور آماده":(d.database_installing?"دریافت دیتابیس فنی…":"دیتابیس نسل/موتور دریافت نشده");
+   const engineState=d.database_installed?tr("دیتابیس نسل/موتور آماده","Vehicle generation/engine database ready"):(d.database_installing?tr("دریافت دیتابیس فنی…","Downloading technical database…"):tr("دیتابیس نسل/موتور دریافت نشده","Vehicle generation/engine database not installed"));
    $("dbState").textContent="● "+engineState+(label?" · "+label:"");
    return;
   }
-  SJData.status().then(label=>$("dbState").textContent=label).catch(()=>fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?"● دیتابیس آماده":"● دیتابیس نصب نشده").catch(()=>$("dbState").textContent="● دیتابیس نصب نشده"));
- }catch(e){$("dbState").textContent="● خطا"}
+  SJData.status().then(label=>$("dbState").textContent=label).catch(()=>fetch("/api/health").then(r=>r.json()).then(d=>$("dbState").textContent=d.database_installed?tr("● دیتابیس آماده","● Database ready"):tr("● دیتابیس نصب نشده","● Database not installed")).catch(()=>$("dbState").textContent=tr("● دیتابیس نصب نشده","● Database not installed")));
+ }catch(e){$("dbState").textContent=tr("● خطا","● Error")}
 }
 window.SJRefreshStatus=()=>dbHealth();
 $("retryVehicleDb").onclick=()=>{
