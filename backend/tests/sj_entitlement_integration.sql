@@ -1,5 +1,5 @@
 -- Entitlement authorization integration test. Run after migrations 001, 002, 003 and 004.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 begin;
 
 -- Create a real tenant using the authenticated owner flow and retain its ID
