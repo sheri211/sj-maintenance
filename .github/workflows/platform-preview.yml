@@ -239,6 +239,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          (cd out && sha256sum * > SHA256SUMS.txt)
-          gh release create "preview-${{ github.run_number }}" out/* --prerelease --target "$GITHUB_SHA" \
+          find out -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > out/SHA256SUMS.txt
+          mapfile -d '' assets < <(find out -type f -print0 | sort -z)
+          gh release create "preview-${{ github.run_number }}" "${assets[@]}" --prerelease --target "$GITHUB_SHA" \
             --title "SJ Maintenance 1.5.0 preview ${{ github.run_number }}" --notes-file docs/DOWNLOADS.md
