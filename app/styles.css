@@ -288,3 +288,16 @@ input:not([type=file]):not([type=checkbox]),select,textarea { min-height: 44px; 
 :root[data-theme="dark"] .primary {
   color: #171a17;
 }
+
+/* Final component-level overrides: the responsive rules above must not shrink controls. */
+body :where(button,a[href],label,small,th,td,.badge,.muted,.nav-group>span,.bottom .tab,.chip,.vehicle-context>span) {
+  font-size: max(12px, 1em) !important;
+}
+button, a[href], input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea, .chip {
+  min-height: 44px !important;
+}
+button, .chip { min-width: 44px !important; }
+.icon-btn, #language { min-width: 44px !important; min-height: 44px !important; height: 44px !important; font-size: 12px !important; }
+.vehicle-context select { min-height: 44px !important; }
+.search button:not(.primary):not(.ghost) { min-height: 44px !important; }
+:root[data-theme="dark"] .primary { color: #171a17 !important; }
