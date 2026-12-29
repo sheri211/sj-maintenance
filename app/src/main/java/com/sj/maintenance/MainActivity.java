@@ -156,6 +156,7 @@ public class MainActivity extends Activity {
     private static final String STORE_ALIAS = "sj_maintenance_local_data_v1";
     private File secureDataFile() { return new File(getFilesDir(), "sj-user-data.enc"); }
     private File aiTokenFile() { return new File(getFilesDir(), "sj-ai-token.enc"); }
+    private File apiSecretsFile() { return new File(getFilesDir(), "sj-api-secrets.enc"); }
     private SecretKey getStorageKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
         if (!ks.containsAlias(STORE_ALIAS)) {
@@ -800,6 +801,36 @@ public class MainActivity extends Activity {
                 o.put("data", token);
             } catch (Exception e) { resultPut(o, "ok", false); }
             return o.toString();
+        }
+        @JavascriptInterface public boolean secureApiSecretsSave(String content) {
+            try {
+                if (content == null || content.isEmpty() || "{}".equals(content)) { File file=apiSecretsFile(); return !file.exists() || file.delete(); }
+                if (content.length() > 64 * 1024) return false;
+                JSONObject parsed = new JSONObject(content);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, getStorageKey());
+                byte[] encrypted = cipher.doFinal(parsed.toString().getBytes("UTF-8"));
+                File target=apiSecretsFile(), temporary=new File(getFilesDir(),"sj-api-secrets.enc.tmp");
+                try(FileOutputStream out=new FileOutputStream(temporary)){out.write(cipher.getIV());out.write(encrypted);out.getFD().sync();}
+                if(target.exists()&&!target.delete()){temporary.delete();return false;}
+                if(!temporary.renameTo(target)){temporary.delete();return false;}
+                return true;
+            } catch(Exception e){return false;}
+        }
+        @JavascriptInterface public String secureApiSecretsLoad() {
+            JSONObject result=new JSONObject();
+            try {
+                File file=apiSecretsFile(); String data="{}";
+                if(file.isFile()){
+                    if(file.length()<13||file.length()>80*1024)throw new Exception("Invalid encrypted API secret file");
+                    byte[] all=new byte[(int)file.length()];
+                    try(java.io.DataInputStream in=new java.io.DataInputStream(new FileInputStream(file))){in.readFully(all);}
+                    Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+                    cipher.init(Cipher.DECRYPT_MODE,getStorageKey(),new GCMParameterSpec(128,java.util.Arrays.copyOfRange(all,0,12)));
+                    data=new String(cipher.doFinal(java.util.Arrays.copyOfRange(all,12,all.length)),"UTF-8");new JSONObject(data);
+                }
+                result.put("ok",true);result.put("data",data);
+            } catch(Exception e){resultPut(result,"ok",false);resultPut(result,"error","Secure API secret storage unavailable");}
+            return result.toString();
         }
         @JavascriptInterface public String secureLoad() {
             JSONObject o=new JSONObject(); try { o.put("ok",true); o.put("data",readEncryptedData()); }

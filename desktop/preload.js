@@ -8,6 +8,7 @@ if (ipcRenderer.sendSync("sj:secure")) {
     loadSession: () => ipcRenderer.sendSync("sj:session-load"),
     saveSession: text => ipcRenderer.sendSync("sj:session-save", text),
   });
+  contextBridge.exposeInMainWorld("SJApiSecrets", { load: () => ipcRenderer.sendSync("sj:api-secrets-load"), save: text => ipcRenderer.sendSync("sj:api-secrets-save", text) });
   contextBridge.exposeInMainWorld("SJSessionStore", {
     load: () => ipcRenderer.sendSync("sj:session-load"),
     save: text => ipcRenderer.sendSync("sj:session-save", text),

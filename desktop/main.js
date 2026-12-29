@@ -14,6 +14,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: "sj", privileges: { standard: tr
 
 const dataFile = () => path.join(app.getPath("userData"), "sj-data.enc");
 const sessionFile = () => path.join(app.getPath("userData"), "sj-cloud-session.enc");
+const apiSecretsFile = () => path.join(app.getPath("userData"), "sj-api-secrets.enc");
 const trusted = event => Boolean(event.senderFrame?.url.startsWith(ORIGIN));
 
 /* Encryption key is held by the OS (DPAPI, Keychain, Secret Service). Without a real keyring we do not claim encryption. */
@@ -83,6 +84,27 @@ ipcMain.on("sj:session-save", (event, text) => {
   }
 });
 
+
+ipcMain.on("sj:api-secrets-load", event => {
+  try {
+    if (!trusted(event) || !encryptionAvailable()) throw new Error("secure API storage unavailable");
+    const file = apiSecretsFile();
+    const data = fs.existsSync(file) ? safeStorage.decryptString(fs.readFileSync(file)) : "{}";
+    event.returnValue = { ok: true, data };
+  } catch { event.returnValue = { ok: false, data: "", error: "مخزن امن کلیدهای API قابل خواندن نیست." }; }
+});
+ipcMain.on("sj:api-secrets-save", (event, text) => {
+  try {
+    if (!trusted(event) || typeof text !== "string" || Buffer.byteLength(text, "utf8") > 64 * 1024 || !encryptionAvailable()) throw new Error("rejected");
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid secret map");
+    const file = apiSecretsFile();
+    if (!Object.keys(parsed).length) { if (fs.existsSync(file)) fs.unlinkSync(file); event.returnValue = true; return; }
+    fs.writeFileSync(file + ".tmp", safeStorage.encryptString(text), { mode: 0o600 });
+    fs.renameSync(file + ".tmp", file);
+    event.returnValue = true;
+  } catch (error) { console.error("secure API secret save failed", error.message); event.returnValue = false; }
+});
 
 // Local automotive model service. The UI cannot choose an arbitrary host or URL:
 // this bridge is intentionally pinned to Ollama on the same machine.
