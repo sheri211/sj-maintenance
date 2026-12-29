@@ -485,3 +485,5 @@ button, .chip { min-width: 44px !important; }
   #dashboard>.metrics>.metric{padding:11px}
   #dashboard>.metrics>.metric span{font-size:12px}
 }
+
+:root[lang="en"] #dashboard>.metrics:before{content:"Quick overview"}
