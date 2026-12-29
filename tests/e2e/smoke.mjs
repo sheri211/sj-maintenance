@@ -32,11 +32,6 @@ page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
-assert.equal(await page.locator(".side .nav-section[open]").count(), 0, "secondary navigation starts collapsed");
-await tab("reminders");
-assert.equal(await page.locator("#reminders").evaluate(node => node.classList.contains("active")), true,
-  "expanding a secondary group must expose and open its page");
-step("collapsible secondary navigation opens nested pages");
 const tab = async id => {
   const target = page.locator('.side .tab[data-tab="' + id + '"]');
   const section = target.locator("xpath=ancestor::details[1]");
@@ -47,6 +42,12 @@ const tab = async id => {
 };
 const submit = form => page.click(`${form} button[type=submit]`);
 const step = name => console.log("ok -", name);
+
+assert.equal(await page.locator(".side .nav-section[open]").count(), 0, "secondary navigation starts collapsed");
+await tab("reminders");
+assert.equal(await page.locator("#reminders").evaluate(node => node.classList.contains("active")), true,
+  "expanding a secondary group must expose and open its page");
+step("collapsible secondary navigation opens nested pages");
 
 await tab("garage");
 await page.click("#addVehicleBtn");
