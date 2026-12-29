@@ -153,7 +153,7 @@
       }
       await saveBaseline(userId, {
         updatedAt: updated.updated_at,
-        localFingerprint: fingerprint(localData)
+        localFingerprint: localHash
       });
       onStatus("uploaded", "Local changes synchronized to the cloud.");
       return { state: "uploaded", updatedAt: updated.updated_at };
