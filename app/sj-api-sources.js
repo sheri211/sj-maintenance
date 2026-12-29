@@ -39,14 +39,14 @@ if(b.dataset.delete){if(!confirm("منبع و کلید ذخیره‌شده آن 
 if(b.dataset.test){b.disabled=true;say("در حال ارسال درخواست واقعی GET…");try{const {root,target}=check(row.baseUrl,row.path),secret=getSecrets()[row.id]||"";if(row.auth!=="none"&&!secret)throw Error("کلید API ثبت نشده است.");const headers={Accept:"application/json"};if(row.auth==="bearer")headers.Authorization="Bearer "+secret;if(row.auth==="x-api-key")headers["x-api-key"]=secret;if(row.auth==="custom")headers[row.headerName]=secret;await getJson(target,headers,1048576,10000,root.origin);write(data.map(x=>x.id===row.id?{...x,lastTest:new Date().toISOString()}:x));render();say("اتصال واقعی موفق بود و JSON معتبر دریافت شد؛ این نتیجه صحت یا مجوز داده را تأیید نمی‌کند.","ok")}catch(err){say("اتصال ناموفق: "+(err.name==="AbortError"?"مهلت درخواست تمام شد.":err.message||"خطای شبکه/CORS"),"bad")}finally{b.disabled=false}}});
 $("apiSearchBtn").addEventListener("click",async()=>{
  const query=$("apiSearchQuery").value.trim();if(query.length<2){say("عبارت جست‌وجو باید حداقل دو نویسه داشته باشد.","warn");return}
- const providers=rows().filter(x=>x.enabled);if(!providers.length){say("هیچ منبع فعالی ثبت نشده است.","warn");return}
+ const providers=rows().filter(x=>x.enabled).slice(0,3);if(!providers.length){say("هیچ منبع فعالی ثبت نشده است.","warn");return}
  latestResults=[];$("apiSearchResults").innerHTML="";let succeeded=0,failed=0;const button=$("apiSearchBtn");button.disabled=true;say("در حال جست‌وجوی واقعی در منابع فعال…");
  for(const row of providers){
   try{
    if(!row.path.includes("{{query}}"))throw Error("مسیر باید شامل {{query}} باشد.");
    const {root}=check(row.baseUrl,row.path),target=new URL(row.path.replace(/\{\{query\}\}/g,encodeURIComponent(query)),root);
    if(target.origin!==root.origin||target.protocol!=="https:")throw Error("مقصد درخواست نامعتبر است.");
-   const secret=getSecrets()[row.id]||"";if(row.auth!=="none"&&!secret)throw Error("کلید API ثبت نشده است.");
+   if(!["none","bearer","x-api-key","custom"].includes(row.auth))throw Error("روش احراز هویت معتبر نیست.");if(row.auth==="custom"&&!/^[A-Za-z0-9-]{1,64}$/.test(row.headerName||""))throw Error("نام هدر اختصاصی معتبر نیست.");const secret=getSecrets()[row.id]||"";if(row.auth!=="none"&&!secret)throw Error("کلید API ثبت نشده است.");
    const headers={Accept:"application/json"};if(row.auth==="bearer")headers.Authorization="Bearer "+secret;if(row.auth==="x-api-key")headers["x-api-key"]=secret;if(row.auth==="custom")headers[row.headerName]=secret;
    const {data:content,url:sourceUrl}=await getJson(target,headers,262144,15000,root.origin);
    latestResults.push({provider_id:row.id,provider:row.name,publisher:row.name,source_url:sourceUrl,retrieved_at:new Date().toISOString(),market_scope:row.market||"نامشخص",license_status:row.license?"شرایط استفاده توسط کاربر ثبت شده؛ مستقلاً تأیید نشده":"شرایط مجوز ثبت نشده",verification_state:"unverified-provider-data",content});succeeded++;
