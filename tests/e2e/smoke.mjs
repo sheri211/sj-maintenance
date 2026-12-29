@@ -39,6 +39,7 @@ assert.equal(await page.evaluate(() => document.activeElement?.classList.contain
 await page.keyboard.press("Enter");
 assert.equal(new URL(page.url()).hash, "#mainContent");
 step("keyboard skip link moves focus to the main content");
+await page.evaluate(() => document.activeElement?.blur());
 await page.emulateMedia({ reducedMotion: "reduce" });
 const motionDuration = await page.locator(".page.active").evaluate(el => getComputedStyle(el).animationDuration);
 assert.equal(motionDuration, "0s", "reduced-motion preference disables page animation");
@@ -237,7 +238,7 @@ await page.evaluate(() => window.SJUI.go("dashboard"));
 assert.match(await page.textContent("#insights"), /overdue/i, "dashboard insights are translated to English");
 assert.match(await page.locator("#dashboard .metrics").textContent(), /Registered vehicles/);
 assert.match(await page.textContent("#recent"), /Oil change/);
-assert.match(await page.textContent("#dbState"), /Technical database|Database ready/);
+assert.match(await page.textContent("#dbState"), /Vehicle generation\/engine database|Database ready/);
 await page.click("#language");
 assert.equal(await page.locator("html").getAttribute("lang"), "fa");
 assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
@@ -286,7 +287,7 @@ for (const width of [360, 390, 768, 1440]) {
   }
   await page.evaluate(() => window.SJUI.go("dashboard"));
   if (width === 360 || width === 390) {
-    await page.screenshot({ path: path.join(evidenceDir, `dashboard-mobile-${width}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(evidenceDir, `dashboard-mobile-${width}.png`), fullPage: false });
   }
 }
 step("every page fits 360px, 390px, 768px and 1440px viewports");
