@@ -165,6 +165,11 @@
       verification: cleanText(item.verification || "Generic OBD-II reference; not OEM-specific or a confirmed diagnosis", 240),
       interpretation_note: "A trouble-code description is not a confirmed diagnosis."
     }));
+    const externalSources=(Array.isArray(input.externalSources)?input.externalSources:[]).slice(0,3).map((item,index)=>{
+      let content="";try{content=typeof item.content==="string"?item.content:JSON.stringify(item.content||{});}catch{content="[unreadable provider payload]";}
+      const sourceUrl=String(item.source_url||"");
+      return {id:"external-api-"+(index+1),provider:cleanText(item.provider,120),publisher:cleanText(item.publisher||item.provider,120),source_url:sourceUrl.startsWith("https://")?cleanText(sourceUrl,500):"",retrieved_at:cleanText(item.retrieved_at,40),market_scope:cleanText(item.market_scope||"unknown",120),license_status:cleanText(item.license_status||"not recorded",180),verification_state:"unverified-provider-data",content:cleanText(content,12000)};
+    });
     const diagnosticSessions=safeDiagnosticSessions(input.diagnosticSessions);
     const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
       id: cleanText(item.id || "KB-" + (index + 1), 80),
@@ -203,6 +208,7 @@
       active_vehicle: vehicle,
       vehicle_record_note: vehicle ? "Vehicle profile fields are user-entered or imported and are not independently OEM-verified; blank fields are unknown. Inspection entries are user-recorded checklist states, not independent measurements." : "No active vehicle has been selected.",
       retrieved_knowledge: evidence,
+      external_api_sources: externalSources,
       diagnostic_codes: diagnosticCodes,
       recorded_diagnostic_sessions: diagnosticSessions,
       diagnostic_session_note: "Historical records for the selected vehicle only. Raw serial responses are excluded. They are not live measurements or proof of a currently active fault.",
@@ -264,6 +270,7 @@
           provenance: safeKnowledgeProvenance(x),
           technical_record: safeTechnicalRecord(x.technical_record)
         })),
+        ...externalSources.map(x=>({id:x.id,title:x.provider+" · external API record",source:x.publisher+" · "+x.source_url,verification:"Unverified provider data; market/fitment and licensing must be independently checked"})),
         ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(x => ({
           id: cleanText(x.code, 20), title: cleanText(x.title, 240),
           source: cleanText(x.source || "OBDex generic DTC reference", 240),
