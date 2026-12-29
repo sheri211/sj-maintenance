@@ -123,8 +123,31 @@ function renderInspectionRecord(x){
  const pills=checks.map(([key,state])=>'<span class="inspection-pill '+inspectionStates[state][1]+'">'+esc(inspectionLabels[key])+": "+esc(inspectionStates[state][0])+'</span>').join("");
  return '<article class="item"><div class="item-head"><div><h3>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+'</h3><p>'+esc(fmtDate(x.date)||"—")+' · کیلومتر: '+esc(x.odometer||"—")+'</p></div><button class="danger" data-delete-inspection="'+esc(x.id)+'">حذف</button></div><p><b>'+esc(summary)+'</b></p><div class="inspection-status-list">'+pills+'</div><p>'+esc(x.notes||"بدون توضیحات تکمیلی")+'</p></article>';
 }
+function renderDashboardInsights(){
+ const today=SJUI.today();
+ const overdue=data.reminders.filter(reminder=>{
+  if(reminder.done||!data.vehicles.some(vehicle=>vehicle.id===reminder.vehicleId))return false;
+  const dateOverdue=Boolean(reminder.dueDate)&&reminder.dueDate<today;
+  const dueKm=Number(reminder.dueKm);
+  const kmOverdue=Number.isFinite(dueKm)&&dueKm>0&&currentVehicleOdometer(reminder.vehicleId)>=dueKm;
+  return dateOverdue||kmOverdue;
+ });
+ const host=$("insights");
+ if(!host)return;
+ if(!overdue.length){host.innerHTML="";return}
+ const heading=language==="fa"?"یادآورهای سررسیدگذشته":"Overdue reminders";
+ const label=language==="fa"?"از موعد گذشته":"Overdue";
+ host.innerHTML='<div class="panel"><div class="section-head"><h2>'+esc(heading)+'</h2><strong>'+money(overdue.length)+'</strong></div>'+overdue.map(reminder=>{
+  const vehicle=data.vehicles.find(item=>item.id===reminder.vehicleId);
+  const reasons=[];
+  if(reminder.dueDate&&reminder.dueDate<today)reasons.push((language==="fa"?"تاریخ: ":"Date: ")+fmtDate(reminder.dueDate));
+  if(Number(reminder.dueKm)>0&&currentVehicleOdometer(reminder.vehicleId)>=Number(reminder.dueKm))reasons.push((language==="fa"?"کیلومتر: ":"Odometer: ")+money(reminder.dueKm));
+  return '<article class="item"><div class="item-head"><strong>'+esc(reminder.title)+'</strong><span class="chip">'+esc(label)+'</span></div><p>'+esc(vehicle?vehicle.make+" "+vehicle.model:"")+' · '+esc(reasons.join(" · "))+'</p></article>';
+ }).join("")+'</div>';
+}
 function renderAll(){
  normalizeSelectedVehicle();
+ renderDashboardInsights();
  $("mVehicles").textContent=money(data.vehicles.length);$("mServices").textContent=money(data.services.length);$("mReminders").textContent=money(data.reminders.filter(x=>!x.done).length);
  $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0));
  $("mInspections").textContent=money(data.inspections.length);
