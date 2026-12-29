@@ -66,7 +66,7 @@ function enhance(input){
   while(!(iso=toGregorian(+year.value,+month.value,d))&&d>28)d--;
   input.value=iso;day.value=d;
  };
- input.form.addEventListener("reset",()=>setTimeout(sync));
+ if(input.form)input.form.addEventListener("reset",()=>setTimeout(sync));
  pickers.push({sync});sync();
 }
 if(supported)document.querySelectorAll("input[type=date]").forEach(enhance);
