@@ -270,7 +270,7 @@
           provenance: safeKnowledgeProvenance(x),
           technical_record: safeTechnicalRecord(x.technical_record)
         })),
-        ...externalSources.map(x=>({id:x.id,title:x.provider+" · external API record",source:x.publisher+" · "+x.source_url,verification:"Unverified provider data; market/fitment and licensing must be independently checked"})),
+        ...(Array.isArray(input.externalSources)?input.externalSources:[]).slice(0,3).map((x,i)=>({id:"external-api-"+(i+1),title:cleanText(x.provider,120)+" · external API record",source:cleanText(x.publisher||x.provider,120)+" · "+cleanText(x.source_url,500),verification:"Unverified provider data; market/fitment and licensing must be independently checked"})),
         ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(x => ({
           id: cleanText(x.code, 20), title: cleanText(x.title, 240),
           source: cleanText(x.source || "OBDex generic DTC reference", 240),
