@@ -25,7 +25,8 @@ class VehicleDatabaseRetryTests(unittest.TestCase):
     def test_engine_database_status_is_not_inferred_from_vehicle_taxonomy_count(self):
         js = (ROOT / "app" / "app.js").read_text(encoding="utf-8")
         self.assertIn('const engineState=d.database_installed?', js)
-        self.assertIn('const engineState=d.database_installed?"دیتابیس نسل/موتور آماده"', js)
+        self.assertIn('const engineState=d.database_installed?tr("دیتابیس نسل/موتور آماده","Vehicle generation/engine database ready")', js)
+        self.assertIn('tr("دیتابیس نسل/موتور دریافت نشده","Vehicle generation/engine database not installed")', js)
 
 
 if __name__ == "__main__":
