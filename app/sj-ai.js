@@ -137,7 +137,7 @@ function renderAnswer(a){
  if(a.entry){
   const e=a.entry,level=LEVEL[e.level];
   html+='<h3>'+esc(e.title)+'</h3><div class="alert '+level[0]+'">'+level[1]+'</div><h4>علت‌های محتمل (رایج‌ترین اول)</h4>'+list(e.causes)+'<h4>چه چیزی را بررسی کنی</h4>'+list(e.checks)+'<p>'+esc(e.advice)+'</p>';
- }else if(!a.codes.length&&!(a.technicalEvidence||[]).length){
+ }else if(!a.codes.length&&!(a.technicalEvidence||[]).length&&!(a.diagnosticTriage||[]).length){
   html+='<p>در بانک دانش من مورد مطمئنی برای این پرسش پیدا نشد و حدس نمی‌زنم. لطفاً دقیق‌تر بگو: چه علامتی می‌بینی یا می‌شنوی، چه زمانی (سرد/گرم، ترمز، سرعت) و کدام چراغ روشن است؟</p>';
  }
  if(a.notes.length)html+='<h4>از پرونده خودروی تو</h4>'+list(a.notes);

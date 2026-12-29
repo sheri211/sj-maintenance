@@ -27,3 +27,11 @@ test("a code typed by the user is not incorrectly downgraded by an older session
 test("does not invent a diagnosis for unsupported codes or arbitrary text", () => {
   assert.equal(load().assess("P0301 U0100 no codes", []).length, 0);
 });
+
+const aiSource = fs.readFileSync(require("node:path").join(__dirname, "../app/sj-ai.js"), "utf8");
+test("historical safety triage is treated as answer evidence", () => {
+  assert.match(
+    aiSource,
+    /else if\\(!a\\.codes\\.length&&!\\(a\\.technicalEvidence\\|\\|\\[\\]\\)\\.length&&!\\(a\\.diagnosticTriage\\|\\|\\[\\]\\)\\.length\\)/
+  );
+});
