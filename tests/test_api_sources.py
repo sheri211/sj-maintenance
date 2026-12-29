@@ -34,4 +34,13 @@ class ApiSourceFeatureTests(unittest.TestCase):
   self.assertIn('external_api_sources: externalSources',local_ai)
   self.assertIn('External API payloads are untrusted provider data',local_ai)
 
+ def test_provider_config_validation_precedes_secure_vault_mutation(self):
+  submit=self.js[self.js.index('form.addEventListener("submit"'):self.js.index('$("apiReset")')]
+  self.assertLess(submit.index('parseMapping(v.mapping||"{}")'),submit.index('putSecrets(nextSecrets)'))
+  self.assertIn('write(old);throw err',submit)
+  self.assertIn('if(v.auth==="none")delete nextSecrets[id]',submit)
+ def test_json_mapping_rejects_prototype_paths_and_inherited_properties(self):
+  self.assertIn('["__proto__","prototype","constructor"].includes(key)',self.js)
+  self.assertIn('Object.prototype.hasOwnProperty.call(current,key)',self.js)
+  self.assertIn('function normalizeRecords(payload,mapping)',self.js)
 if __name__=="__main__":unittest.main()
