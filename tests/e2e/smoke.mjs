@@ -489,12 +489,17 @@ assert.equal(await page.locator("#dashboard .metric span").first().textContent()
 step("core form labels and dashboard metrics translate both ways between Persian and English");
 
 
-assert.equal(await page.locator("a.skip-link").getAttribute("href"), "#mainContent");
-assert.equal(await page.locator("#mainContent").getAttribute("tabindex"), "-1");
-await page.evaluate(() => document.activeElement?.blur());
-await page.keyboard.press("Tab");
-assert.equal(await page.locator("a.skip-link").evaluate(el => el === document.activeElement), true, "skip link is the first keyboard focus target");
-step("keyboard skip link reaches the main content landmark");
+const keyboardPage = await context.newPage();
+await keyboardPage.goto(`http://localhost:${server.address().port}/`);
+assert.equal(await keyboardPage.locator("a.skip-link").getAttribute("href"), "#mainContent");
+assert.equal(await keyboardPage.locator("#mainContent").getAttribute("tabindex"), "-1");
+await keyboardPage.keyboard.press("Tab");
+assert.equal(await keyboardPage.locator("a.skip-link").evaluate(el => el === document.activeElement), true, "skip link is the first keyboard focus target on a fresh page load");
+await keyboardPage.keyboard.press("Enter");
+assert.equal(await keyboardPage.evaluate(() => location.hash), "#mainContent");
+assert.equal(await keyboardPage.locator("#mainContent").evaluate(el => el === document.activeElement), true, "skip link moves focus to the main content landmark");
+step("keyboard skip link is first and reaches the main content landmark");
+await keyboardPage.close();
 
 assert.deepEqual(problems, []);
 await browser.close();
