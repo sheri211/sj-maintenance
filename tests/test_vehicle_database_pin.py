@@ -34,6 +34,16 @@ class VehicleDatabasePinTests(unittest.TestCase):
         self.assertIn('digest.update(("blob " + file.length() + "\\0")', self.android)
         self.assertIn("minimums = {200, 3000, 7000, 30000}", self.android)
 
+    def test_android_vehicle_database_download_is_https_host_pinned_and_redirect_free(self):
+        self.assertIn('"https".equalsIgnoreCase(databaseUrl.getProtocol())', self.android)
+        self.assertIn('"raw.githubusercontent.com".equalsIgnoreCase(databaseUrl.getHost())', self.android)
+        self.assertIn("databaseUrl.getPort() != -1", self.android)
+        self.assertIn("databaseUrl.getUserInfo() != null", self.android)
+        self.assertIn("databaseUrl.getQuery() != null", self.android)
+        self.assertIn("databaseUrl.getRef() != null", self.android)
+        self.assertIn("connection.setInstanceFollowRedirects(false)", self.android)
+        self.assertNotIn("connection.setInstanceFollowRedirects(true)", self.android)
+
     def test_android_never_downloads_vehicle_database_from_moving_main_branch(self):
         self.assertNotIn("vehicle-makes-models/main/data/vehicles.sqlite", self.android)
         self.assertIn('DB_COMMIT = "' + self.source["commit"] + '"', self.android)
