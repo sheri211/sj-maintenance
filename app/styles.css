@@ -254,6 +254,7 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--mute
  .side{width:min(310px,86vw);transform:translateX(110%);transition:transform .28s ease}
  html[dir="ltr"] .side{transform:translateX(-110%)}
  .side.open{transform:translateX(0)}
+ html[dir="ltr"] .side.open{transform:translateX(0)}
  /* Keep the menu trigger above the opening drawer so the transition cannot cover
     the pointer target before the click sequence completes. */
  .topbar .menu-btn{position:relative;z-index:41}
