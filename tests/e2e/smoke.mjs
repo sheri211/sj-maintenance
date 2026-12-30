@@ -492,3 +492,13 @@ step("core form labels and dashboard metrics translate both ways between Persian
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
+
+
+test("skip link targets the main content region", async ({ page }) => {
+  await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
+  const skipLink = page.locator("a.skip-link");
+  await expect(skipLink).toHaveAttribute("href", "#mainContent");
+  await expect(page.locator("#mainContent")).toHaveAttribute("tabindex", "-1");
+  await page.keyboard.press("Tab");
+  await expect(skipLink).toBeFocused();
+});
