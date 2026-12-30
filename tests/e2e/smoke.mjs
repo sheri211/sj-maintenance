@@ -469,7 +469,7 @@ await page.evaluate(() => window.SJI18N?.apply("en"));
 assert.equal(await page.locator('.side .tab[data-tab="garage"] span').textContent(), "Vehicles");
 await page.evaluate(() => window.SJUI.go("dashboard"));
 assert.equal(await page.locator("#dashboard .metric span").first().textContent(), "Registered vehicles");
-assert.equal(await page.locator("#dashboard>.metrics").evaluate(el => getComputedStyle(el, "::before").content), '"Quick overview"');
+assert.equal(await page.locator("#dashboard>.metrics").evaluate(el => getComputedStyle(el, "::before").content), '"OVERVIEW"');
 await page.evaluate(() => window.SJUI.go("garage"));
 assert.equal(await page.locator("#vehicleForm label").first().evaluate(el => el.childNodes[0].textContent.trim()), "Make");
 assert.equal(await page.locator("#vehicleForm button[type=submit]").textContent(), "Save vehicle");
