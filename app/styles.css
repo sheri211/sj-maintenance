@@ -30,6 +30,8 @@ button{cursor:pointer;transition:background .22s ease,border-color .22s ease,col
 button:active{transform:translateY(1px)}
 button:disabled{opacity:.48;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--accent-strong);outline-offset:3px;box-shadow:var(--focus)}
+.skip-link{position:fixed;inset-block-start:8px;inset-inline-start:8px;z-index:100;transform:translateY(-160%);padding:10px 16px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--text);font-weight:700;box-shadow:var(--shadow)}
+.skip-link:focus{transform:translateY(0)}
 a{color:var(--accent-strong);text-underline-offset:4px}
 svg.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
 h1,h2,h3,h4{line-height:1.45}
