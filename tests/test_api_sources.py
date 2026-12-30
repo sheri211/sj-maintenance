@@ -43,4 +43,12 @@ class ApiSourceFeatureTests(unittest.TestCase):
   self.assertIn('["__proto__","prototype","constructor"].includes(key)',self.js)
   self.assertIn('Object.prototype.hasOwnProperty.call(current,key)',self.js)
   self.assertIn('function normalizeRecords(payload,mapping)',self.js)
+ def test_provider_ids_use_cryptographically_secure_randomness(self):
+  self.assertIn("const secureProviderId=()=>",self.js)
+  self.assertIn("window.crypto.getRandomValues(bytes)",self.js)
+  self.assertIn('return "api-"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");',self.js)
+  self.assertNotIn("Math.random()",self.js)
+ def test_provider_id_generation_fails_closed_without_web_crypto(self):
+  self.assertIn("if(!window.crypto||typeof window.crypto.getRandomValues!==\"function\")throw Error",self.js)
+  self.assertIn('id=v.id||secureProviderId()',self.js)
 if __name__=="__main__":unittest.main()
