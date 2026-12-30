@@ -322,10 +322,19 @@ public class MainActivity extends Activity {
         HttpURLConnection connection = null;
         try {
             if (temp.exists() && !temp.delete()) throw new Exception("فایل دانلود ناقص قبلی پاک نشد.");
-            connection = (HttpURLConnection) new URL(DB_URL).openConnection();
+            URL databaseUrl = new URL(DB_URL);
+            if (!"https".equalsIgnoreCase(databaseUrl.getProtocol()) ||
+                !"raw.githubusercontent.com".equalsIgnoreCase(databaseUrl.getHost()) ||
+                databaseUrl.getPort() != -1 ||
+                databaseUrl.getUserInfo() != null ||
+                databaseUrl.getQuery() != null ||
+                databaseUrl.getRef() != null) {
+                throw new Exception("میزبان یا ساختار نشانی دیتابیس مجاز نیست.");
+            }
+            connection = (HttpURLConnection) databaseUrl.openConnection();
             connection.setConnectTimeout(20000);
             connection.setReadTimeout(90000);
-            connection.setInstanceFollowRedirects(true);
+            connection.setInstanceFollowRedirects(false);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "SJ-Maintenance-Android/1.5.0");
             connection.setRequestProperty("Accept", "application/octet-stream");
