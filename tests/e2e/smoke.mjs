@@ -489,16 +489,13 @@ assert.equal(await page.locator("#dashboard .metric span").first().textContent()
 step("core form labels and dashboard metrics translate both ways between Persian and English");
 
 
+assert.equal(await page.locator("a.skip-link").getAttribute("href"), "#mainContent");
+assert.equal(await page.locator("#mainContent").getAttribute("tabindex"), "-1");
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.press("Tab");
+assert.equal(await page.locator("a.skip-link").evaluate(el => el === document.activeElement), true, "skip link is the first keyboard focus target");
+step("keyboard skip link reaches the main content landmark");
+
 assert.deepEqual(problems, []);
 await browser.close();
 server.close();
-
-
-test("skip link targets the main content region", async ({ page }) => {
-  await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
-  const skipLink = page.locator("a.skip-link");
-  await expect(skipLink).toHaveAttribute("href", "#mainContent");
-  await expect(page.locator("#mainContent")).toHaveAttribute("tabindex", "-1");
-  await page.keyboard.press("Tab");
-  await expect(skipLink).toBeFocused();
-});
