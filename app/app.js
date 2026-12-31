@@ -1061,12 +1061,13 @@ function teamRenderMembers(members,actorRole){
   return '<article class="item"><div class="item-head"><h3>'+esc(member.member_email||member.member_user_id)+'</h3><span class="badge">'+esc(teamRoleLabel(member.member_role))+'</span></div><p class="muted">'+teamText("شناسه حساب: ","Account ID: ")+esc(member.member_user_id)+'</p>'+controls+'</article>';
  }).join("");
 }
-function teamRenderInvitations(invitations){
+function teamRenderInvitations(invitations,actorRole){
  const host=$("teamInvitations");
  if(!Array.isArray(invitations)||!invitations.length){host.innerHTML=empty(teamText("دعوت‌نامه فعالی وجود ندارد.","No pending invitations."));return}
  host.innerHTML=invitations.map(inv=>{
   const expired=Date.parse(inv.expires_at)<=Date.now();
-  return '<article class="item"><div class="item-head"><h3>'+esc(inv.invited_email)+'</h3><span class="badge">'+esc(teamRoleLabel(inv.invited_role))+'</span></div><p class="muted">'+teamText("انقضا: ","Expires: ")+esc(new Date(inv.expires_at).toLocaleString(language==="fa"?"fa-IR":"en-US"))+'</p><button class="danger" type="button" data-team-act="revoke-invite" data-id="'+esc(inv.invitation_id)+'">'+teamText("لغو دعوت‌نامه","Revoke invitation")+'</button>'+(expired?'<span class="muted">'+teamText("منقضی شده","Expired")+'</span>':"")+'</article>';
+  const canRevoke=inv.invited_role!=="admin"||actorRole==="owner";
+  return '<article class="item"><div class="item-head"><h3>'+esc(inv.invited_email)+'</h3><span class="badge">'+esc(teamRoleLabel(inv.invited_role))+'</span></div><p class="muted">'+teamText("انقضا: ","Expires: ")+esc(new Date(inv.expires_at).toLocaleString(language==="fa"?"fa-IR":"en-US"))+'</p>'+(canRevoke?'<button class="danger" type="button" data-team-act="revoke-invite" data-id="'+esc(inv.invitation_id)+'">'+teamText("لغو دعوت‌نامه","Revoke invitation")+'</button>':"")+(expired?'<span class="muted">'+teamText("منقضی شده","Expired")+'</span>':"")+'</article>';
  }).join("");
 }
 async function renderWorkshopTeam(){
@@ -1103,7 +1104,7 @@ async function renderWorkshopTeam(){
   await cloudAssertCurrentAccount(userId);
   if(teamSelectedOrgId!==requestedOrgId)return;
   teamRenderMembers(members,actorRole);
-  teamRenderInvitations(invitations);
+  teamRenderInvitations(invitations,actorRole);
   const roleSelect=$("teamInviteForm").elements.role;
   const adminOption=roleSelect.querySelector('option[value="admin"]');
   if(adminOption)adminOption.disabled=actorRole!=="owner";
