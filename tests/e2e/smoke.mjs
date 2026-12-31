@@ -296,7 +296,7 @@ await page.selectOption('#teamInviteForm [name="role"]', "technician");
 await submit("#teamInviteForm");
 await page.locator("#teamDeliveryStatus").waitFor();
 assert.match(await page.locator("#teamDeliveryStatus").textContent(), /new-tech@test.invalid/);
-assert.equal(await page.locator("#teamDeliveryStatus").textContent().includes(mockToken), false);
+assert.equal((await page.locator("#teamDeliveryStatus").textContent()).includes(mockToken), false);
 await page.fill('#teamOrgCreate [name="organization_name"]', "Second SJ Workshop");
 await submit("#teamOrgCreate");
 await page.waitForFunction(() => document.querySelector("#teamOrgSelect").value === "44444444-4444-4444-8444-444444444444");
