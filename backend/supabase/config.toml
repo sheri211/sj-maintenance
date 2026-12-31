@@ -2,3 +2,8 @@ project_id = "sj-maintenance"
 
 [functions.sj-send-org-invitation]
 verify_jwt = true
+
+# This function validates either an authenticated user's JWT (for push
+# subscription management) or a dedicated Vault-backed scheduler token.
+[functions.sj-reminder-worker]
+verify_jwt = false
