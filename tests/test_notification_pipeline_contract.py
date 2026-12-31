@@ -1,0 +1,65 @@
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class NotificationPipelineContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.migration = (ROOT / "backend/supabase/migrations/012_sj_maintenance_notifications.sql").read_text(encoding="utf-8")
+        cls.worker = (ROOT / "backend/supabase/functions/sj-reminder-worker/index.ts").read_text(encoding="utf-8")
+        cls.handler = (ROOT / "backend/supabase/functions/sj-reminder-worker/handler.mjs").read_text(encoding="utf-8")
+        cls.config = (ROOT / "backend/supabase/config.toml").read_text(encoding="utf-8")
+        cls.app = (ROOT / "app/app.js").read_text(encoding="utf-8")
+        cls.html = (ROOT / "app/index.html").read_text(encoding="utf-8")
+        cls.sw = (ROOT / "app/sw.js").read_text(encoding="utf-8")
+
+    def test_preferences_are_opt_in_and_user_scoped(self):
+        self.assertIn("email_enabled boolean not null default false", self.migration)
+        self.assertIn("push_enabled boolean not null default false", self.migration)
+        self.assertIn("auth.uid()) = user_id", self.migration)
+        self.assertIn("email_confirmed_at is not null", self.migration)
+
+    def test_delivery_queue_is_idempotent_and_private(self):
+        self.assertIn("unique (user_id, reminder_id, event_key, channel)", self.migration)
+        self.assertIn("enable row level security", self.migration.lower())
+        self.assertIn("revoke all on public.sj_notification_deliveries from public, anon, authenticated", self.migration)
+        self.assertIn("for update skip locked", self.migration.lower())
+        self.assertIn("locked_until", self.migration)
+        self.assertIn("attempts >= 5", self.migration)
+
+    def test_due_scanner_uses_date_or_odometer_and_cloud_backup(self):
+        self.assertIn("public.sj_user_backups", self.migration)
+        self.assertIn("date_due or km_due", self.migration)
+        self.assertIn("sj_private.safe_nonnegative_numeric", self.migration)
+        self.assertIn("on conflict (user_id, reminder_id, event_key, channel) do nothing", self.migration)
+
+    def test_scheduler_uses_vault_token_not_service_role_key(self):
+        self.assertIn("vault.create_secret", self.migration)
+        self.assertIn("sj_reminder_cron_token", self.migration)
+        self.assertIn("cron.schedule", self.migration)
+        self.assertNotIn("service_role_key", self.migration.lower())
+        self.assertIn("[functions.sj-reminder-worker]", self.config)
+        self.assertIn("verify_jwt = false", self.config)
+
+    def test_worker_validates_cron_and_user_sessions_separately(self):
+        self.assertIn("sj_verify_reminder_cron_token", self.worker)
+        self.assertIn("/auth/v1/user", self.worker)
+        self.assertIn("SUPABASE_SERVICE_ROLE_KEY", self.worker)
+        self.assertIn("RESEND_API_KEY", self.worker)
+        self.assertIn("sendNotification", self.worker)
+        self.assertIn("Idempotency-Key", self.worker)
+
+    def test_push_ui_and_service_worker_hooks_exist(self):
+        self.assertIn('id="notificationPreferences"', self.html)
+        self.assertIn('id="notificationEmailEnabled"', self.html)
+        self.assertIn('id="notificationPushEnabled"', self.html)
+        self.assertIn("saveNotificationPreferences", self.app)
+        self.assertIn("pushManager.subscribe", self.app)
+        self.assertIn('addEventListener("push"', self.sw)
+        self.assertIn('addEventListener("notificationclick"', self.sw)
+
+
+if __name__ == "__main__":
+    unittest.main()
