@@ -27,3 +27,26 @@ test("decodes known generic values with their SAE formulas",()=>{
  assert.equal(decodeKnownPid("41421F40",0x42).value,8.0);
  assert.equal(decodeKnownPid("415C5A",0x5C).value,50);
 });
+
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+test("app scans ECU support bitmaps before requesting extended PIDs",()=>{
+ const app=fs.readFileSync(path.join(root,"app/app.js"),"utf8");
+ const html=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+ const native=fs.readFileSync(path.join(root,"app/src/main/java/com/sj/maintenance/MainActivity.java"),"utf8");
+ assert.match(app,/obdCall\("01"\+range\)/);
+ assert.match(app,/knownSupportedPids\(obdSupportedPidList\)/);
+ assert.match(app,/obdVehicleBindingConfirmed/);
+ assert.match(html,/id="scanSupportedPids"/);
+ assert.match(html,/id="readSupportedPids"/);
+ assert.match(native,/0100\|0120\|0140\|0160\|0180\|01A0\|01C0\|01E0/);
+});
+test("PWA and platform asset builder include capability module",()=>{
+ const html=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+ const sw=fs.readFileSync(path.join(root,"app/sw.js"),"utf8");
+ const build=fs.readFileSync(path.join(root,"scripts/prepare_web_assets.py"),"utf8");
+ assert.match(html,/sj-obd-capabilities\.js/);
+ assert.match(sw,/\.\/sj-obd-capabilities\.js/);
+ assert.match(build,/sj-obd-capabilities\.js/);
+});
