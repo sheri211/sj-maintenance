@@ -754,7 +754,20 @@ window.SJBleGattResult = raw => {
  try{
   const result=typeof raw==="string"?JSON.parse(raw):raw;
   if(!result||result.ok!==true){if(status)status.textContent=(result&&result.error)||"BLE GATT connection failed.";return}
-  const serviceCount=Array.isArray(result.services)?result.services.length:0;
+  const services=Array.isArray(result.services)?result.services:[];
+  const serviceCount=services.length;
+  document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
+  const report=document.createElement("article");report.className="item ble-gatt-report";
+  const heading=document.createElement("h3");heading.textContent=language==="fa"?"گزارش سرویس‌های GATT":"GATT service report";report.append(heading);
+  services.forEach(service=>{
+   const line=document.createElement("p");const characteristics=Array.isArray(service.characteristics)?service.characteristics:[];
+   line.textContent=String(service.uuid||"unknown service")+" · "+characteristics.map(characteristic=>{
+    const flags=[];if(characteristic.read)flags.push("read");if(characteristic.write)flags.push("write");if(characteristic.writeWithoutResponse)flags.push("write-no-response");if(characteristic.notify)flags.push("notify");if(characteristic.indicate)flags.push("indicate");
+    return String(characteristic.uuid||"unknown")+" ["+flags.join(", ")+"]";
+   }).join(" | ");
+   report.append(line);
+  });
+  const results=$("bleDiscoveryResults");if(results)results.append(report);
   if(status)status.textContent=(language==="fa"?"اتصال GATT برقرار شد؛ "+serviceCount+" سرویس کشف شد. این مرحله فقط فهرست‌برداری است و هنوز پروتکل OBD تأیید نشده.":"GATT connected; "+serviceCount+" services discovered. This is inspection only; OBD protocol is not verified.");
  }catch(error){if(status)status.textContent=error.message}
 };
