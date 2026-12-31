@@ -11,7 +11,7 @@ receipt. If Resending fails, it attempts to revoke the just-created invitation.
 You need:
 - A Supabase project that belongs to the SJ Maintenance owner.
 - A verified sending domain in Resend.
-- A Resend API key with permission to send email.
+- A Resend API key with Sending access, restricted to the verified sender domain.
 - An HTTPS deployment URL for the SJ Maintenance web app/PWA. Use the same
   canonical URL users should open when accepting invitations.
 
@@ -26,8 +26,9 @@ the app, GitHub source, browser storage, or a public CI variable.
    existing SPF policy; do not publish multiple SPF records.
 4. Configure DMARC for the domain. Start with monitoring (p=none) and move
    to a stricter policy only after reviewing legitimate mail sources.
-5. Wait until Resend reports the domain as verified.
-6. Choose a sender address on that verified domain, for example
+5. Create a Sending access API key and restrict it to the verified sending domain.
+6. Wait until Resend reports the domain as verified.
+7. Choose a sender address on that verified domain, for example
    SJ Maintenance <invites@mail.example.com>. Replace the example domain.
 
 ### 2. Link the Supabase project
@@ -37,7 +38,7 @@ Install the official Supabase CLI, then open PowerShell in the repository root
 
 ```powershell
 supabase --workdir backend login
-supabase --workdir backend link --project-ref YOUR_SUPABASE_PROJECT_REF
+supabase --workdir backend link
 ```
 
 The migration files live in backend/supabase/migrations; the project
@@ -47,7 +48,10 @@ Before applying migrations, make a Supabase database backup and review the
 migration history. Then apply the repository migrations:
 
 ```powershell
-supabase --workdir backend db push
+supabase --workdir backend db push --dry-run --remote
+
+# After checking the target project and migration list:
+supabase --workdir backend db push --remote
 ```
 
 The migration set is numbered 001–010. Do not manually paste a subset or
