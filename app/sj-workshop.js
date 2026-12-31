@@ -4,9 +4,9 @@ const num=v=>{const n=Number(v||0);return Number.isFinite(n)&&n>=0?n:0};
 const STATUS={received:["پذیرش شده","warn"],in_progress:["در حال تعمیر","warn"],waiting_parts:["منتظر قطعه","bad"],ready:["آماده تحویل","ok"],delivered:["تحویل شده",""]};
 let view="orders",openId="",showForm=false,filter="open";
 
-const invoice=o=>SJWorkshopCore.calculate(o);
-const total=o=>{const result=invoice(o);return result.valid?result.total:0};
-const due=o=>{const result=invoice(o);return result.valid?result.due:0};
+const invoiceTotals=o=>SJWorkshopCore.calculate(o);
+const total=o=>{const result=invoiceTotals(o);return result.valid?result.total:0};
+const due=o=>{const result=invoiceTotals(o);return result.valid?result.due:0};
 const customer=id=>data.customers.find(c=>c.id===id);
 const vehicle=id=>data.vehicles.find(v=>v.id===id);
 const vName=v=>v?[v.make,v.model,v.plate].filter(Boolean).join(" · "):"—";
