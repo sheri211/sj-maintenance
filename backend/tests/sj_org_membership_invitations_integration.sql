@@ -48,6 +48,14 @@ begin
        and user_id=auth.uid() and role='admin'
   ) then raise exception 'matching account did not receive invited admin role'; end if;
 
+  if (select count(*) from public.sj_list_org_members(current_setting('sj.test_org_id')::uuid)) <> 2 then
+    raise exception 'admin member directory did not return owner and admin';
+  end if;
+  if not exists (
+    select 1 from public.sj_list_org_members(current_setting('sj.test_org_id')::uuid)
+     where member_user_id=auth.uid() and member_email='owner-two@example.invalid' and member_role='admin'
+  ) then raise exception 'member directory returned incorrect account identity or role'; end if;
+
   begin
     perform public.sj_create_org_invitation(
       current_setting('sj.test_org_id')::uuid,'other-admin@example.invalid','admin'
