@@ -44,6 +44,14 @@ async function launch() {
   app.windows().forEach(accept);
   app.on("window", accept);
   const page = await app.firstWindow();
+  // Desktop encryption/session tests must not call the linked production Supabase project.
+  // The persisted CI-only session intentionally has no valid backend token; return the
+  // neutral "no saved preferences" result for this read-only startup request.
+  const mockedSupabaseRequests = [];
+  await page.route("**/rest/v1/sj_notification_preferences**", async route => {
+    mockedSupabaseRequests.push(route.request().url());
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
   const problems = [];
   const state = { crashed: false, problems };
   page.on("crash", () => { state.crashed = true; });
@@ -53,7 +61,7 @@ async function launch() {
     if (response.status() >= 400) problems.push("HTTP " + response.status() + " " + response.url());
   });
   await page.waitForSelector("#vehicleForm", { state: "attached" });
-  return { app, page, problems, state };
+  return { app, page, problems, state, mockedSupabaseRequests };
 }
 
 let { app, page, problems, state } = await launch();
