@@ -35,6 +35,7 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 - Results are deduplicated for the scan session and include temporary device address, advertised name, RSSI and advertised service UUIDs.
 - Nordic UART and FFE0-like service advertisements are labeled as profile hints only. They are not proof that a device is an OBD adapter or that its firmware speaks ELM327.
 - The PWA displays a clear discovery-only disclaimer. BLE discoveries are not added to the bonded Classic SPP device list and cannot be passed to the Classic SPP connect action.
+- Both successful and failed GATT callbacks restore the UI connect controls, allowing a retry after transient errors.
 - A user-selected, connectable BLE advertisement can open a bounded Android GATT session. SJ enumerates service UUIDs and characteristic capability flags, with a 15-second timeout and explicit disconnect control. It does not read characteristic values, subscribe to notifications or write characteristics.
 - The scan uses balanced mode and stops after 12 seconds; it does not run continuously in the background.
 
