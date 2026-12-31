@@ -156,6 +156,64 @@ select public.sj_accept_org_invitation(
   current_setting('sj.test_viewer_invite_2')::jsonb->>'token'
 );
 
+-- Admins may assign operational roles but cannot grant or alter administrator roles.
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+do $sj$
+begin
+  begin
+    perform public.sj_set_org_member_role(
+      current_setting('sj.test_org_id')::uuid,
+      '44444444-4444-4444-8444-444444444444',
+      'admin'
+    );
+    raise exception 'admin was able to grant admin role';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$sj$;
+select public.sj_set_org_member_role(
+  current_setting('sj.test_org_id')::uuid,
+  '44444444-4444-4444-8444-444444444444',
+  'fleet_manager'
+);
+
+-- Only the owner may promote a member to admin or change an existing admin.
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.sj_set_org_member_role(
+  current_setting('sj.test_org_id')::uuid,
+  '44444444-4444-4444-8444-444444444444',
+  'admin'
+);
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+do $sj$
+begin
+  begin
+    perform public.sj_set_org_member_role(
+      current_setting('sj.test_org_id')::uuid,
+      '44444444-4444-4444-8444-444444444444',
+      'viewer'
+    );
+    raise exception 'admin was able to change another admin role';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$sj$;
+
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.sj_set_org_member_role(
+  current_setting('sj.test_org_id')::uuid,
+  '44444444-4444-4444-8444-444444444444',
+  'viewer'
+);
+
 do $sj$
 begin
   if (select count(*) from public.sj_organization_members
