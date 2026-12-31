@@ -240,9 +240,12 @@ await page.route("https://team-test.supabase.co/**", async route => {
     mockOrgs.unshift({ id, name: body.organization_name, created_at: "2026-01-03T00:00:00Z" });
     return json(id);
   }
-  if (path === "/rest/v1/rpc/sj_create_org_invitation") {
-    rpcCalls.push("create-invitation");
-    return json({ invitation_id: "55555555-5555-4555-8555-555555555555", token: mockToken, email: body.invited_email, role: body.requested_role, expires_at: "2030-01-01T00:00:00Z" });
+  if (path === "/functions/v1/sj-send-org-invitation") {
+    rpcCalls.push("send-invitation-email");
+    assert.equal(body.organization_id, mockOrgId);
+    assert.equal(body.email, "new-tech@test.invalid");
+    assert.equal(body.role, "technician");
+    return json({ sent: true, invitation_id: "55555555-5555-4555-8555-555555555555", email: body.email, expires_at: "2030-01-01T00:00:00Z", provider_message_id: "resend-ci-message" });
   }
   if (path === "/rest/v1/rpc/sj_set_org_member_role") {
     rpcCalls.push("set-role");
@@ -291,28 +294,30 @@ assert.equal(mockInvitations.length, 0);
 await page.fill('#teamInviteForm [name="email"]', "new-tech@test.invalid");
 await page.selectOption('#teamInviteForm [name="role"]', "technician");
 await submit("#teamInviteForm");
-await page.locator("#teamTokenValue").waitFor();
-assert.equal(await page.locator("#teamTokenValue").textContent(), mockToken);
+await page.locator("#teamDeliveryStatus").waitFor();
+assert.match(await page.locator("#teamDeliveryStatus").textContent(), /new-tech@test.invalid/);
+assert.equal(await page.locator("#teamDeliveryStatus").textContent().includes(mockToken), false);
 await page.fill('#teamOrgCreate [name="organization_name"]', "Second SJ Workshop");
 await submit("#teamOrgCreate");
 await page.waitForFunction(() => document.querySelector("#teamOrgSelect").value === "44444444-4444-4444-8444-444444444444");
 assert.equal(await page.locator("#teamOrgSelect").inputValue(), "44444444-4444-4444-8444-444444444444");
-assert.deepEqual(rpcCalls, ["set-role", "remove-member", "revoke-invitation", "create-invitation", "create-organization"]);
-step("owner can list members, change roles, remove access, revoke and create invitations, and create organizations");
+assert.deepEqual(rpcCalls, ["set-role", "remove-member", "revoke-invitation", "send-invitation-email", "create-organization"]);
+step("owner can list members, change roles, remove access, revoke and email invitations, and create organizations");
 
 mockUser = { id: "invitee-id", email: "new-tech@test.invalid" };
 mockAccepted = false;
-await page.evaluate(() => {
+await page.evaluate(token => {
   sessionStorage.setItem("sj-cloud-session", JSON.stringify({
     access_token: "mock-invitee-access", refresh_token: "mock-invitee-refresh",
     expires_at: Date.now() + 3600000, user: { id: "invitee-id", email: "new-tech@test.invalid" }
   }));
-});
+  location.hash = "invite=" + token;
+}, mockToken);
 await page.reload();
-await tab("workshop-team");
 assert.equal(await page.locator("#teamAcceptForm").isVisible(), true);
 assert.equal(await page.locator("#teamAdminPanel").isVisible(), false);
-await page.fill('#teamAcceptForm [name="token"]', mockToken);
+await page.waitForFunction(() => document.querySelector("#teamAcceptForm [name="token"]")?.value === "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+assert.equal(await page.evaluate(() => location.hash), "", "invitation token must be removed from browser history");
 await submit("#teamAcceptForm");
 await page.waitForFunction(() => document.querySelector("#teamStatus").textContent.includes("عضویت تعمیرگاه") || document.querySelector("#teamStatus").textContent.includes("membership"));
 assert.equal(await page.locator("#teamAdminPanel").isVisible(), false, "ordinary technicians must not see the admin-only member directory");
