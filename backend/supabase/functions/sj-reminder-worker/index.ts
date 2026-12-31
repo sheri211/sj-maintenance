@@ -2,8 +2,16 @@ import webpush from "npm:web-push@3.6.7";
 import { buildReminderEmail, normalizePushSubscription, safeProviderError } from "./handler.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+function defaultKey(name: string) {
+  try {
+    const raw = Deno.env.get(name);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.default === "string" ? parsed.default : "";
+  } catch { return ""; }
+}
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? defaultKey("SUPABASE_SECRET_KEYS");
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? defaultKey("SUPABASE_PUBLISHABLE_KEYS");
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const EMAIL_FROM = Deno.env.get("SJ_EMAIL_FROM") ?? "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "";
