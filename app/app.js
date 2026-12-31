@@ -712,6 +712,46 @@ $("readSupportedPids").onclick=async()=>{
   $("obdCapabilityStatus").textContent="خواندن داده‌ها کامل نشد: "+error.message;
  }finally{button.disabled=!obdProtocolReady||!obdVehicleBindingConfirmed||!obdSupportedPidList.length}
 };
+window.SJBleDiscoveryResult = raw => {
+ const button=$("scanBleDevices"), status=$("bleDiscoveryStatus"), target=$("bleDiscoveryResults");
+ if(button)button.disabled=false;
+ try{
+  const result=typeof raw==="string"?JSON.parse(raw):raw;
+  if(!result||result.ok!==true){
+   if(status)status.textContent=(result&&result.error)||"BLE discovery failed.";
+   return;
+  }
+  const devices=Array.isArray(result.devices)?result.devices:[];
+  if(status)status.textContent=devices.length
+   ? (language==="fa"?devices.length+" دستگاه BLE در محدوده پویش پیدا شد. این نتیجه فقط تبلیغ BLE را تأیید می‌کند، نه ارتباط ECU را.":devices.length+" BLE devices found. This confirms BLE advertising only, not ECU connectivity.")
+   : (language==="fa"?"در این بازه دستگاه BLE قابل مشاهده‌ای پیدا نشد.":"No BLE advertisements were found during this scan.");
+  if(!target)return;
+  target.replaceChildren();
+  devices.sort((a,b)=>(Number(b.rssi)||-127)-(Number(a.rssi)||-127)).forEach(device=>{
+   const article=document.createElement("article");article.className="item";
+   const heading=document.createElement("h3");heading.textContent=device.name||"BLE device";
+   const address=document.createElement("p");address.textContent=(language==="fa"?"شناسه موقت: ":"Temporary address: ")+String(device.address||"").replace(/^(.{2}).*(.{5})$/,"$1••:••:$2");
+   const details=document.createElement("p");
+   const profile=device.profileHint==="nordic_uart_advertised"
+    ? (language==="fa"?"سرویس Nordic UART در آگهی دیده شد؛ سازگاری OBD هنوز تأیید نشده است.":"Nordic UART service advertised; OBD compatibility is not verified.")
+    : device.profileHint==="ffe0_uart_like_advertised"
+     ? (language==="fa"?"سرویس UART شبیه FFE0 دیده شد؛ سازگاری OBD هنوز تأیید نشده است.":"FFE0-like UART service advertised; OBD compatibility is not verified.")
+     : (language==="fa"?"پروفایل شناخته‌شده‌ای در آگهی دیده نشد.":"No recognized service profile was advertised.");
+   details.textContent=profile+" · RSSI "+(Number.isFinite(Number(device.rssi))?device.rssi:"—")+" dBm";
+   article.append(heading,address,details);target.append(article);
+  });
+ }catch(error){if(status)status.textContent=(language==="fa"?"پاسخ پویش قابل‌خواندن نیست: ":"Unreadable scan result: ")+error.message}
+};
+$("scanBleDevices").onclick=()=>{
+ if(!window.SJBridge||!SJBridge.startBleDiscovery){$("bleDiscoveryStatus").textContent=language==="fa"?"پویش BLE در این نسخه اندروید در دسترس نیست.":"BLE discovery is unavailable in this Android build.";return}
+ $("scanBleDevices").disabled=true;
+ $("bleDiscoveryResults").replaceChildren();
+ $("bleDiscoveryStatus").textContent=language==="fa"?"پویش ۱۲ ثانیه‌ای آغاز شد…":"Starting 12-second BLE scan…";
+ try{SJBridge.startBleDiscovery("SJBleDiscoveryResult")}catch(error){$("scanBleDevices").disabled=false;$("bleDiscoveryStatus").textContent=error.message}
+};
+$("stopBleDevices").onclick=()=>{
+ if(window.SJBridge&&SJBridge.stopBleDiscovery){SJBridge.stopBleDiscovery();$("bleDiscoveryStatus").textContent=language==="fa"?"درخواست توقف پویش ارسال شد.":"BLE scan stop requested."}
+};
 $("loadObdDevices").onclick=()=>{try{const r=JSON.parse(SJBridge.pairedBluetoothDevices());const s=$("obdDevices");s.innerHTML='<option value="">انتخاب آداپتور جفت‌شده</option>';if(r.error){$("obdStatus").textContent=r.error;return}(r.devices||[]).forEach(d=>{const o=document.createElement("option");o.value=d.address;o.textContent=(d.name||"Bluetooth device")+" · "+d.address;s.appendChild(o)});$("obdStatus").textContent=(r.devices||[]).length+" دستگاه جفت‌شده پیدا شد."}catch(e){$("obdStatus").textContent=e.message}};
 $("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}currentDetectedVin=null;obdIdentityReadState="not_read";obdVehicleBindingConfirmed=false;obdSupportedPidList=[];updateObdCapabilityControls();$("obdCapabilityStatus").textContent="اتصال جدید؛ قابلیت‌های ECU باید دوباره اسکن شوند.";$("obdCapabilityResults").innerHTML="";setObdVehicleChoice("");setObdIdentityStatus("اتصال جدید آغاز شد؛ VIN باید از ECU همین خودرو خوانده شود.");$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
 $("disconnectObd").onclick=()=>{stopLiveDataMonitor("اتصال قطع شد.");obdProtocolReady=false;obdVehicleBindingConfirmed=false;currentDetectedVin=null;obdIdentityReadState="not_read";obdSupportedPidList=[];updateObdCapabilityControls();$("obdCapabilityResults").innerHTML="";$("obdCapabilityStatus").textContent="اتصال قطع شد." ;const identify=$("readVehicleIdentity");if(identify)identify.disabled=true;setObdVehicleChoice("");SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد.";setObdIdentityStatus("اتصال قطع است؛ برای خودروی بعدی دوباره وصل شو تا VIN آن خودرو جداگانه بررسی شود.")};
