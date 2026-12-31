@@ -8,6 +8,7 @@ const java=read("app/src/main/java/com/sj/maintenance/MainActivity.java");
 const manifest=read("app/src/main/AndroidManifest.xml");
 const html=read("app/index.html");
 const js=read("app/app.js");
+const profile=read("app/sj-ble-profile.js");
 test("Android BLE discovery is bounded and permission-gated",()=>{
  assert.match(java,/BLE_SCAN_WINDOW_MS\s*=\s*12000L/);
  assert.match(java,/hasBluetoothScanPermission\(\)/);
@@ -46,4 +47,8 @@ test("UI clearly distinguishes BLE discovery from confirmed OBD connectivity",()
  assert.match(js,/document\.querySelectorAll/);
  assert.match(js,/SJBridge\.disconnectBleGatt/);
  assert.match(js,/OBD compatibility is not verified/);
+ assert.match(js,/SJBLEProfile\.inspectGattProfile/);
+ assert.match(html,/sj-ble-profile\.js/);
+ assert.match(profile,/protocolReady:\s*false/);
+ assert.match(profile,/canStartObdSession:\s*false/);
 });
