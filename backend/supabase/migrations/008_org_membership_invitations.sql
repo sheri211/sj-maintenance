@@ -97,6 +97,9 @@ begin
     target_organization_id, clean_email, clean_role,
     digest(raw_token, 'sha256'), actor_id, invitation_expiry
   ) returning id into invitation_id;
+  insert into public.sj_audit_events(actor_user_id,organization_id,action,resource_type,resource_id,result,redacted_metadata)
+  values(actor_id,target_organization_id,'organization.invitation_created','organization_invitation',
+    invitation_id::text,'success',jsonb_build_object('email',clean_email,'role',clean_role,'expires_at',invitation_expiry));
   return jsonb_build_object('invitation_id', invitation_id, 'token', raw_token,
     'email', clean_email, 'role', clean_role, 'expires_at', invitation_expiry);
 end;
@@ -150,6 +153,9 @@ begin
   update public.sj_organization_invitations
      set accepted_at = now()
    where id = invitation.id;
+  insert into public.sj_audit_events(actor_user_id,organization_id,action,resource_type,resource_id,result,redacted_metadata)
+  values(actor_id,invitation.organization_id,'organization.invitation_accepted','organization_member',
+    actor_id::text,'success',jsonb_build_object('role',invitation.role,'invited_by',invitation.invited_by));
   return invitation.organization_id;
 end;
 $sj$;
@@ -180,6 +186,9 @@ begin
     raise exception 'only the organization owner may revoke an admin invitation' using errcode = '42501';
   end if;
   update public.sj_organization_invitations set revoked_at = now() where id = invitation.id;
+  insert into public.sj_audit_events(actor_user_id,organization_id,action,resource_type,resource_id,result,redacted_metadata)
+  values(actor_id,invitation.organization_id,'organization.invitation_revoked','organization_invitation',
+    invitation.id::text,'success',jsonb_build_object('role',invitation.role));
 end;
 $sj$;
 
@@ -219,6 +228,9 @@ begin
   end if;
   delete from public.sj_organization_members
    where organization_id = target_organization_id and user_id = target_user_id;
+  insert into public.sj_audit_events(actor_user_id,organization_id,action,resource_type,resource_id,result,redacted_metadata)
+  values(actor_id,target_organization_id,'organization.member_removed','organization_member',
+    target_user_id::text,'success',jsonb_build_object('previous_role',target_role));
 end;
 $sj$;
 
