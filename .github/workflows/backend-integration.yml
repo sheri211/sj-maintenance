@@ -5,6 +5,7 @@ on:
     paths:
       - 'backend/**'
       - 'tests/test_supabase_core_migration.py'
+      - 'tests/test_notification_pipeline_contract.py'
       - '.github/workflows/backend-integration.yml'
   pull_request:
     paths:
@@ -67,6 +68,8 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/008_org_membership_invitations.sql
       - name: Run static schema policy tests
         run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
+      - name: Verify scheduled notification delivery security and opt-in contracts
+        run: python -m unittest discover -s tests -p test_notification_pipeline_contract.py -v
       - name: Verify tenant isolation, billing boundaries and diagnostic history
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_core_rls_integration.sql
       - name: Verify server-authoritative entitlements, payment-order ownership and tenant isolation
