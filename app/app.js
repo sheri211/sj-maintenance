@@ -1032,6 +1032,7 @@ async function cloudAuth(mode){
   cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});
   cloudSetStatus("ورود موفق: "+(s.user?.email||email));
   cloudStartAutoSync();
+  if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();
  }catch(e){cloudSetStatus("خطا: "+e.message)}
 }
 
@@ -1040,6 +1041,7 @@ let teamLoading=false;
 function teamText(fa,en){return language==="en"?en:fa}
 function teamSetStatus(message){const el=$("teamStatus");if(el)el.textContent=message}
 function teamSetAccountStatus(message){const el=$("teamAccountStatus");if(el)el.textContent=message}
+function teamHideAdminPanel(){const panel=$("teamAdminPanel");if(panel)panel.classList.add("hidden");["teamMembers","teamInvitations","teamIssuedToken"].forEach(id=>{const el=$(id);if(el){el.replaceChildren();if(id==="teamIssuedToken")el.classList.add("hidden")}})}
 function teamRoleLabel(role){
  const labels={owner:teamText("مالک","Owner"),admin:teamText("مدیر","Admin"),technician:teamText("مکانیک","Technician"),fleet_manager:teamText("مدیر ناوگان","Fleet manager"),viewer:teamText("مشاهده‌گر","Viewer")};
  return labels[role]||role;
@@ -1070,13 +1072,13 @@ async function renderWorkshopTeam(){
  teamLoading=true;
  const adminPanel=$("teamAdminPanel"),select=$("teamOrgSelect");
  try{
-  if(!cloudSession){teamSetAccountStatus(teamText("برای مدیریت تعمیرگاه ابتدا از بخش حساب کاربری وارد شوید.","Sign in from Account & Cloud before managing a workshop."));select.innerHTML='<option value="">'+teamText("ابتدا وارد حساب شوید","Sign in first")+'</option>';adminPanel.classList.add("hidden");teamSetStatus("");return}
+  if(!cloudSession){teamSetAccountStatus(teamText("برای مدیریت تعمیرگاه ابتدا از بخش حساب کاربری وارد شوید.","Sign in from Account & Cloud before managing a workshop."));select.innerHTML='<option value="">'+teamText("ابتدا وارد حساب شوید","Sign in first")+'</option>';teamHideAdminPanel();teamSetStatus("");return}
   const session=await cloudEnsureSession(),userId=session.user.id;
   teamSetAccountStatus(teamText("حساب متصل: ","Signed in: ")+(session.user.email||userId));
   const orgs=await cloudApiRequest("/rest/v1/sj_organizations?select=id,name,created_at&order=created_at.desc");
   await cloudAssertCurrentAccount(userId);
   if(!Array.isArray(orgs))throw Error(teamText("پاسخ فهرست تعمیرگاه‌ها معتبر نیست.","Invalid organization list response."));
-  if(!orgs.length){select.innerHTML='<option value="">'+teamText("هنوز تعمیرگاهی ایجاد یا به آن دعوت نشده‌اید","No workshop membership yet")+'</option>';adminPanel.classList.add("hidden");teamSetStatus(teamText("برای شروع، نام تعمیرگاه را وارد و ایجاد کنید یا پس از دریافت دعوت‌نامه آن را بپذیرید.","Create a workshop or accept an invitation to join one."));return}
+  if(!orgs.length){select.innerHTML='<option value="">'+teamText("هنوز تعمیرگاهی ایجاد یا به آن دعوت نشده‌اید","No workshop membership yet")+'</option>';teamHideAdminPanel();teamSetStatus(teamText("برای شروع، نام تعمیرگاه را وارد و ایجاد کنید یا پس از دریافت دعوت‌نامه آن را بپذیرید.","Create a workshop or accept an invitation to join one."));return}
   if(!orgs.some(org=>org.id===teamSelectedOrgId))teamSelectedOrgId=orgs[0].id;
   select.innerHTML=orgs.map(org=>'<option value="'+esc(org.id)+'">'+esc(org.name)+'</option>').join("");
   select.value=teamSelectedOrgId;
@@ -1085,7 +1087,7 @@ async function renderWorkshopTeam(){
   const actorRole=Array.isArray(membership)&&membership[0]?membership[0].role:"";
   if(!actorRole)throw Error(teamText("عضویت فعال این حساب در تعمیرگاه تأیید نشد.","This account's active workshop membership could not be verified."));
   if(!["owner","admin"].includes(actorRole)){
-   adminPanel.classList.add("hidden");
+   teamHideAdminPanel();
    teamSetStatus(teamText("نقش شما: ","Your role: ")+teamRoleLabel(actorRole)+teamText("؛ مشاهده فهرست اعضا و مدیریت دعوت‌ها فقط برای مالک و مدیر مجاز است.","; member directory and invitation controls are restricted to owners and admins."));
    return;
   }
@@ -1102,7 +1104,7 @@ async function renderWorkshopTeam(){
   if(adminOption)adminOption.disabled=actorRole!=="owner";
   teamSetStatus(teamText("تعمیرگاه فعال: ","Active workshop: ")+orgs.find(org=>org.id===teamSelectedOrgId).name+" · "+teamRoleLabel(actorRole));
  }catch(error){
-  adminPanel.classList.add("hidden");
+  teamHideAdminPanel();
   teamSetStatus(teamText("مدیریت تعمیرگاه بارگذاری نشد: ","Workshop management could not be loaded: ")+error.message);
  }finally{teamLoading=false}
 }
@@ -1178,7 +1180,7 @@ $("teamInvitations").addEventListener("click",async event=>{
 });
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
