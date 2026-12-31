@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "sj-maintenance-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "1.5.0-bilingual-2";
+const CACHE_NAME = CACHE_PREFIX + "1.5.0-bilingual-3";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
