@@ -28,9 +28,18 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 - Android/iOS/desktop/web connection plans are permission-aware and do not request permissions themselves.
 - Unit tests cover source ranking, stereo rejection, GPS boundaries, stale data, OEM consent and vehicle binding.
 
+## Android BLE discovery increment
+
+- The Android shell now performs a permission-gated, 12-second balanced BLE advertisement scan.
+- Android 12+ requests Nearby Devices scan/connect permissions; Android 6–11 requests fine location only when the user starts a scan.
+- Results are deduplicated for the scan session and include temporary device address, advertised name, RSSI and advertised service UUIDs.
+- Nordic UART and FFE0-like service advertisements are labeled as profile hints only. They are not proof that a device is an OBD adapter or that its firmware speaks ELM327.
+- The PWA displays a clear discovery-only disclaimer. BLE discoveries are not added to the bonded Classic SPP device list and cannot be passed to the Classic SPP connect action.
+- The scan uses balanced mode and stops after 12 seconds; it does not run continuously in the background.
+
 ## Not implemented by this increment
 
-- Bluetooth LE scanning/GATT transport or auto-connection.
+- BLE GATT connection, adapter-specific UART framing and OBD command transport (advertisement discovery only is implemented).
 - Wi-Fi diagnostic adapters and discovery.
 - OEM account OAuth flows or production manufacturer APIs.
 - Android Auto / CarPlay ECU access (not exposed by those platforms).
@@ -40,7 +49,7 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 ## Next engineering gates
 
 ### A. Android BLE
-Implement explicit supported adapter profiles (for example Nordic UART and HM-10 only after protocol confirmation), bounded GATT discovery, notification subscription, serialized command/response framing, disconnect cleanup, runtime permission handling and physical adapter tests. Do not select arbitrary writable characteristics or send commands to unknown services.
+Implement GATT only for confirmed adapter profiles (for example Nordic UART and HM-10 after firmware/protocol confirmation), with bounded service discovery, notification subscription, serialized command/response framing, disconnect cleanup, runtime permission handling and physical adapter tests. Never infer ELM327 support from a service UUID alone. Do not select arbitrary writable characteristics or send commands to unknown services.
 
 ### B. iOS and desktop
 Evaluate CoreBluetooth and desktop BLE APIs separately. Keep platform capability reporting honest; do not imply that Android transport code is portable.
