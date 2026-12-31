@@ -753,7 +753,11 @@ window.SJBleGattResult = raw => {
  const status=$("bleDiscoveryStatus");
  try{
   const result=typeof raw==="string"?JSON.parse(raw):raw;
-  if(!result||result.ok!==true){if(status)status.textContent=(result&&result.error)||"BLE GATT connection failed.";return}
+  if(!result||result.ok!==true){
+   document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
+   if(status)status.textContent=(result&&result.error)||"BLE GATT connection failed.";
+   return;
+  }
   const services=Array.isArray(result.services)?result.services:[];
   const serviceCount=services.length;
   document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
@@ -769,7 +773,10 @@ window.SJBleGattResult = raw => {
   });
   const results=$("bleDiscoveryResults");if(results)results.append(report);
   if(status)status.textContent=(language==="fa"?"اتصال GATT برقرار شد؛ "+serviceCount+" سرویس کشف شد. این مرحله فقط فهرست‌برداری است و هنوز پروتکل OBD تأیید نشده.":"GATT connected; "+serviceCount+" services discovered. This is inspection only; OBD protocol is not verified.");
- }catch(error){if(status)status.textContent=error.message}
+ }catch(error){
+  document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
+  if(status)status.textContent=error.message;
+ }
 };
 $("scanBleDevices").onclick=()=>{
  if(!window.SJBridge||!SJBridge.startBleDiscovery){$("bleDiscoveryStatus").textContent=language==="fa"?"پویش BLE در این نسخه اندروید در دسترس نیست.":"BLE discovery is unavailable in this Android build.";return}
