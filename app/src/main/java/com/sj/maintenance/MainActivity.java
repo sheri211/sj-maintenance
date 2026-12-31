@@ -907,7 +907,12 @@ public class MainActivity extends Activity {
                             try { started = gatt.discoverServices(); } catch (SecurityException ignored) {}
                             if (!started) finishBleGatt(callbackName, bleGattError("شروع کشف سرویس‌های GATT ناموفق بود."), true);
                         } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
-                            finishBleGatt(callbackName, bleGattError("دستگاه BLE اتصال را قطع کرد."), true);
+                            if (callbackName.equals(bleGattCallbackName)) {
+                                finishBleGatt(callbackName, bleGattError("دستگاه BLE اتصال را قطع کرد."), true);
+                            } else {
+                                if (bleGatt == gatt) bleGatt = null;
+                                try { gatt.close(); } catch (Exception ignored) {}
+                            }
                         }
                     }
 
