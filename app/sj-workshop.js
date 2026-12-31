@@ -1,11 +1,12 @@
 /* Workshop: customers, work orders, parts stock, invoices and money reports. */
 (()=>{
-const num=v=>Math.max(0,Number(v||0));
+const num=v=>{const n=Number(v||0);return Number.isFinite(n)&&n>=0?n:0};
 const STATUS={received:["پذیرش شده","warn"],in_progress:["در حال تعمیر","warn"],waiting_parts:["منتظر قطعه","bad"],ready:["آماده تحویل","ok"],delivered:["تحویل شده",""]};
 let view="orders",openId="",showForm=false,filter="open";
 
-const total=o=>Math.max(0,(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0)-num(o.discount));
-const due=o=>Math.max(0,total(o)-num(o.paid));
+const invoice=o=>SJWorkshopCore.calculate(o);
+const total=o=>{const result=invoice(o);return result.valid?result.total:0};
+const due=o=>{const result=invoice(o);return result.valid?result.due:0};
 const customer=id=>data.customers.find(c=>c.id===id);
 const vehicle=id=>data.vehicles.find(v=>v.id===id);
 const vName=v=>v?[v.make,v.model,v.plate].filter(Boolean).join(" · "):"—";
@@ -88,7 +89,9 @@ $("wsBody").addEventListener("click",e=>{
  else if(act==="open"){openId=openId===id?"":id;render()}
  else if(act==="invoice"){invoice(data.orders.find(o=>o.id===id))}
  else if(act==="del-line"){
-  const o=data.orders.find(x=>x.id===id),line=o.lines.splice(Number(b.dataset.line),1)[0];
+  const o=data.orders.find(x=>x.id===id),index=Number(b.dataset.line);
+  if(!o||!Array.isArray(o.lines)||!Number.isInteger(index)||index<0||index>=o.lines.length)return;
+  const line=o.lines.splice(index,1)[0];
   if(line&&line.partId)adjustStock(line.partId,num(line.qty));commit();
  }
  else if(act==="stock"){adjustStock(id,Number(b.dataset.delta));commit()}
@@ -103,20 +106,25 @@ $("wsBody").addEventListener("submit",e=>{
  if(kind==="customer")data.customers.push({id:uid(),name:get("name"),phone:get("phone"),notes:get("notes")});
  else if(kind==="part")data.parts.push({id:uid(),name:get("name"),code:get("code"),stock:num(get("stock")),min:num(get("min")),buy:num(get("buy")),sell:num(get("sell"))});
  else if(kind==="order"){
-  const v=vehicle(get("vehicleId"));if(v)v.customerId=get("customerId");
+  const checked=SJWorkshopCore.validateOrder({customerId:get("customerId"),vehicleId:get("vehicleId"),odometer:get("odometer")},data.customers,data.vehicles);
+  if(!checked.valid){alert(checked.reason==="vehicle-owned-by-another-customer"?"این خودرو قبلاً به مشتری دیگری متصل است. ابتدا مالکیت خودرو را بررسی کن.":"اطلاعات مشتری، خودرو یا کیلومتر معتبر نیست.");return}
+  const v=checked.vehicle;if(!v.customerId)v.customerId=checked.customer.id;
   const number=data.orders.reduce((a,o)=>Math.max(a,num(o.number)),1000)+1;
   const id=uid();openId=id;
-  data.orders.push({id,number,customerId:get("customerId"),vehicleId:get("vehicleId"),date:SJUI.today(),odometer:get("odometer"),mechanic:get("mechanic"),symptoms:get("symptoms"),status:"received",lines:[],discount:0,paid:0});
+  data.orders.push({id,number,customerId:get("customerId"),vehicleId:get("vehicleId"),date:SJUI.today(),odometer:checked.odometer===null?"":checked.odometer,mechanic:get("mechanic"),symptoms:get("symptoms"),status:"received",lines:[],discount:0,paid:0});
  }else{
   const o=data.orders.find(x=>x.id===form.dataset.id);if(!o)return;
-  if(kind==="money"){o.status=STATUS[get("status")]?get("status"):o.status;o.discount=num(get("discount"));o.paid=num(get("paid"))}
-  else{
-   const part=data.parts.find(p=>p.id===get("partId")),qty=num(get("qty"))||1;
-   if(part&&qty>num(part.stock)){alert("موجودی انبار کافی نیست.");return}
-   const title=get("title")||(part?part.name:"");
-   if(!title){alert("شرح ردیف را بنویس.");return}
-   o.lines.push({partId:part?part.id:"",title,qty,price:get("price")!==""?num(get("price")):num(part&&part.sell),cost:num(part&&part.buy)});
-   if(part)adjustStock(part.id,-qty);
+  if(kind==="money"){
+   const checked=SJWorkshopCore.validateMoneyUpdate(o,get("discount"),get("paid"));
+   if(!checked.valid){alert(checked.reason==="discount-exceeds-subtotal"?"تخفیف نمی‌تواند از مبلغ فاکتور بیشتر باشد.":checked.reason==="payment-exceeds-total"?"مبلغ دریافتی نمی‌تواند از مبلغ قابل پرداخت بیشتر باشد.":"مقادیر مالی معتبر نیستند.");return}
+   o.status=STATUS[get("status")]?get("status"):o.status;o.discount=checked.discount;o.paid=checked.paid;
+  }else{
+   const part=data.parts.find(p=>p.id===get("partId"))||null;
+   const rawPrice=get("price")===""?(part?part.sell:0):get("price");
+   const checked=SJWorkshopCore.validateLine({title:get("title"),qty:get("qty"),price:rawPrice},part,o);
+   if(!checked.valid){alert(checked.reason==="insufficient-stock"?"موجودی انبار کافی نیست.":checked.reason==="missing-title"?"شرح ردیف را بنویس.":"تعداد، قیمت یا اطلاعات قطعه معتبر نیست.");return}
+   o.lines.push({partId:part?part.id:"",title:checked.title,qty:checked.qty,price:checked.price,cost:checked.cost});
+   if(part)adjustStock(part.id,-checked.qty);
   }
  }
  const keep=openId;showForm=false;openId=keep;commit();
