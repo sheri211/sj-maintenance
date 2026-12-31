@@ -69,9 +69,7 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_entitlement_integration.sql
       - name: Verify provider-neutral payment event idempotency, matching and state transitions
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_payment_event_integration.sql
-      - name: Verify secure workshop invitations, email matching and role hierarchy
-        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_org_membership_invitations_integration.sql
-      - name: Verify admin-only organization member directory
+      - name: Verify secure workshop invitations, admin directory, email matching and role hierarchy
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_org_membership_invitations_integration.sql
       - name: Verify compare-and-swap revision trigger advances server-side
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_backup_revision_integration.sql
