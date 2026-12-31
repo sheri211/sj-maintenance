@@ -82,7 +82,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function money(n){return Number(n||0).toLocaleString(language==="fa"?"fa-IR":"en-US")}
 function empty(text){return '<div class="empty">'+text+'</div>'}
-function showPage(id){if(id!=="obd")stopLiveDataMonitor("پایش زنده با خروج از صفحه دیاگ متوقف شد.");document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id))}
+function showPage(id){if(id!=="obd")stopLiveDataMonitor("پایش زنده با خروج از صفحه دیاگ متوقف شد.");document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));if(id==="workshop-team")renderWorkshopTeam()}
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>showPage(b.dataset.tab));
 document.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>$(b.dataset.cancel).classList.add("hidden"));
 function fillActiveVehicleSelect(){
@@ -1034,6 +1034,148 @@ async function cloudAuth(mode){
   cloudStartAutoSync();
  }catch(e){cloudSetStatus("خطا: "+e.message)}
 }
+
+let teamSelectedOrgId="";
+let teamLoading=false;
+function teamText(fa,en){return language==="en"?en:fa}
+function teamSetStatus(message){const el=$("teamStatus");if(el)el.textContent=message}
+function teamSetAccountStatus(message){const el=$("teamAccountStatus");if(el)el.textContent=message}
+function teamRoleLabel(role){
+ const labels={owner:teamText("مالک","Owner"),admin:teamText("مدیر","Admin"),technician:teamText("مکانیک","Technician"),fleet_manager:teamText("مدیر ناوگان","Fleet manager"),viewer:teamText("مشاهده‌گر","Viewer")};
+ return labels[role]||role;
+}
+function teamRpc(name,args){
+ return cloudApiRequest("/rest/v1/rpc/"+encodeURIComponent(name),{method:"POST",body:JSON.stringify(args)});
+}
+function teamRenderMembers(members,actorRole){
+ const host=$("teamMembers");
+ if(!Array.isArray(members)||!members.length){host.innerHTML=empty(teamText("عضوی برای نمایش وجود ندارد.","No members to display."));return}
+ host.innerHTML=members.map(member=>{
+  const immutable=member.member_role==="owner";
+  const choices=["technician","fleet_manager","viewer",...(actorRole==="owner"?["admin"]:[])];
+  const controls=immutable?"":'<div class="form-actions"><label>'+teamText("نقش جدید","New role")+'<select data-team-role="'+esc(member.member_user_id)+'">'+choices.map(role=>'<option value="'+role+'" '+(role===member.member_role?"selected":"")+'>'+esc(teamRoleLabel(role))+'</option>').join("")+'</select></label><button class="ghost" type="button" data-team-act="role" data-id="'+esc(member.member_user_id)+'">'+teamText("ذخیره نقش","Save role")+'</button><button class="danger" type="button" data-team-act="remove" data-id="'+esc(member.member_user_id)+'">'+teamText("حذف دسترسی","Remove access")+'</button></div>';
+  return '<article class="item"><div class="item-head"><h3>'+esc(member.member_email||member.member_user_id)+'</h3><span class="badge">'+esc(teamRoleLabel(member.member_role))+'</span></div><p class="muted">'+teamText("شناسه حساب: ","Account ID: ")+esc(member.member_user_id)+'</p>'+controls+'</article>';
+ }).join("");
+}
+function teamRenderInvitations(invitations){
+ const host=$("teamInvitations");
+ if(!Array.isArray(invitations)||!invitations.length){host.innerHTML=empty(teamText("دعوت‌نامه فعالی وجود ندارد.","No pending invitations."));return}
+ host.innerHTML=invitations.map(inv=>{
+  const expired=Date.parse(inv.expires_at)<=Date.now();
+  return '<article class="item"><div class="item-head"><h3>'+esc(inv.invited_email)+'</h3><span class="badge">'+esc(teamRoleLabel(inv.invited_role))+'</span></div><p class="muted">'+teamText("انقضا: ","Expires: ")+esc(new Date(inv.expires_at).toLocaleString(language==="fa"?"fa-IR":"en-US"))+'</p><button class="danger" type="button" data-team-act="revoke-invite" data-id="'+esc(inv.invitation_id)+'">'+teamText("لغو دعوت‌نامه","Revoke invitation")+'</button>'+(expired?'<span class="muted">'+teamText("منقضی شده","Expired")+'</span>':"")+'</article>';
+ }).join("");
+}
+async function renderWorkshopTeam(){
+ if(teamLoading)return;
+ teamLoading=true;
+ const adminPanel=$("teamAdminPanel"),select=$("teamOrgSelect");
+ try{
+  if(!cloudSession){teamSetAccountStatus(teamText("برای مدیریت تعمیرگاه ابتدا از بخش حساب کاربری وارد شوید.","Sign in from Account & Cloud before managing a workshop."));select.innerHTML='<option value="">'+teamText("ابتدا وارد حساب شوید","Sign in first")+'</option>';adminPanel.classList.add("hidden");teamSetStatus("");return}
+  const session=await cloudEnsureSession(),userId=session.user.id;
+  teamSetAccountStatus(teamText("حساب متصل: ","Signed in: ")+(session.user.email||userId));
+  const orgs=await cloudApiRequest("/rest/v1/sj_organizations?select=id,name,created_at&order=created_at.desc");
+  await cloudAssertCurrentAccount(userId);
+  if(!Array.isArray(orgs))throw Error(teamText("پاسخ فهرست تعمیرگاه‌ها معتبر نیست.","Invalid organization list response."));
+  if(!orgs.length){select.innerHTML='<option value="">'+teamText("هنوز تعمیرگاهی ایجاد یا به آن دعوت نشده‌اید","No workshop membership yet")+'</option>';adminPanel.classList.add("hidden");teamSetStatus(teamText("برای شروع، نام تعمیرگاه را وارد و ایجاد کنید یا پس از دریافت دعوت‌نامه آن را بپذیرید.","Create a workshop or accept an invitation to join one."));return}
+  if(!orgs.some(org=>org.id===teamSelectedOrgId))teamSelectedOrgId=orgs[0].id;
+  select.innerHTML=orgs.map(org=>'<option value="'+esc(org.id)+'">'+esc(org.name)+'</option>').join("");
+  select.value=teamSelectedOrgId;
+  const membership=await cloudApiRequest("/rest/v1/sj_organization_members?select=role&organization_id=eq."+encodeURIComponent(teamSelectedOrgId)+"&user_id=eq."+encodeURIComponent(userId));
+  await cloudAssertCurrentAccount(userId);
+  const actorRole=Array.isArray(membership)&&membership[0]?membership[0].role:"";
+  if(!actorRole)throw Error(teamText("عضویت فعال این حساب در تعمیرگاه تأیید نشد.","This account's active workshop membership could not be verified."));
+  if(!["owner","admin"].includes(actorRole)){
+   adminPanel.classList.add("hidden");
+   teamSetStatus(teamText("نقش شما: ","Your role: ")+teamRoleLabel(actorRole)+teamText("؛ مشاهده فهرست اعضا و مدیریت دعوت‌ها فقط برای مالک و مدیر مجاز است.","; member directory and invitation controls are restricted to owners and admins."));
+   return;
+  }
+  adminPanel.classList.remove("hidden");
+  const [members,invitations]=await Promise.all([
+   teamRpc("sj_list_org_members",{target_organization_id:teamSelectedOrgId}),
+   teamRpc("sj_list_org_invitations",{target_organization_id:teamSelectedOrgId})
+  ]);
+  await cloudAssertCurrentAccount(userId);
+  teamRenderMembers(members,actorRole);
+  teamRenderInvitations(invitations);
+  const roleSelect=$("teamInviteForm").elements.role;
+  const adminOption=roleSelect.querySelector('option[value="admin"]');
+  if(adminOption)adminOption.disabled=actorRole!=="owner";
+  teamSetStatus(teamText("تعمیرگاه فعال: ","Active workshop: ")+orgs.find(org=>org.id===teamSelectedOrgId).name+" · "+teamRoleLabel(actorRole));
+ }catch(error){
+  adminPanel.classList.add("hidden");
+  teamSetStatus(teamText("مدیریت تعمیرگاه بارگذاری نشد: ","Workshop management could not be loaded: ")+error.message);
+ }finally{teamLoading=false}
+}
+$("teamOrgCreate").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  const form=event.currentTarget,name=String(new FormData(form).get("organization_name")||"").trim();
+  if(name.length<2||name.length>120)throw Error(teamText("نام تعمیرگاه باید بین ۲ تا ۱۲۰ نویسه باشد.","Workshop name must be 2–120 characters."));
+  const created=await teamRpc("sj_create_organization",{organization_name:name});
+  teamSelectedOrgId=typeof created==="string"?created:created?.id||"";
+  if(!teamSelectedOrgId)throw Error(teamText("سرور شناسه تعمیرگاه را برنگرداند.","Server did not return the new workshop ID."));
+  form.reset();
+  await renderWorkshopTeam();
+  teamSetStatus(teamText("تعمیرگاه ایجاد شد و حساب فعلی مالک آن است.","Workshop created; the current account is its owner."));
+ }catch(error){teamSetStatus(teamText("ایجاد تعمیرگاه ناموفق بود: ","Workshop creation failed: ")+error.message)}
+});
+$("teamOrgSelect").addEventListener("change",event=>{teamSelectedOrgId=event.target.value;renderWorkshopTeam()});
+$("teamReload").addEventListener("click",()=>renderWorkshopTeam());
+$("teamInviteForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  if(!teamSelectedOrgId)throw Error(teamText("ابتدا تعمیرگاه فعال را انتخاب کنید.","Select an active workshop first."));
+  const form=event.currentTarget,values=new FormData(form),email=String(values.get("email")||"").trim().toLowerCase(),role=String(values.get("role")||"");
+  if(!email||!email.includes("@"))throw Error(teamText("ایمیل معتبر وارد کنید.","Enter a valid email address."));
+  const result=await teamRpc("sj_create_org_invitation",{target_organization_id:teamSelectedOrgId,invited_email:email,requested_role:role});
+  if(!result||typeof result.token!=="string"||!/^[a-f0-9]{64}$/.test(result.token))throw Error(teamText("سرور توکن دعوت معتبر برنگرداند.","Server returned no valid invitation token."));
+  const output=$("teamIssuedToken");
+  output.classList.remove("hidden");
+  output.innerHTML='<div class="item"><h3>'+teamText("توکن یک‌بارمصرف؛ همین حالا کپی و ارسال کن","Single-use invitation token; copy and deliver now")+'</h3><p><code id="teamTokenValue">'+esc(result.token)+'</code></p><button id="teamCopyToken" class="ghost" type="button">'+teamText("کپی توکن","Copy token")+'</button></div>';
+  $("teamCopyToken").onclick=async()=>{try{await navigator.clipboard.writeText(result.token);teamSetStatus(teamText("توکن کپی شد؛ آن را فقط از مسیر امن برای دعوت‌شده ارسال کن.","Token copied; deliver it securely to the invitee."))}catch(e){teamSetStatus(teamText("کپی خودکار ممکن نشد؛ توکن را دستی کپی کن.","Clipboard unavailable; copy the token manually."))}};
+  form.reset();
+  await renderWorkshopTeam();
+  teamSetStatus(teamText("دعوت‌نامه ساخته شد. ارسال ایمیل خودکار فعال نیست؛ توکن بالا را امن ارسال کن.","Invitation created. Email delivery is not configured; securely deliver the token above."));
+ }catch(error){teamSetStatus(teamText("ساخت دعوت‌نامه ناموفق بود: ","Invitation creation failed: ")+error.message)}
+});
+$("teamAcceptForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ try{
+  const form=event.currentTarget,token=String(new FormData(form).get("token")||"").trim();
+  if(!/^[a-f0-9]{64}$/.test(token))throw Error(teamText("توکن باید ۶۴ نویسه هگزادسیمال باشد.","Token must be 64 hexadecimal characters."));
+  const organizationId=await teamRpc("sj_accept_org_invitation",{invitation_token:token});
+  teamSelectedOrgId=typeof organizationId==="string"?organizationId:"";
+  form.reset();
+  await renderWorkshopTeam();
+  teamSetStatus(teamText("دعوت‌نامه پذیرفته شد و عضویت تعمیرگاه ثبت شد.","Invitation accepted and workshop membership created."));
+ }catch(error){teamSetStatus(teamText("پذیرش دعوت‌نامه ناموفق بود: ","Invitation acceptance failed: ")+error.message)}
+});
+$("teamMembers").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-team-act]");if(!button)return;
+ try{
+  const act=button.dataset.teamAct,userId=button.dataset.id;
+  if(act==="role"){
+   const role=$("teamMembers").querySelector('[data-team-role="'+CSS.escape(userId)+'"]')?.value;
+   if(!role)throw Error(teamText("نقش جدید انتخاب نشده است.","Select a new role."));
+   if(!confirm(teamText("نقش این عضو تغییر کند؟","Change this member's role?")))return;
+   await teamRpc("sj_set_org_member_role",{target_organization_id:teamSelectedOrgId,target_user_id:userId,requested_role:role});
+  }else if(act==="remove"){
+   if(!confirm(teamText("دسترسی این عضو از تعمیرگاه حذف شود؟","Remove this member from the workshop?")))return;
+   await teamRpc("sj_remove_org_member",{target_organization_id:teamSelectedOrgId,target_user_id:userId});
+  }
+  await renderWorkshopTeam();
+  teamSetStatus(teamText("تغییر عضویت با موفقیت ثبت شد.","Membership change saved."));
+ }catch(error){teamSetStatus(teamText("تغییر عضویت انجام نشد: ","Membership change failed: ")+error.message)}
+});
+$("teamInvitations").addEventListener("click",async event=>{
+ const button=event.target.closest('[data-team-act="revoke-invite"]');if(!button)return;
+ try{
+  if(!confirm(teamText("این دعوت‌نامه لغو شود؟","Revoke this invitation?")))return;
+  await teamRpc("sj_revoke_org_invitation",{invitation_id:button.dataset.id});
+  await renderWorkshopTeam();
+  teamSetStatus(teamText("دعوت‌نامه لغو شد.","Invitation revoked."));
+ }catch(error){teamSetStatus(teamText("لغو دعوت‌نامه ناموفق بود: ","Could not revoke invitation: ")+error.message)}
+});
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
 $("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
