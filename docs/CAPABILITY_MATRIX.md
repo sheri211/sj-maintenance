@@ -42,6 +42,7 @@ This file is the source of truth for what the current repository actually does. 
 | Engine/generation catalog | SQLite integration implemented | Source/license scope applies; coverage is not universal |
 | Generic OBD-II DTC/PID database | Offline data bundle implemented | Generic data, not full manufacturer-specific coverage |
 | ELM327 Bluetooth Classic | Implemented; read-only bridge allowlist and prompt-complete response handling CI-tested | Physical adapter/vehicle validation remains pending; generic bridge rejects clear-code and unknown commands |
+| Smart Vehicle Access source resolver | Implemented and unit-tested; ranks eligible ECU/OEM/manual/GPS sources by signal, freshness, consent and vehicle binding | Does not itself discover BLE/Wi-Fi devices or connect OEM APIs; native transport and physical hardware validation remain separate gates |
 | OBD Mode 01 | Eight generic PIDs implemented (RPM, speed, coolant, load, absolute manifold pressure, intake air temperature, absolute throttle position, control-module supply voltage); one-shot and live monitor. New branch also records timestamped samples, generic DTC reads and selected Freeze Frame events per selected vehicle | Android only; physical adapter/vehicle test still pending; no manufacturer-specific or all-ECU coverage |
 | Mode 02 Freeze Frame | Selected generic values implemented | Not universal/manufacturer-specific freeze frame |
 | VIN | NHTSA vPIC integration implemented | U.S. market source scope and decoder limitations |
