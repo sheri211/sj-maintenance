@@ -878,7 +878,11 @@ const CLOUD_SYNC_META="sj-cloud-sync-meta-v1";
 const CLOUD_OWNER_KEY="sj-cloud-data-owner-v1";
 let cloudSession=null,cloudSyncTimer=null,cloudSyncPollTimer=null,cloudSyncBusy=false,cloudSyncRequested=false;
 function trimSlash(u){return String(u||"").replace(/\/+$/,"")}
-function cloudConfig(){try{return {autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {autoSync:true}}}
+const DEFAULT_CLOUD_CONFIG=Object.freeze({
+ url:"https://fnvqddktjvtsxfjfukmx.supabase.co",
+ key:"sb_publishable_HIB2-k4LZMeNSLtzcwkJzQ_nMTk4J6T"
+});
+function cloudConfig(){try{return {url:DEFAULT_CLOUD_CONFIG.url,key:DEFAULT_CLOUD_CONFIG.key,autoSync:true,...JSON.parse(localStorage.getItem(CLOUD_CFG)||"{}")}}catch{return {url:DEFAULT_CLOUD_CONFIG.url,key:DEFAULT_CLOUD_CONFIG.key,autoSync:true}}}
 function cloudSetStatus(t){const el=$("cloudStatus");if(el)el.textContent=t}
 function cloudSaveSession(s){
  const serialized=JSON.stringify(s);
