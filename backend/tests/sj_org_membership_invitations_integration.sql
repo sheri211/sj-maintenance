@@ -1,6 +1,6 @@
 -- Invitation lifecycle, account-email binding and organization role hierarchy tests.
 -- Run after migrations 001 through 008.
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 begin;
 
 insert into auth.users(id,email,email_confirmed_at) values
