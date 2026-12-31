@@ -760,6 +760,9 @@ window.SJBleGattResult = raw => {
   }
   const services=Array.isArray(result.services)?result.services:[];
   const serviceCount=services.length;
+  const profile=window.SJBLEProfile&&typeof SJBLEProfile.inspectGattProfile==="function"
+   ? SJBLEProfile.inspectGattProfile(services)
+   : {classification:"classifier_unavailable",profileId:"unknown",transportCandidate:false,protocolReady:false,canStartObdSession:false,requiresHardwareVerification:true,reason:"BLE profile classifier is unavailable in this build."};
   document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
   const report=document.createElement("article");report.className="item ble-gatt-report";
   const heading=document.createElement("h3");heading.textContent=language==="fa"?"گزارش سرویس‌های GATT":"GATT service report";report.append(heading);
@@ -771,8 +774,14 @@ window.SJBleGattResult = raw => {
    }).join(" | ");
    report.append(line);
   });
+  const profileLine=document.createElement("p");
+  profileLine.textContent=(language==="fa"?"ارزیابی پروفایل: ":"Profile assessment: ")+profile.profileId+" · "+profile.reason;
+  report.append(profileLine);
+  const safetyLine=document.createElement("p");safetyLine.className="muted";
+  safetyLine.textContent=language==="fa"?"وضعیت: فقط نامزد انتقال UART؛ پروتکل ELM327 و دسترسی ECU تأیید نشده است. هیچ فرمانی ارسال نمی‌شود.":"Status: UART transport candidate only; ELM327 protocol and ECU access are unverified. No commands are sent.";
+  report.append(safetyLine);
   const results=$("bleDiscoveryResults");if(results)results.append(report);
-  if(status)status.textContent=(language==="fa"?"اتصال GATT برقرار شد؛ "+serviceCount+" سرویس کشف شد. این مرحله فقط فهرست‌برداری است و هنوز پروتکل OBD تأیید نشده.":"GATT connected; "+serviceCount+" services discovered. This is inspection only; OBD protocol is not verified.");
+  if(status)status.textContent=(language==="fa"?"اتصال GATT برقرار شد؛ "+serviceCount+" سرویس کشف شد. آمادگی دیاگ: خیر.":"GATT connected; "+serviceCount+" services discovered. Diagnostic readiness: no.");
  }catch(error){
   document.querySelectorAll("#bleDiscoveryResults button").forEach(button=>{button.disabled=false});
   if(status)status.textContent=error.message;
