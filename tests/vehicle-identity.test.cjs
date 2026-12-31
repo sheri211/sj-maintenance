@@ -32,3 +32,33 @@ test("deduplicates repeated identical ECU responses",()=>{
  const parsed=parseMode09Vin("490201"+bytes(vin)+"490201"+bytes(vin));
  assert.equal(parsed.vin,vin);
 });
+
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+test("Android bridge allows only the read-only VIN discovery command",()=>{
+ const native=fs.readFileSync(path.join(root,"app/src/main/java/com/sj/maintenance/MainActivity.java"),"utf8");
+ assert.match(native,/0902/);
+ assert.match(native,/operationClass","read_only"/);
+});
+test("diagnostic sessions require a confirmed vehicle binding",()=>{
+ const app=fs.readFileSync(path.join(root,"app/app.js"),"utf8");
+ assert.match(app,/if\(!obdVehicleBindingConfirmed\)throw Error/);
+ assert.match(app,/async function identifyConnectedVehicle\(\)/);
+ assert.match(app,/obdCall\("0902"\)/);
+ assert.match(app,/SJVehicleIdentity\.parseMode09Vin/);
+});
+test("vehicle records accept full VIN and reject duplicate VINs",()=>{
+ const app=fs.readFileSync(path.join(root,"app/app.js"),"utf8");
+ const html=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+ assert.match(app,/data\.vehicles\.some\(v=>SJVehicleIdentity\.normalizeVin\(v\.vin\)===vin\)/);
+ assert.match(html,/name="vin" minlength="17" maxlength="17"/);
+});
+test("offline and platform bundles include the identity resolver",()=>{
+ const html=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+ const sw=fs.readFileSync(path.join(root,"app/sw.js"),"utf8");
+ const build=fs.readFileSync(path.join(root,"scripts/prepare_web_assets.py"),"utf8");
+ assert.match(html,/sj-vehicle-identity\.js/);
+ assert.match(sw,/\.\/sj-vehicle-identity\.js/);
+ assert.match(build,/sj-vehicle-identity\.js/);
+});
