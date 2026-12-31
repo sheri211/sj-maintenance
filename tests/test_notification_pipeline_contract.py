@@ -52,6 +52,11 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("sendNotification", self.worker)
         self.assertIn("Idempotency-Key", self.worker)
 
+    def test_app_defaults_to_the_owner_controlled_supabase_project_with_public_key(self):
+        self.assertIn('https://fnvqddktjvtsxfjfukmx.supabase.co', self.app)
+        self.assertIn('sb_publishable_', self.app)
+        self.assertNotIn('SUPABASE_SERVICE_ROLE_KEY', self.app)
+
     def test_push_ui_and_service_worker_hooks_exist(self):
         self.assertIn('id="notificationPreferences"', self.html)
         self.assertIn('id="notificationEmailEnabled"', self.html)
