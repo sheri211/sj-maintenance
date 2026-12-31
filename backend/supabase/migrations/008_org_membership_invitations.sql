@@ -16,7 +16,7 @@ create table if not exists public.sj_organization_invitations (
   created_at timestamptz not null default now(),
   constraint sj_org_invitations_email_normalized check (
     invited_email = lower(btrim(invited_email))
-    and invited_email ~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'
+    and invited_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
   ),
   constraint sj_org_invitations_role check (role in ('admin','technician','fleet_manager','viewer')),
   constraint sj_org_invitations_expiry check (expires_at > created_at),
@@ -59,7 +59,7 @@ begin
   if not public.sj_has_org_role(target_organization_id, array['owner','admin']) then
     raise exception 'organization administrator access required' using errcode = '42501';
   end if;
-  if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then
+  if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'a valid invitation email is required' using errcode = '22023';
   end if;
   if clean_role not in ('admin','technician','fleet_manager','viewer') then
@@ -229,7 +229,6 @@ revoke all on function public.sj_remove_org_member(uuid,uuid) from public, anon;
 grant execute on function public.sj_create_org_invitation(uuid,text,text,interval) to authenticated;
 grant execute on function public.sj_accept_org_invitation(text) to authenticated;
 grant execute on function public.sj_revoke_org_invitation(uuid) to authenticated;
-grant execute on function public.sj_list_org_invitations(uuid) to authenticated;
 grant execute on function public.sj_remove_org_member(uuid,uuid) to authenticated;
 
 create or replace function public.sj_list_org_invitations(target_organization_id uuid)
