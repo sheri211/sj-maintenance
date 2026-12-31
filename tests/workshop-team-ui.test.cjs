@@ -37,7 +37,7 @@ test("team UI calls the exact server-authoritative membership RPCs", () => {
 test("invitation token is validated and never written to persistent browser storage", () => {
   assert.match(app, /!\/\^\[a-f0-9\]\{64\}\$\//);
   assert.match(app, /functions\/v1\/sj-send-org-invitation/);
-  assert.match(app, /result\.sent===true/);
+  assert.match(app, /result\.sent!==true/);
   assert.doesNotMatch(app, /sj_create_org_invitation/);
   assert.doesNotMatch(app, /navigator\.clipboard\.writeText\(result\.token\)/);
   assert.doesNotMatch(app, /teamTokenValue/);
