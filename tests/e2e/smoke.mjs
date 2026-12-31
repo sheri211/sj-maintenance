@@ -280,7 +280,7 @@ await page.locator("#teamMembers").getByText("tech@test.invalid").waitFor();
 assert.match(await page.locator("#teamStatus").textContent(), /SJ Test Workshop/);
 await page.locator('[data-team-role="' + mockTechId + '"]').selectOption("fleet_manager");
 await page.locator('[data-team-act="role"][data-id="' + mockTechId + '"]').click();
-await page.locator("#teamMembers").getByText("مدیر ناوگان").waitFor();
+await page.locator("#teamMembers .badge").filter({ hasText: "مدیر ناوگان" }).waitFor();
 assert.equal(mockMembers.find(member => member.member_user_id === mockTechId).member_role, "fleet_manager");
 await page.locator('[data-team-act="remove"][data-id="' + mockTechId + '"]').click();
 await page.waitForFunction(() => document.querySelectorAll("#teamMembers .item").length === 1);
