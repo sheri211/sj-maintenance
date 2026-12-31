@@ -17,6 +17,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const server = http.createServer((req, res) => {
   const url = req.url.split("?")[0];
   if (url === "/api/health") return res.end('{"database_installed":false}');
+  if (url === "/api/search") { res.writeHead(200, { "content-type": "application/json" }); return res.end('{"items":[]}'); }
   const file = path.join(root, path.normalize(url === "/" ? "/index.html" : url));
   if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": types[path.extname(file)] || "application/octet-stream" });
@@ -343,6 +344,7 @@ step("assistant evaluation set");
 // CI-only ELM327 protocol fixture: it validates identity/PID recording logic, not real-vehicle compatibility.
 const testVins={first:"WBA8E9G50GNU12345",second:"WVWZZZ1JZXW000001"};
 await page.evaluate(({vehicleId,secondVehicleId,testVins})=>{
+ sessionStorage.removeItem("sj-cloud-session");
  const d=JSON.parse(localStorage.getItem("sj-maintenance-v1")||"{}");
  d.vehicles.find(v=>v.id===vehicleId).vin=testVins.first;
  d.vehicles.find(v=>v.id===secondVehicleId).vin=testVins.second;
