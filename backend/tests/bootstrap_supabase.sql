@@ -11,7 +11,8 @@ $sj$;
 create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key,
-  email text unique
+  email text unique,
+  email_confirmed_at timestamptz
 );
 create or replace function auth.uid()
 returns uuid
@@ -23,6 +24,6 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to public;
 
 insert into auth.users(id,email) values
- ('11111111-1111-4111-8111-111111111111','owner-one@example.invalid'),
- ('22222222-2222-4222-8222-222222222222','owner-two@example.invalid')
-on conflict (id) do nothing;
+ ('11111111-1111-4111-8111-111111111111','owner-one@example.invalid',now()),
+ ('22222222-2222-4222-8222-222222222222','owner-two@example.invalid',now())
+on conflict (id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at;
