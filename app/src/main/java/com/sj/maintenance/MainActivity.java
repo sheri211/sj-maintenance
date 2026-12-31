@@ -742,8 +742,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void finishBleScan(String callbackName, String error) {
+    private synchronized void finishBleScan(String callbackName, String error) {
+        if (callbackName == null || !callbackName.equals(bleScanCallbackName) || bleScanCallback == null) return;
         stopBleScanInternal();
+        bleScanCallbackName = null;
         JSONObject response = new JSONObject();
         try {
             response.put("ok", error == null);
@@ -779,6 +781,7 @@ public class MainActivity extends Activity {
                 BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
                 if (scanner == null) throw new Exception("اسکن BLE در این دستگاه در دسترس نیست.");
                 stopBleScanInternal();
+                bleScanCallbackName = null;
                 bleScanResults.clear();
                 bleScanner = scanner;
                 bleScanCallbackName = callbackName;
