@@ -1,0 +1,84 @@
+# SJ Maintenance reminder notifications
+
+## Architecture
+
+The current app syncs its core data as a per-user JSON backup in `public.sj_user_backups`. The notification scanner reads that same backup, so reminders created in the current UI are eligible without pretending that the separate normalized workshop tables are already synchronized.
+
+Every five minutes, Supabase Cron invokes `sj-reminder-worker` through `pg_net`. The database:
+- scans each account's latest synced backup;
+- calculates current odometer as the maximum valid value from the vehicle, service records, inspections, and fuel records;
+- considers a reminder due when its date OR its odometer threshold has been reached;
+- inserts one delivery per user/reminder/due-schedule-version/channel, protected by a unique constraint;
+- never queues email unless the user opted in and the Auth email is confirmed;
+- never queues push unless the user opted in and has an active subscription.
+
+The worker claims deliveries with `FOR UPDATE SKIP LOCKED`, uses a 10-minute lease, and retries failures with bounded exponential backoff. Five failed attempts move a delivery to `failed`. Resend requests use a delivery-specific idempotency key.
+
+## User preferences
+
+The user must:
+1. sign in to the same Supabase project used for Cloud Sync;
+2. complete email verification;
+3. open Reminders and explicitly enable email and/or browser push;
+4. keep Cloud Sync current. The worker can only evaluate the last backup successfully synced to Supabase.
+
+No message is sent merely because an account exists. Preferences default to disabled.
+
+## Deploy and configure
+
+Project: `fnvqddktjvtsxfjfukmx`
+
+Function: `sj-reminder-worker` (`verify_jwt=false` by design; the function authenticates user operations through Supabase Auth and scheduled operations through a dedicated Vault token).
+
+Deploy the function from the `feature/automotive-ai-core` branch using the Supabase Dashboard or CLI. Configure these Edge Function secrets in **Project Settings → Edge Functions → Secrets**:
+
+- `RESEND_API_KEY`: a Resend API key restricted to the verified sending domain.
+- `SJ_EMAIL_FROM`: a sender identity on that verified domain, e.g. `SJ Maintenance <reminders@your-verified-domain>`.
+- `VAPID_SUBJECT`: a real support contact such as `mailto:privacy@your-domain`, or an HTTPS contact URL. Do not use a made-up address.
+- `SJ_APP_ORIGIN`: the exact HTTPS origin serving the app (scheme + host + optional port; no path). Use the app's actual production origin.
+
+Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not add these to the frontend, Git, screenshots, or chat. The dedicated cron credential is generated automatically in Supabase Vault by migration 012; it is not the Supabase service-role key.
+
+VAPID public/private keys are generated on first public-config request. The private key is stored in `sj_notification_secrets`, a table with RLS enabled and no access for `anon` or `authenticated`; only `service_role` can access it. The public key is returned to the browser for Push API subscription.
+
+## Browser support and limitations
+
+Web Push works only in browsers/platforms that support the Push API and service workers, require HTTPS (except localhost), and grant notification permission. iOS/iPadOS Web Push requires an installed Home Screen web app on supported OS versions. A WebView-based Android APK is not automatically a Web Push client; native APK push requires a separate Firebase Cloud Messaging integration and owner-controlled Firebase credentials.
+
+The app never claims that a notification was delivered until the provider accepts it. Browser delivery can still be suppressed by OS/browser settings, battery restrictions, expired subscriptions, or offline devices. Resend acceptance is not proof of inbox delivery.
+
+## Verify
+
+1. Confirm migration 012 exists in Supabase migration history.
+2. Confirm `sj-reminder-worker` is ACTIVE and `verify_jwt=false`.
+3. Confirm `cron.job` contains `sj-maintenance-reminder-worker` and inspect `cron.job_run_details`.
+4. Enable email only after Resend domain verification and secret configuration.
+5. Sign in, enable email, and sync a backup containing a due reminder.
+6. Confirm exactly one email delivery row is created and provider accepts the request.
+7. Re-run the scanner; the unique key must prevent a duplicate.
+8. Enable browser push, accept the browser permission prompt, and verify an active row in `sj_push_subscriptions`.
+9. Check `sj_notification_deliveries` status and provider logs without exposing recipient addresses or secrets.
+
+Useful read-only SQL:
+
+```sql
+select jobname, schedule, active
+from cron.job
+where jobname = 'sj-maintenance-reminder-worker';
+
+select status, channel, count(*)
+from public.sj_notification_deliveries
+group by status, channel
+order by channel, status;
+
+select count(*) as active_push_subscriptions
+from public.sj_push_subscriptions
+where revoked_at is null;
+``
+
+## Explicitly not included
+
+- Native Android FCM push: requires a separate Firebase project, Android package registration, and credentials.
+- Guaranteed delivery while a phone is offline or notifications are disabled.
+- Email sending before a verified Resend sender and API key are configured.
+- Reminders based on unsynced local-only changes.
