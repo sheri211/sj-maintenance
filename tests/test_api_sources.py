@@ -43,6 +43,15 @@ class ApiSourceFeatureTests(unittest.TestCase):
   self.assertIn('["__proto__","prototype","constructor"].includes(key)',self.js)
   self.assertIn('Object.prototype.hasOwnProperty.call(current,key)',self.js)
   self.assertIn('function normalizeRecords(payload,mapping)',self.js)
+ def test_online_ai_transport_rejects_redirects_cookies_and_unbounded_responses(self):
+  ai=(ROOT/"app"/"sj-ai.js").read_text(encoding="utf-8")
+  self.assertIn('endpoint.protocol!=="https:"||endpoint.username||endpoint.password||endpoint.search||endpoint.hash',ai)
+  self.assertIn('redirect:"error",credentials:"omit",cache:"no-store"',ai)
+  self.assertIn('async function readBoundedJson(response,maxBytes=512*1024)',ai)
+  self.assertIn('response.headers.get("content-length")',ai)
+  self.assertIn('total>maxBytes',ai)
+  self.assertIn('new URL(response.url||endpoint.href).origin!==endpoint.origin',ai)
+  self.assertIn('await readBoundedJson(response)',ai)
  def test_provider_ids_use_cryptographically_secure_randomness(self):
   self.assertIn("const secureProviderId=()=>",self.js)
   self.assertIn("window.crypto.getRandomValues(bytes)",self.js)

@@ -188,9 +188,35 @@ function vehicleContext(vehicleId){
  };
 }
 const history=[];
+async function readBoundedJson(response,maxBytes=512*1024){
+ const mediaType=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+ if(mediaType!=="application/json"&&!mediaType.endsWith("+json"))throw Error("پاسخ سرور JSON نیست.");
+ const declared=Number(response.headers.get("content-length")||0);
+ if(Number.isFinite(declared)&&declared>maxBytes)throw Error("پاسخ سرور از سقف مجاز بزرگ‌تر است.");
+ if(!response.body||typeof response.body.getReader!=="function")throw Error("خواندن محدود پاسخ در این محیط پشتیبانی نمی‌شود.");
+ const reader=response.body.getReader(),chunks=[];let total=0;
+ try{
+  while(true){
+   const part=await reader.read();if(part.done)break;
+   total+=part.value.byteLength;
+   if(total>maxBytes){try{await reader.cancel()}catch{}throw Error("پاسخ سرور از سقف مجاز بزرگ‌تر است.");}
+   chunks.push(part.value);
+  }
+ }finally{try{reader.releaseLock()}catch{}}
+ const bytes=new Uint8Array(total);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ let payload;
+ try{payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes))}
+ catch{throw Error("ساختار پاسخ سرور JSON معتبر نیست.")}
+ if(!payload||typeof payload!=="object"||Array.isArray(payload))throw Error("ساختار پاسخ سرور معتبر نیست.");
+ return payload;
+}
 async function askOnline(question,vehicleId,offline,diagnosticSessions,externalSources){
- const cfg=config(),endpoint=new URL(cfg.endpoint);
- if(endpoint.protocol!=="https:")throw Error("آدرس سرور باید https باشد.");
+ const cfg=config();
+ let endpoint;
+ try{endpoint=new URL(cfg.endpoint)}catch{throw Error("آدرس سرور معتبر نیست.")}
+ if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)
+  throw Error("آدرس سرور باید HTTPS و بدون اطلاعات ورود، توکن query یا fragment باشد.");
  let token=loadToken();
  /* The signed-in Supabase session is only ever sent to that same Supabase project. */
  if(!token&&typeof cloudConfig==="function"&&cloudConfig().url&&new URL(cloudConfig().url).origin===endpoint.origin)token=(await cloudEnsureSession()).access_token;
@@ -206,9 +232,11 @@ async function askOnline(question,vehicleId,offline,diagnosticSessions,externalS
  const diagnosticCodes=await enrichDtcEvidence([...(offline?.codes||[]),...sessionCodes]);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
-  const response=await fetch(endpoint.href,{method:"POST",signal:controller.signal,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
+  const response=await fetch(endpoint.href,{method:"POST",redirect:"error",credentials:"omit",cache:"no-store",signal:controller.signal,
+   headers:{"Accept":"application/json","Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
    body:JSON.stringify({messages:[...history.slice(-6),{role:"user",content:question}],vehicle:selectedVehicle,knowledge,diagnosticCodes,diagnosticSessions,externalSources:externalSources||[],language})});
-  const body=await response.json();
+  if(new URL(response.url||endpoint.href).origin!==endpoint.origin)throw Error("مقصد پاسخ با سرور تنظیم‌شده یکسان نیست.");
+  const body=await readBoundedJson(response);
   if(!response.ok||typeof body.reply!=="string")throw Error(body.error||"پاسخ سرور معتبر نبود ("+response.status+")");
   return {...body,diagnosticEvidence:diagnosticCodes,diagnosticSessions,inspectionEvidence:selectedVehicle?.inspections||[],technicalEvidence:knowledge.filter(item=>item&&item.technical_record),externalSourceEvidence:externalSources||[]};
  }finally{clearTimeout(timer)}
