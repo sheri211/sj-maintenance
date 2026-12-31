@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "sj-maintenance-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "1.5.0-bilingual-5";
+const CACHE_NAME = CACHE_PREFIX + "1.5.0-bilingual-6";
 const APP_SHELL = [
   "./index.html",
   "./styles.css",
@@ -85,4 +85,34 @@ self.addEventListener("fetch", event => {
       });
     })
   );
+});
+
+self.addEventListener("push", event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data ? event.data.text() : "" }; }
+  const title = String(payload.title || "SJ Maintenance");
+  const options = {
+    body: String(payload.body || "A vehicle maintenance reminder is due."),
+    tag: String(payload.tag || "sj-maintenance-reminder"),
+    data: { url: String(payload.url || "/#reminders") },
+    icon: "./icon.webp",
+    badge: "./icon.webp",
+    renotify: false
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL(String(event.notification.data?.url || "/#reminders"), self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        if ("navigate" in client) await client.navigate(target);
+        return client.focus();
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(target);
+  })());
 });
