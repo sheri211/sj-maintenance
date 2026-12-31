@@ -609,7 +609,7 @@ async function identifyConnectedVehicle(){
    if(bind)bind.classList.remove("hidden");
   }
  }catch(error){
-  obdIdentityReadState="unavailable";
+  obdIdentityReadState="unavailable";obdVehicleBindingConfirmed=false;
   setObdIdentityStatus("خواندن VIN ناموفق بود: "+error.message+". برای خودروهایی که VIN را از OBD ارائه نمی‌کنند، انتخاب دستی و تأیید خودرو لازم است.");
  }finally{if(button)button.disabled=!obdProtocolReady;updateObdCapabilityControls()}
 }
@@ -625,8 +625,7 @@ $("obdVehicle").onchange=e=>{
   if(other){setObdVehicleChoice("");setObdIdentityStatus("VIN در پرونده دیگری ثبت شده است؛ انتخاب فعلی رد شد.");return}
   if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)!==currentDetectedVin){setObdVehicleChoice("");setObdIdentityStatus("VIN خودروی انتخاب‌شده با VIN دریافتی ECU متفاوت است؛ این دو خودرو را به هم متصل نمی‌کنیم.");return}
   if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)===currentDetectedVin){
-   obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;save();updateObdCapabilityControls();
-   setObdIdentityStatus("VIN با پرونده انتخاب‌شده مطابقت دارد؛ هویت خودرو تأیید شد.");return
+   obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;if(save()){updateObdCapabilityControls();setObdIdentityStatus("VIN با پرونده انتخاب‌شده مطابقت دارد؛ هویت خودرو تأیید شد.")}else{obdVehicleBindingConfirmed=false;updateObdCapabilityControls()}return
   }
   if($("bindDetectedVin"))$("bindDetectedVin").classList.remove("hidden");
   setObdIdentityStatus("VIN تشخیص داده‌شده هنوز به این پرونده متصل نشده است. برای ثبت پیوند، دکمه تطبیق VIN را بزن.");
