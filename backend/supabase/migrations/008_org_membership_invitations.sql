@@ -192,6 +192,53 @@ begin
 end;
 $sj$;
 
+create or replace function public.sj_set_org_member_role(
+  target_organization_id uuid,
+  target_user_id uuid,
+  requested_role text
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $sj$
+declare
+  actor_role text;
+  previous_role text;
+  clean_role text := lower(btrim(coalesce(requested_role,'')));
+begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  select role into actor_role from public.sj_organization_members
+   where organization_id = target_organization_id and user_id = auth.uid();
+  if actor_role is null or actor_role not in ('owner','admin') then
+    raise exception 'organization administrator access required' using errcode = '42501';
+  end if;
+  if clean_role not in ('admin','technician','fleet_manager','viewer') then
+    raise exception 'unsupported organization role' using errcode = '22023';
+  end if;
+  select role into previous_role from public.sj_organization_members
+   where organization_id = target_organization_id and user_id = target_user_id
+   for update;
+  if previous_role is null then
+    raise exception 'organization member not found' using errcode = 'P0002';
+  end if;
+  if previous_role = 'owner' then
+    raise exception 'owner role requires a separate audited ownership transfer' using errcode = '42501';
+  end if;
+  if actor_role = 'admin' and (previous_role = 'admin' or clean_role = 'admin') then
+    raise exception 'only the organization owner may grant or change admin role' using errcode = '42501';
+  end if;
+  update public.sj_organization_members
+     set role = clean_role
+   where organization_id = target_organization_id and user_id = target_user_id;
+  insert into public.sj_audit_events(actor_user_id,organization_id,action,resource_type,resource_id,result,redacted_metadata)
+  values(auth.uid(),target_organization_id,'organization.member_role_changed','organization_member',
+    target_user_id::text,'success',jsonb_build_object('previous_role',previous_role,'new_role',clean_role));
+end;
+$sj$;
+
 create or replace function public.sj_remove_org_member(
   target_organization_id uuid,
   target_user_id uuid
@@ -238,10 +285,12 @@ revoke all on function public.sj_create_org_invitation(uuid,text,text,interval) 
 revoke all on function public.sj_accept_org_invitation(text) from public, anon;
 revoke all on function public.sj_revoke_org_invitation(uuid) from public, anon;
 revoke all on function public.sj_remove_org_member(uuid,uuid) from public, anon;
+revoke all on function public.sj_set_org_member_role(uuid,uuid,text) from public, anon;
 grant execute on function public.sj_create_org_invitation(uuid,text,text,interval) to authenticated;
 grant execute on function public.sj_accept_org_invitation(text) to authenticated;
 grant execute on function public.sj_revoke_org_invitation(uuid) to authenticated;
 grant execute on function public.sj_remove_org_member(uuid,uuid) to authenticated;
+grant execute on function public.sj_set_org_member_role(uuid,uuid,text) to authenticated;
 
 create or replace function public.sj_list_org_invitations(target_organization_id uuid)
 returns table (
