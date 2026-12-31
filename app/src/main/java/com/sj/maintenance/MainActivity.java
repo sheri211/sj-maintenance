@@ -13,6 +13,14 @@ import android.content.pm.PackageManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.webkit.JavascriptInterface;
@@ -67,6 +75,13 @@ public class MainActivity extends Activity {
     private volatile BluetoothSocket obdSocket;
     private volatile String obdState = "آداپتور متصل نیست";
     private volatile boolean obdReady = false;
+    private static final long BLE_SCAN_WINDOW_MS = 12000L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile BluetoothLeScanner bleScanner;
+    private volatile ScanCallback bleScanCallback;
+    private volatile String bleScanCallbackName;
+    private volatile Runnable bleScanTimeout;
+    private final Map<String, JSONObject> bleScanResults = new ConcurrentHashMap<>();
     private static final int REQUEST_SAVE_JSON_BACKUP = 741;
     private static final int REQUEST_OPEN_APP_FILE = 742;
     private ValueCallback<Uri[]> pendingFileChooserCallback;
@@ -705,6 +720,122 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private boolean hasBluetoothScanPermission() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+                && hasBluetoothConnectPermission();
+        }
+        return Build.VERSION.SDK_INT < 23
+            || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void stopBleScanInternal() {
+        BluetoothLeScanner scanner = bleScanner;
+        ScanCallback callback = bleScanCallback;
+        bleScanCallback = null;
+        if (bleScanTimeout != null) {
+            mainHandler.removeCallbacks(bleScanTimeout);
+            bleScanTimeout = null;
+        }
+        if (scanner != null && callback != null) {
+            try { scanner.stopScan(callback); } catch (Exception ignored) {}
+        }
+    }
+
+    private void finishBleScan(String callbackName, String error) {
+        stopBleScanInternal();
+        JSONObject response = new JSONObject();
+        try {
+            response.put("ok", error == null);
+            response.put("complete", true);
+            response.put("durationMs", BLE_SCAN_WINDOW_MS);
+            if (error != null) response.put("error", error);
+            JSONArray devices = new JSONArray();
+            for (JSONObject device : bleScanResults.values()) devices.put(device);
+            response.put("devices", devices);
+        } catch (Exception ignored) {}
+        bleScanResults.clear();
+        callback(callbackName, response);
+    }
+
+    private void startBleScan(String callbackName) {
+        runOnUiThread(() -> {
+            try {
+                if (!hasBluetoothScanPermission()) {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 411);
+                    } else if (Build.VERSION.SDK_INT >= 23) {
+                        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 412);
+                    }
+                    JSONObject denied = new JSONObject();
+                    resultPut(denied, "ok", false);
+                    resultPut(denied, "error", "برای جست‌وجوی BLE مجوز Nearby devices در Android 12+ یا Location در Android 6 تا 11 لازم است. پس از تأیید، جست‌وجو را دوباره اجرا کنید.");
+                    callback(callbackName, denied);
+                    return;
+                }
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter == null) throw new Exception("این گوشی Bluetooth پشتیبانی نمی‌کند.");
+                if (!adapter.isEnabled()) throw new Exception("ابتدا Bluetooth گوشی را روشن کنید.");
+                BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
+                if (scanner == null) throw new Exception("اسکن BLE در این دستگاه در دسترس نیست.");
+                stopBleScanInternal();
+                bleScanResults.clear();
+                bleScanner = scanner;
+                bleScanCallbackName = callbackName;
+                ScanCallback scanCallback = new ScanCallback() {
+                    @Override public void onScanResult(int callbackType, ScanResult result) {
+                        try {
+                            if (result == null || result.getDevice() == null) return;
+                            BluetoothDevice device = result.getDevice();
+                            String address = device.getAddress();
+                            if (address == null || address.isEmpty()) return;
+                            JSONObject row = new JSONObject();
+                            String name = null;
+                            try { name = device.getName(); } catch (SecurityException ignored) {}
+                            if ((name == null || name.trim().isEmpty()) && result.getScanRecord() != null) {
+                                name = result.getScanRecord().getDeviceName();
+                            }
+                            row.put("name", name == null ? "BLE device" : name.trim());
+                            row.put("address", address);
+                            row.put("rssi", result.getRssi());
+                            row.put("transport", "bluetooth_le");
+                            JSONArray uuids = new JSONArray();
+                            if (result.getScanRecord() != null && result.getScanRecord().getServiceUuids() != null) {
+                                for (android.os.ParcelUuid uuid : result.getScanRecord().getServiceUuids()) uuids.put(uuid.toString().toLowerCase(java.util.Locale.ROOT));
+                            }
+                            row.put("serviceUuids", uuids);
+                            row.put("profileHint", identifyBleProfile(uuids));
+                            if (Build.VERSION.SDK_INT >= 26) row.put("connectable", result.isConnectable());
+                            bleScanResults.put(address, row);
+                        } catch (Exception ignored) {}
+                    }
+                    @Override public void onScanFailed(int errorCode) {
+                        finishBleScan(callbackName, "اسکن BLE با کد " + errorCode + " ناموفق بود.");
+                    }
+                };
+                bleScanCallback = scanCallback;
+                ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build();
+                scanner.startScan(null, settings, scanCallback);
+                bleScanTimeout = () -> finishBleScan(callbackName, null);
+                mainHandler.postDelayed(bleScanTimeout, BLE_SCAN_WINDOW_MS);
+            } catch (Exception e) {
+                JSONObject failed = new JSONObject();
+                resultPut(failed, "ok", false);
+                resultPut(failed, "error", e.getMessage() == null ? "شروع اسکن BLE ناموفق بود." : e.getMessage());
+                callback(callbackName, failed);
+            }
+        });
+    }
+
+    private String identifyBleProfile(JSONArray serviceUuids) {
+        for (int i = 0; i < serviceUuids.length(); i++) {
+            String uuid = serviceUuids.optString(i, "").toLowerCase(java.util.Locale.ROOT);
+            if ("6e400001-b5a3-f393-e0a9-e50e24dcca9e".equals(uuid)) return "nordic_uart_advertised";
+            if ("0000ffe0-0000-1000-8000-00805f9b34fb".equals(uuid)) return "ffe0_uart_like_advertised";
+        }
+        return "unknown_ble_profile";
+    }
+
     private void connectObd(String address, String callbackName) {
         executor.execute(() -> {
             JSONObject result = new JSONObject();
@@ -1099,6 +1230,8 @@ public class MainActivity extends Activity {
                 return new JSONObject().put("devices",list).toString();
             } catch (Exception e) { return "{\"error\":" + JSONObject.quote(e.getMessage()) + "}"; }
         }
+        @JavascriptInterface public void startBleDiscovery(String callbackName) { startBleScan(callbackName); }
+        @JavascriptInterface public void stopBleDiscovery() { runOnUiThread(() -> finishBleScan(bleScanCallbackName, null)); }
         @JavascriptInterface public void connectObdBluetooth(String address, String callbackName) { connectObd(address, callbackName); }
         @JavascriptInterface public void sendObdCommand(String command, String callbackName) {
             executor.execute(() -> { JSONObject r = new JSONObject(); try {
@@ -1168,6 +1301,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() {
+        stopBleScanInternal();
         try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){}
         if (pendingFileChooserCallback != null) {
             pendingFileChooserCallback.onReceiveValue(null);
