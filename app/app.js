@@ -738,9 +738,25 @@ window.SJBleDiscoveryResult = raw => {
      ? (language==="fa"?"سرویس UART شبیه FFE0 دیده شد؛ سازگاری OBD هنوز تأیید نشده است.":"FFE0-like UART service advertised; OBD compatibility is not verified.")
      : (language==="fa"?"پروفایل شناخته‌شده‌ای در آگهی دیده نشد.":"No recognized service profile was advertised.");
    details.textContent=profile+" · RSSI "+(Number.isFinite(Number(device.rssi))?device.rssi:"—")+" dBm";
-   article.append(heading,address,details);target.append(article);
+   article.append(heading,address,details);
+   if(device.connectable!==false && device.address){
+    const connect=document.createElement("button");connect.type="button";connect.className="ghost";
+    connect.textContent=language==="fa"?"اتصال و بررسی GATT":"Connect & inspect GATT";
+    connect.addEventListener("click",()=>{connect.disabled=true;details.textContent=language==="fa"?"در حال اتصال BLE و کشف سرویس‌ها…":"Connecting to BLE and discovering services…";if(!window.SJBridge||!SJBridge.connectBleGatt){connect.disabled=false;details.textContent=language==="fa"?"اتصال GATT در این نسخه در دسترس نیست.":"GATT connection is unavailable in this build.";return}try{SJBridge.connectBleGatt(String(device.address),"SJBleGattResult")}catch(error){connect.disabled=false;details.textContent=error.message}});
+    article.append(connect);
+   }
+   target.append(article);
   });
  }catch(error){if(status)status.textContent=(language==="fa"?"پاسخ پویش قابل‌خواندن نیست: ":"Unreadable scan result: ")+error.message}
+};
+window.SJBleGattResult = raw => {
+ const status=$("bleDiscoveryStatus");
+ try{
+  const result=typeof raw==="string"?JSON.parse(raw):raw;
+  if(!result||result.ok!==true){if(status)status.textContent=(result&&result.error)||"BLE GATT connection failed.";return}
+  const serviceCount=Array.isArray(result.services)?result.services.length:0;
+  if(status)status.textContent=(language==="fa"?"اتصال GATT برقرار شد؛ "+serviceCount+" سرویس کشف شد. این مرحله فقط فهرست‌برداری است و هنوز پروتکل OBD تأیید نشده.":"GATT connected; "+serviceCount+" services discovered. This is inspection only; OBD protocol is not verified.");
+ }catch(error){if(status)status.textContent=error.message}
 };
 $("scanBleDevices").onclick=()=>{
  if(!window.SJBridge||!SJBridge.startBleDiscovery){$("bleDiscoveryStatus").textContent=language==="fa"?"پویش BLE در این نسخه اندروید در دسترس نیست.":"BLE discovery is unavailable in this Android build.";return}
