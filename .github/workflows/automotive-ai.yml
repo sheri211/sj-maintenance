@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           for f in app/*.js desktop/*.js backend/ai-gateway/*.mjs backend/supabase/functions/*/*.mjs; do node --check "$f"; done
       - name: Run gateway, cloud sync and local AI tests
-        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/diagnostic-triage.test.cjs tests/reminder-recurrence.test.cjs tests/odometer-pid-a6.test.cjs tests/vehicle-identity.test.cjs tests/obd-capabilities.test.cjs tests/vehicle-access.test.cjs tests/android-ble-discovery.test.cjs tests/ownership-costs.test.cjs tests/workshop-core.test.cjs tests/workshop-team-ui.test.cjs tests/email-invitation-handler.test.mjs tests/reminder-notification-handler.test.mjs tests/technical-retrieval.test.cjs tests/ai-evaluation.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
+        run: node --test tests/gateway/*.test.mjs tests/cloud-sync.test.cjs tests/local-ai.test.cjs tests/diagnostic-triage.test.cjs tests/reminder-recurrence.test.cjs tests/odometer-pid-a6.test.cjs tests/vehicle-identity.test.cjs tests/obd-capabilities.test.cjs tests/vehicle-access.test.cjs tests/android-ble-discovery.test.cjs tests/ble-profile.test.cjs tests/ownership-costs.test.cjs tests/workshop-core.test.cjs tests/workshop-team-ui.test.cjs tests/email-invitation-handler.test.mjs tests/reminder-notification-handler.test.mjs tests/technical-retrieval.test.cjs tests/ai-evaluation.test.cjs tests/sj-api-integration.test.cjs tests/live/nhtsa-api.smoke.test.mjs
       - name: Smoke-test live public NHTSA APIs (advisory; never blocks offline quality gates)
         id: nhtsa_live
         continue-on-error: true
