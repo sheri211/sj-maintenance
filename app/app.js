@@ -371,12 +371,12 @@ function validateCoreBackupData(value){
 function validateExtraCollection(key,rows){
  if(rows===undefined)return [];
  if(!Array.isArray(rows)||rows.length>100000)throw Error("بخش "+key+" در پشتیبان معتبر نیست.");
- const ids=new Set(),plain=v=>v===null||["string","number","boolean"].includes(typeof v)&&String(v).length<=5000;
+ const ids=new Set(),plain=v=>v===null||["string","number","boolean"].includes(typeof v)&&String(v).length<=5000,lineValue=v=>plain(v)||Array.isArray(v)&&v.length<=256&&v.every(plain);
  for(const row of rows){
   if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.id!=="string"||!SAFE_ID.test(row.id)||ids.has(row.id))throw Error("رکورد نامعتبر یا تکراری در بخش "+key+".");
   ids.add(row.id);
   for(const [field,v] of Object.entries(row)){
-   const lines=field==="lines"&&Array.isArray(v)&&v.length<=2400&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(plain));
+   const lines=field==="lines"&&Array.isArray(v)&&v.length<=2400&&v.every(l=>l&&typeof l==="object"&&!Array.isArray(l)&&Object.values(l).every(lineValue));
    if(!plain(v)&&!lines)throw Error("فیلد نامعتبر در بخش "+key+".");
   }
  }
@@ -672,7 +672,7 @@ $("scanSupportedPids").onclick=async()=>{
   }
   obdSupportedPidList=[...found].sort((a,b)=>a-b);
   const known=SJObdCapabilities.knownSupportedPids(obdSupportedPidList);
-  session.lines.push({eventType:"supported-pid-discovery",capturedAt:new Date().toISOString(),supportedPids:obdSupportedPidList.map(x=>x.toString(16).padStart(2,"0").toUpperCase()),ranges});
+  session.lines.push({eventType:"supported-pid-discovery",capturedAt:new Date().toISOString(),supportedPids:obdSupportedPidList.map(x=>x.toString(16).padStart(2,"0").toUpperCase()),ranges:ranges.map(x=>x.base.toString(16).padStart(2,"0").toUpperCase()+":"+x.raw)});
   finishDiagnosticSession("capability_scan_completed");
   const label=obdSupportedPidList.map(x=>x.toString(16).padStart(2,"0").toUpperCase());
   $("obdCapabilityStatus").textContent=label.length+" PID استاندارد توسط ECU اعلام شده؛ "+known.length+" مورد از آن‌ها در SJ رمزگشایی داده دارند. "+queried+" محدوده بررسی شد.";
