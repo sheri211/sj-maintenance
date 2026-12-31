@@ -340,9 +340,16 @@ console.log(`assistant evaluation: ${results.length - wrong.length}/${results.le
 assert.deepEqual(wrong, []);
 step("assistant evaluation set");
 
-// CI-only ELM327 protocol fixture: it validates app recording logic, not real-vehicle compatibility.
+// CI-only ELM327 protocol fixture: it validates identity/PID recording logic, not real-vehicle compatibility.
+const testVins={first:"WBA8E9G50GNU12345",second:"WVWZZZ1JZXW000001"};
+await page.evaluate(({vehicleId,secondVehicleId,testVins})=>{
+ const d=JSON.parse(localStorage.getItem("sj-maintenance-v1")||"{}");
+ d.vehicles.find(v=>v.id===vehicleId).vin=testVins.first;
+ d.vehicles.find(v=>v.id===secondVehicleId).vin=testVins.second;
+ localStorage.setItem("sj-maintenance-v1",JSON.stringify(d));
+},{vehicleId,secondVehicleId,testVins});
+await page.reload();
 await tab("obd");
-await page.selectOption("#obdVehicle", vehicleId);
 await page.evaluate(() => {
   const adapter = document.querySelector("#obdDevices");
   adapter.innerHTML = '<option value="00:00:00:00:00:00">Mock ELM327 · CI fixture</option>';
@@ -356,6 +363,9 @@ await page.evaluate(() => {
     "010F": "41 0F 50",
     "0111": "41 11 80",
     "0142": "41 42 2E E0",
+    "0902": "49 02 01 57 42 41 38 45 39 47 35 30 47 4E 55 31 32 33 34 35",
+    "0100": "41 00 04 00 00 00",
+    "0106": "41 06 42",
     "03": "43 01 33",
     "0202": "42 02 01 33",
     "020C": "42 0C 1A F8",
@@ -363,6 +373,7 @@ await page.evaluate(() => {
     "0205": "42 05 5A",
     "0204": "42 04 80"
   };
+  window.__obdFixtureValues = values;
   window.SJBridge = {
     secureSave(text) { localStorage.setItem("sj-maintenance-v1", text); return true; },
     secureLoad() { return JSON.stringify({ ok: true, data: localStorage.getItem("sj-maintenance-v1") || "" }); },
@@ -383,6 +394,8 @@ await page.evaluate(() => {
     device: "Mock ELM327", address: "00:00:00:00:00:00"
   }));
 });
+await page.waitForFunction(() => document.querySelector("#obdIdentityStatus").textContent.includes("به‌صورت خودکار"));
+assert.equal(await page.locator("#obdVehicle").inputValue(), vehicleId, "ECU VIN must automatically select the matching vehicle");
 await page.click("#readObd");
 await page.waitForFunction(() => {
   const data = JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}");
@@ -397,6 +410,21 @@ assert.equal(diagnosticData.diagnostics[0].lines[0].map, 100);
 assert.equal(diagnosticData.diagnostics[0].lines[0].intakeAir, 40);
 assert.ok(diagnosticData.diagnostics[0].lines[0].throttle > 50);
 assert.equal(diagnosticData.diagnostics[0].lines[0].voltage, 12);
+assert.equal(diagnosticData.diagnostics[0].vehicleVin,testVins.first);
+assert.equal(diagnosticData.diagnostics[0].identityMethod,"obd_mode09_vin");
+step("OBD VIN auto-matches the correct vehicle before diagnostic capture");
+
+await page.click("#scanSupportedPids");
+await page.waitForFunction(() => document.querySelector("#obdCapabilityStatus").textContent.includes("1 PID استاندارد"));
+assert.equal(await page.locator("#readSupportedPids").isEnabled(),true);
+await page.click("#readSupportedPids");
+await page.waitForFunction(() => document.querySelector("#obdCapabilityStatus").textContent.includes("1 مقدار واقعی"));
+diagnosticData=await stored();
+const capabilitySession=diagnosticData.diagnostics.find(x=>x.status==="capability_scan_completed");
+const extendedSession=diagnosticData.diagnostics.find(x=>x.status==="supported_pid_read_completed");
+assert.ok(capabilitySession.lines.some(x=>x.eventType==="supported-pid-discovery"&&x.supportedPids.includes("06")));
+assert.ok(extendedSession.lines.some(x=>x.eventType==="supported-pid-sample"&&x.pid==="06"));
+step("ECU supported-PID bitmap discovery and extended live-data capture");
 
 await page.click("#readDtc");
 await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 2);
