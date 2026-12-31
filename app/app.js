@@ -690,10 +690,10 @@ $("readSupportedPids").onclick=async()=>{
   session=createDiagnosticSession();activeDiagnosticSession=session;data.diagnostics.push(session);
   if(!save())throw Error("ذخیره شروع جلسه دریافت داده ناموفق بود.");
   for(let i=0;i<known.length;i++){
-   const spec=known[i],pid=spec.pid;
-   $("obdCapabilityStatus").textContent="خواندن داده "+(i+1)+" از "+known.length+" · PID "+pid+"…";
+   const spec=known[i],pid=spec.pid,pidHex=Number(pid).toString(16).padStart(2,"0").toUpperCase();
+   $("obdCapabilityStatus").textContent="خواندن داده "+(i+1)+" از "+known.length+" · PID "+pidHex+"…";
    try{
-    const raw=await obdCall("01"+pid),decoded=SJObdCapabilities.decodeKnownPid(raw,spec.pid);
+    const raw=await obdCall("01"+pidHex),decoded=SJObdCapabilities.decodeKnownPid(raw,spec.pid);
     if(!decoded){failed.push(pid);continue}
     const row={...decoded,value:typeof decoded.value==="number"?Number(decoded.value.toFixed(3)):decoded.value};
     values.push(row);
