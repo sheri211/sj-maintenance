@@ -1030,6 +1030,7 @@ async function cloudAuth(mode){
   const s=await cloudFetch(endpoint,{method:"POST",body:JSON.stringify({email,password})});
   if(!s.access_token){cloudSetStatus("درخواست ثبت‌نام ارسال شد. اگر تأیید ایمیل فعال است، ایمیل را تأیید و سپس وارد شوید.");return}
   cloudSaveSession({...s,expires_at:Date.now()+Number(s.expires_in||3600)*1000});
+  teamHideAdminPanel();
   cloudSetStatus("ورود موفق: "+(s.user?.email||email));
   cloudStartAutoSync();
   if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();
@@ -1121,7 +1122,7 @@ $("teamOrgCreate").addEventListener("submit",async event=>{
   teamSetStatus(teamText("تعمیرگاه ایجاد شد و حساب فعلی مالک آن است.","Workshop created; the current account is its owner."));
  }catch(error){teamSetStatus(teamText("ایجاد تعمیرگاه ناموفق بود: ","Workshop creation failed: ")+error.message)}
 });
-$("teamOrgSelect").addEventListener("change",event=>{teamSelectedOrgId=event.target.value;renderWorkshopTeam()});
+$("teamOrgSelect").addEventListener("change",event=>{teamHideAdminPanel();teamSelectedOrgId=event.target.value;renderWorkshopTeam()});
 $("teamReload").addEventListener("click",()=>renderWorkshopTeam());
 $("teamInviteForm").addEventListener("submit",async event=>{
  event.preventDefault();
@@ -1145,6 +1146,7 @@ $("teamAcceptForm").addEventListener("submit",async event=>{
  try{
   const form=event.currentTarget,token=String(new FormData(form).get("token")||"").trim();
   if(!/^[a-f0-9]{64}$/.test(token))throw Error(teamText("توکن باید ۶۴ نویسه هگزادسیمال باشد.","Token must be 64 hexadecimal characters."));
+  teamHideAdminPanel();
   const organizationId=await teamRpc("sj_accept_org_invitation",{invitation_token:token});
   teamSelectedOrgId=typeof organizationId==="string"?organizationId:"";
   form.reset();
