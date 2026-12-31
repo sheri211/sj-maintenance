@@ -616,6 +616,35 @@ function parseFreezeFrameDtc(response){
  return prefix+((v.a>>4)&3).toString(16)+(v.a&15).toString(16)+(v.b>>4).toString(16)+(v.b&15).toString(16);
 }
 function pidValue(response,pid){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const marker="41"+pid;if(!h.includes(marker))return null;const p=h.indexOf(marker)+4;const a=parseInt(h.substr(p,2),16);if(!Number.isFinite(a))return null;const b=parseInt(h.substr(p+2,2),16);return {a,b:Number.isFinite(b)?b:0,raw:h}}
+
+$("readOdometer").onclick=async()=>{
+ const vehicleId=$("obdVehicle")?.value||"";
+ if(!window.SJBridge||!obdProtocolReady){$("odometerStatus").textContent="ابتدا نسخه Android و اتصال آماده ELM327 لازم است.";return}
+ const vehicle=data.vehicles.find(v=>v.id===vehicleId);
+ if(!vehicle){$("odometerStatus").textContent="ابتدا خودروی مربوط به این کیلومتر را انتخاب کن.";return}
+ const button=$("readOdometer");button.disabled=true;
+ try{
+  $("odometerStatus").textContent="در حال درخواست کیلومتر از PID استاندارد 01 A6…";
+  const raw=await obdCall("01A6");
+  const reading=window.SJODOMETER&&SJODOMETER.parsePidA6(raw);
+  if(!reading)throw Error("ECU پاسخ معتبر PID A6 نداد؛ این خودرو ممکن است از کیلومتر استاندارد OBD پشتیبانی نکند. کیلومتر تغییری نکرد.");
+  const known=currentVehicleOdometer(vehicleId);
+  if(reading.kilometres<known){
+   $("odometerStatus").textContent="مغایرت: مقدار ECU («+reading.kilometres.toLocaleString("en-US")+" km») از آخرین کیلومتر ثبت‌شده («+known.toLocaleString("en-US")+" km») کمتر است. هیچ تغییری ذخیره نشد.";
+   data.diagnostics.push({id:uid(),vehicleId,startedAt:new Date().toISOString(),endedAt:new Date().toISOString(),status:"odometer_discrepancy",adapter:"ELM327",transport:"Bluetooth Classic SPP",lines:[{eventType:"odometer-rejected",capturedAt:new Date().toISOString(),kilometres:reading.kilometres,knownOdometer:known,source:reading.source,raw:reading.raw}]});
+   save();return;
+  }
+  $("odometerStatus").textContent="مقدار دریافتی: "+reading.kilometres.toLocaleString("en-US")+" km · منبع: ECU / PID A6.";
+  if(!confirm("کیلومتر دریافتی از ECU: "+reading.kilometres.toLocaleString("en-US")+" km\nخودرو: "+vehicle.make+" "+vehicle.model+"\nاین مقدار در پرونده خودرو ثبت شود؟"))return;
+  vehicle.odometer=String(reading.kilometres);
+  vehicle.odometerSource=reading.source;
+  vehicle.odometerReadAt=new Date().toISOString();
+  data.diagnostics.push({id:uid(),vehicleId,startedAt:vehicle.odometerReadAt,endedAt:vehicle.odometerReadAt,status:"odometer_captured",adapter:"ELM327",transport:"Bluetooth Classic SPP",lines:[{eventType:"odometer-confirmed",capturedAt:vehicle.odometerReadAt,kilometres:reading.kilometres,source:reading.source,raw:reading.raw}]});
+  if(!save())throw Error("ذخیره امن کیلومتر ناموفق بود؛ نسخه قبلی اطلاعات حفظ شد.");
+  $("odometerStatus").textContent="کیلومتر با تأیید شما در پرونده خودرو ثبت شد: "+reading.kilometres.toLocaleString("en-US")+" km.";
+ }catch(error){$("odometerStatus").textContent="خواندن کیلومتر ناموفق بود: "+error.message}
+ finally{button.disabled=false}
+};
 const livePidSpecs=[
  {cmd:"010C",pid:"0C",key:"rpm",elementId:"pidRpm",label:"دور موتور",unit:"rpm",max:8000,format:v=>Math.round(v)+" rpm"},
  {cmd:"010D",pid:"0D",key:"speed",elementId:"pidSpeed",label:"سرعت",unit:"km/h",max:260,format:v=>Math.round(v)+" km/h"},
