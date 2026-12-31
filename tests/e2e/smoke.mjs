@@ -437,9 +437,9 @@ assert.equal(await page.locator("#readSupportedPids").isEnabled(),false,"PID cap
 step("same Bluetooth adapter re-identifies a different vehicle without carrying over the previous car");
 
 await page.click("#readDtc");
-await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 2);
+await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.some(x => x.lines?.some(line => line.eventType === "dtc-read")));
 await page.click("#readFreezeFrame");
-await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 3);
+await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.some(x => x.lines?.some(line => line.eventType === "freeze-frame")));
 diagnosticData = await stored();
 assert.ok(diagnosticData.diagnostics.some(x => x.lines.some(line => line.eventType === "dtc-read" && line.codes === "P0133")));
 assert.ok(diagnosticData.diagnostics.some(x => x.lines.some(line => line.eventType === "freeze-frame")));
