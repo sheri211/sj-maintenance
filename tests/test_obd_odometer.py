@@ -10,7 +10,7 @@ class OdometerCaptureContractTests(unittest.TestCase):
         self.assertIn("01A6", source)
         self.assertIn("0902", source)
         self.assertIn('operationClass","read_only"', source)
-        self.assertIn('(?:03|010C|010D|0105|0104|010B|010F|0111|0142|01A6|0202|020C|020D|0205|0204)', source)
+        self.assertIn('(?:03|010C|010D|0105|0104|010B|010F|0111|0142|01A6|0902|0202|020C|020D|0205|0204)', source)
 
     def test_capture_requires_explicit_confirmation_and_rejects_rollback(self):
         source = (ROOT / "app/app.js").read_text(encoding="utf-8")
