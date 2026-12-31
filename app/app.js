@@ -579,7 +579,7 @@ async function identifyConnectedVehicle(){
  const button=$("readVehicleIdentity"),bind=$("bindDetectedVin"),select=$("obdVehicle");
  if(!obdProtocolReady||!window.SJVehicleIdentity)return;
  if(button)button.disabled=true;if(bind)bind.classList.add("hidden");
- currentDetectedVin=null;obdIdentityReadState="reading";obdVehicleBindingConfirmed=false;setObdVehicleChoice("");
+ currentDetectedVin=null;obdIdentityReadState="reading";obdVehicleBindingConfirmed=false;obdSupportedPidList=[];updateObdCapabilityControls();$("obdCapabilityResults").innerHTML="";$("obdCapabilityStatus").textContent="برای خودروی فعلی باید قابلیت‌ها دوباره اسکن شوند.";setObdVehicleChoice("");
  setObdIdentityStatus("در حال خواندن VIN از ECU با OBD-II Mode 09 PID 02؛ این عملیات فقط‌خواندنی است…");
  try{
   const raw=await obdCall("0902");
@@ -611,7 +611,7 @@ async function identifyConnectedVehicle(){
  }catch(error){
   obdIdentityReadState="unavailable";
   setObdIdentityStatus("خواندن VIN ناموفق بود: "+error.message+". برای خودروهایی که VIN را از OBD ارائه نمی‌کنند، انتخاب دستی و تأیید خودرو لازم است.");
- }finally{if(button)button.disabled=!obdProtocolReady}
+ }finally{if(button)button.disabled=!obdProtocolReady;updateObdCapabilityControls()}
 }
 window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;updateObdCapabilityControls();const identify=$("readVehicleIdentity");if(identify)identify.disabled=!obdProtocolReady;if(obdProtocolReady)identifyConnectedVehicle();else{obdVehicleBindingConfirmed=false;stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.");setObdIdentityStatus("اتصال OBD آماده نیست؛ هیچ خودرویی به این اتصال نسبت داده نمی‌شود.")}}catch(e){obdProtocolReady=false;obdVehicleBindingConfirmed=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
 $("readVehicleIdentity").onclick=()=>identifyConnectedVehicle();
@@ -620,6 +620,7 @@ $("obdVehicle").onchange=e=>{
  obdVehicleBindingConfirmed=false;
  if(!vehicle){if($("bindDetectedVin"))$("bindDetectedVin").classList.add("hidden");return}
  if(currentDetectedVin){
+  obdSupportedPidList=[];updateObdCapabilityControls();$("obdCapabilityResults").innerHTML="";$("obdCapabilityStatus").textContent="خودرو تغییر کرده؛ اسکن PID قبلی پاک شد.";
   const other=data.vehicles.find(v=>v.id!==id&&SJVehicleIdentity.normalizeVin(v.vin)===currentDetectedVin);
   if(other){setObdVehicleChoice("");setObdIdentityStatus("VIN در پرونده دیگری ثبت شده است؛ انتخاب فعلی رد شد.");return}
   if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)!==currentDetectedVin){setObdVehicleChoice("");setObdIdentityStatus("VIN خودروی انتخاب‌شده با VIN دریافتی ECU متفاوت است؛ این دو خودرو را به هم متصل نمی‌کنیم.");return}
@@ -631,6 +632,7 @@ $("obdVehicle").onchange=e=>{
   setObdIdentityStatus("VIN تشخیص داده‌شده هنوز به این پرونده متصل نشده است. برای ثبت پیوند، دکمه تطبیق VIN را بزن.");
   return
  }
+ obdSupportedPidList=[];updateObdCapabilityControls();$("obdCapabilityResults").innerHTML="";$("obdCapabilityStatus").textContent="خودرو تغییر کرده؛ اسکن PID قبلی پاک شد.";
  const warning=obdIdentityReadState==="ambiguous"?"چند VIN متفاوت از ECU برگشت؛ تطبیق خودکار ممکن نیست. ":"VIN از ECU در دسترس نبود. ";
  if(!confirm(warning+"آیا تأیید می‌کنی اتصال فعلی متعلق به "+vehicle.make+" "+vehicle.model+" است؟")){setObdVehicleChoice("");return}
  obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;
