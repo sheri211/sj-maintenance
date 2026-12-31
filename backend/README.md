@@ -85,3 +85,12 @@ Migration 008 adds owner/admin-controlled team invitations for workshop organiza
 The migration intentionally does not send email. A trusted email-delivery integration must deliver the one-time token returned by the invitation RPC; do not log or persist the raw token. The invitation table has no direct client grants. All membership changes go through narrowly scoped security-definer RPCs and are covered by the PostgreSQL integration workflow.
 
 The migration is code-only until applied to an owner-controlled Supabase project. CI verifies PostgreSQL behavior and idempotent re-application, but does not deploy this migration to production.
+
+
+### Workshop team management UI (migration 009)
+
+The `workshop-team` page uses the existing signed-in Supabase session and the migration 008 RPCs to create organizations, list the current user's organizations, create/revoke invitations, accept invitations, change member roles and remove members. Organization/member rows are always read through the authenticated PostgREST API; the client never receives a service-role key. Member email addresses are returned only by `sj_list_org_members` to an authenticated owner/admin. Ordinary technicians and viewers cannot enumerate the member directory.
+
+Apply migrations in numeric order through 009. Migration 009 adds the admin-only member directory RPC. CI tests both invitation lifecycle and directory authorization, including denial for a technician. The UI displays the single-use invitation token once and provides a copy action. Automatic email delivery is not configured; an owner must deliver the token securely out-of-band. The app does not persist the raw invitation token.
+
+The UI depends on the existing Account & Cloud configuration: enter the HTTPS Supabase project URL and public anon/publishable key, create or sign in to a confirmed account, then open Workshop & Business → Team & access. Never enter a service-role key. The app cannot connect to a real project until the owner applies migrations 001 through 009 and configures Supabase Auth email confirmation and allowed redirect/site URLs. This code has no production Supabase deployment credentials.
