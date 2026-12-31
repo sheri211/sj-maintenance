@@ -159,7 +159,7 @@ function renderAll(){
  $("mVehicles").textContent=money(data.vehicles.length);$("mServices").textContent=money(data.services.length);$("mReminders").textContent=money(data.reminders.filter(x=>!x.done).length);
  $("mCosts").textContent=money(data.services.reduce((a,x)=>a+Number(x.cost||0),0)+data.fuel.reduce((a,x)=>a+Number(x.cost||0),0)+data.ownershipExpenses.reduce((a,x)=>a+Number(x.amount||0),0));
  $("mInspections").textContent=money(data.inspections.length);
- $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>'<article class="item"><div class="item-head"><h3>'+esc(v.make)+' '+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+esc(v.id)+'">حذف</button></div><p>سال: '+esc(v.year||"—")+' · موتور: '+esc(v.engine||"—")+'</p><p>پلاک/شناسه: '+esc(v.plate||"—")+' · کیلومتر: '+money(v.odometer)+'</p></article>').join(""):empty("خودرویی ثبت نشده است.");
+ $("vehicleList").innerHTML=data.vehicles.length?data.vehicles.map(v=>{const customer=data.customers.find(x=>x.id===v.customerId);const maskedVin=v.vin?"•••••••••••••"+String(v.vin).slice(-4):"ثبت نشده";return '<article class="item"><div class="item-head"><h3>'+esc(v.make)+" "+esc(v.model)+'</h3><button class="danger" data-delete-vehicle="'+esc(v.id)+'">حذف</button></div><p>سال: '+esc(v.year||"—")+" · موتور: "+esc(v.engine||"—")+"</p><p>مالک/مشتری: "+esc(customer?customer.name:"شخصی / نامشخص")+" · VIN: "+esc(maskedVin)+"</p><p>پلاک/شناسه: "+esc(v.plate||"—")+" · کیلومتر: "+money(v.odometer)+"</p></article>"}).join(""):empty("خودرویی ثبت نشده است.");
  $("serviceList").innerHTML=data.services.length?data.services.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>{const v=data.vehicles.find(x=>x.id===s.vehicleId);return '<article class="item"><div class="item-head"><h3>'+esc(s.type)+'</h3><button class="danger" data-delete-service="'+esc(s.id)+'">حذف</button></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · '+esc(fmtDate(s.date))+' · '+money(s.cost)+'</p><p>کیلومتر: '+esc(s.odometer||"—")+'</p><p>'+esc(s.notes||"بدون توضیحات")+'</p></article>'}).join(""):empty("سابقه‌ای ثبت نشده است.");
  $("reminderList").innerHTML=data.reminders.length?data.reminders.slice().sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")).map(r=>{const v=data.vehicles.find(x=>x.id===r.vehicleId),repeat=[r.intervalDays?"هر "+money(r.intervalDays)+" روز":"",r.intervalKm?"هر "+money(r.intervalKm)+" کیلومتر":""].filter(Boolean).join(" · ");return '<article class="item"><div class="item-head"><h3 class="'+(r.done?"done":"")+'">'+esc(r.title)+'</h3><div><button class="ghost" data-toggle-reminder="'+esc(r.id)+'">'+(r.done?"بازگشایی":"انجام شد")+'</button> <button class="danger" data-delete-reminder="'+esc(r.id)+'">حذف</button></div></div><p>'+esc(v?v.make+" "+v.model:"خودروی حذف‌شده")+' · تاریخ: '+esc(fmtDate(r.dueDate)||"—")+' · کیلومتر: '+esc(r.dueKm||"—")+(repeat?" · تکرار: "+esc(repeat):"")+'</p></article>'}).join(""):empty("یادآوری وجود ندارد.");
  $("inspectionList").innerHTML=data.inspections.length?data.inspections.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(renderInspectionRecord).join(""):empty("هنوز بازرسی‌ای ثبت نشده است.");
@@ -171,7 +171,7 @@ function renderAll(){
  document.dispatchEvent(new CustomEvent("sj:render"));
 }
 $("addVehicleBtn").onclick=()=>{$("vehicleForm").classList.remove("hidden");$("vehicleForm").scrollIntoView({behavior:"smooth",block:"center"})};
-$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const optional=name=>String(f.get(name)||"").trim();const modelYear=optional("modelYear");if(modelYear&&(!/^\d{4}$/.test(modelYear)||Number(modelYear)<1886||Number(modelYear)>2200)){alert("Model Year باید سال میلادی معتبر باشد.");return}const vinWmi=optional("vinWmi").toUpperCase();if(vinWmi&&!/^[A-HJ-NPR-Z0-9]{3}$/.test(vinWmi)){alert("WMI باید دقیقاً سه نویسه معتبر داشته باشد.");return}const vehicleId=uid();data.vehicles.push({id:vehicleId,make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer"),customerId:f.get("customerId")||"",market:optional("market").toUpperCase(),modelYear,generation:optional("generation"),platformCode:optional("platformCode"),engineCode:optional("engineCode"),transmissionCode:optional("transmissionCode"),ecuModule:optional("ecuModule"),trim:optional("trim"),drivetrain:optional("drivetrain"),bodyStyle:optional("bodyStyle"),engineDisplacementCc:optional("engineDisplacementCc"),cylinderCount:optional("cylinderCount"),fuelType:optional("fuelType"),induction:optional("induction"),powerKw:optional("powerKw"),torqueNm:optional("torqueNm"),transmissionType:optional("transmissionType"),gearCount:optional("gearCount"),emissionsStandard:optional("emissionsStandard"),driveLayout:optional("driveLayout"),vinWmi});if(!data.selectedVehicleId)data.selectedVehicleId=vehicleId;e.target.reset();e.target.classList.add("hidden");save()};
+$("vehicleForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const optional=name=>String(f.get(name)||"").trim();const modelYear=optional("modelYear");if(modelYear&&(!/^\d{4}$/.test(modelYear)||Number(modelYear)<1886||Number(modelYear)>2200)){alert("Model Year باید سال میلادی معتبر باشد.");return}const vinWmi=optional("vinWmi").toUpperCase();if(vinWmi&&!/^[A-HJ-NPR-Z0-9]{3}$/.test(vinWmi)){alert("WMI باید دقیقاً سه نویسه معتبر داشته باشد.");return}const rawVin=optional("vin");const vin=window.SJVehicleIdentity&&SJVehicleIdentity.normalizeVin(rawVin);if(rawVin&&!vin){alert("VIN باید دقیقاً ۱۷ نویسه معتبر داشته باشد و شامل I، O یا Q نباشد.");return}if(vin&&data.vehicles.some(v=>SJVehicleIdentity.normalizeVin(v.vin)===vin)){alert("این VIN قبلاً برای خودروی دیگری ثبت شده است.");return}const vehicleId=uid();data.vehicles.push({id:vehicleId,vin,vinSource:vin?"manual_entry":"",make:f.get("make").trim(),model:f.get("model").trim(),year:f.get("year"),engine:f.get("engine"),plate:f.get("plate"),odometer:f.get("odometer"),customerId:f.get("customerId")||"",market:optional("market").toUpperCase(),modelYear,generation:optional("generation"),platformCode:optional("platformCode"),engineCode:optional("engineCode"),transmissionCode:optional("transmissionCode"),ecuModule:optional("ecuModule"),trim:optional("trim"),drivetrain:optional("drivetrain"),bodyStyle:optional("bodyStyle"),engineDisplacementCc:optional("engineDisplacementCc"),cylinderCount:optional("cylinderCount"),fuelType:optional("fuelType"),induction:optional("induction"),powerKw:optional("powerKw"),torqueNm:optional("torqueNm"),transmissionType:optional("transmissionType"),gearCount:optional("gearCount"),emissionsStandard:optional("emissionsStandard"),driveLayout:optional("driveLayout"),vinWmi});if(!data.selectedVehicleId)data.selectedVehicleId=vehicleId;e.target.reset();e.target.classList.add("hidden");save()};
 $("addServiceBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("serviceForm").classList.remove("hidden")};
 $("serviceForm").onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(!f.get("vehicleId"))return;data.services.push({id:uid(),vehicleId:f.get("vehicleId"),date:f.get("date"),type:f.get("type"),odometer:f.get("odometer"),cost:f.get("cost"),notes:f.get("notes")});e.target.reset();e.target.classList.add("hidden");save()};
 $("addReminderBtn").onclick=()=>{if(!data.vehicles.length){alert("ابتدا یک خودرو ثبت کن.");showPage("garage");return}$("reminderForm").classList.remove("hidden")};
@@ -495,10 +495,13 @@ let obdSnapshotInProgress=false;
 let liveDataRunning=false;
 let liveDataHistory=[];
 let activeDiagnosticSession=null;
+let currentDetectedVin=null;
+let obdIdentityReadState="not_read";
+let obdVehicleBindingConfirmed=false;
 const MAX_DIAGNOSTIC_SAMPLES=2400;
 function obdCall(command){
  const execute=()=>new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),6500);
+  const timer=setTimeout(()=>reject(Error("پاسخی از آداپتور دریافت نشد.")),command==="0902"?10000:6500);
   window.SJObdCommandResult=raw=>{clearTimeout(timer);try{const r=JSON.parse(raw);if(!r.ok)reject(Error(r.error||"OBD error"));else resolve(r.response||"")}catch(e){reject(e)}};
   try{SJBridge.sendObdCommand(command,"SJObdCommandResult")}catch(e){clearTimeout(timer);reject(e)}
  });
@@ -510,7 +513,7 @@ function setLiveDataStatus(message){const el=$("liveDataStatus");if(el)el.textCo
 function fillObdVehicleSelect(){
  const select=$("obdVehicle");if(!select)return;
  normalizeSelectedVehicle();
- select.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||""))+'</option>').join("");
+ select.innerHTML='<option value="">انتخاب خودرو</option>'+data.vehicles.map(v=>{const customer=data.customers.find(x=>x.id===v.customerId);return '<option value="'+esc(v.id)+'">'+esc(v.make+" "+v.model+" "+(v.year||"")+(customer?" · "+customer.name:"")+(v.vin?" · VIN …"+String(v.vin).slice(-4):""))+'</option>'}).join("");
  select.value=data.selectedVehicleId||"";
 }
 function renderDiagnosticHistory(){
@@ -528,12 +531,13 @@ function renderDiagnosticHistory(){
 }
 function createDiagnosticSession(){
  const vehicleId=$("obdVehicle")&&$("obdVehicle").value;
- if(!vehicleId||!data.vehicles.some(v=>v.id===vehicleId))throw Error("برای ثبت تاریخچه، ابتدا خودرو را در بالای بخش دیاگ انتخاب کن.");
+ if(!vehicleId||!data.vehicles.some(v=>v.id===vehicleId))throw Error("برای ثبت تاریخچه، ابتدا خودرو را انتخاب کن.");
+ if(!obdVehicleBindingConfirmed)throw Error("هویت خودرو برای این اتصال تأیید نشده است. ابتدا VIN را از ECU تشخیص بده یا خودرو را دستی انتخاب و تأیید کن.");
  const option=$("obdDevices")&&$("obdDevices").selectedOptions[0];
  return {
   id:uid(),vehicleId,startedAt:new Date().toISOString(),endedAt:null,
   adapter:option?option.textContent:"ELM327",
-  transport:"Bluetooth Classic SPP",status:"running",lines:[]
+  transport:"Bluetooth Classic SPP",vehicleVin:currentDetectedVin||data.vehicles.find(v=>v.id===vehicleId)?.vin||"",identityMethod:currentDetectedVin?"obd_mode09_vin":obdIdentityReadState==="unavailable"?"manual_selection_vin_unavailable":"manual_selection",status:"running",lines:[]
  };
 }
 function finishDiagnosticSession(status){
@@ -567,10 +571,82 @@ document.addEventListener("click",e=>{
  data.diagnostics=data.diagnostics.filter(x=>x.id!==button.dataset.deleteDiagnostic);
  save();
 });
-window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;if(!obdProtocolReady)stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.")}catch(e){obdProtocolReady=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
+function setObdIdentityStatus(message){const el=$("obdIdentityStatus");if(el)el.textContent=message}
+function setObdVehicleChoice(id){const select=$("obdVehicle");if(select)select.value=id||""}
+async function identifyConnectedVehicle(){
+ const button=$("readVehicleIdentity"),bind=$("bindDetectedVin"),select=$("obdVehicle");
+ if(!obdProtocolReady||!window.SJVehicleIdentity)return;
+ if(button)button.disabled=true;if(bind)bind.classList.add("hidden");
+ currentDetectedVin=null;obdIdentityReadState="reading";obdVehicleBindingConfirmed=false;setObdVehicleChoice("");
+ setObdIdentityStatus("در حال خواندن VIN از ECU با OBD-II Mode 09 PID 02؛ این عملیات فقط‌خواندنی است…");
+ try{
+  const raw=await obdCall("0902");
+  const parsed=SJVehicleIdentity.parseMode09Vin(raw);
+  if(!parsed){
+   obdIdentityReadState="unavailable";
+   setObdIdentityStatus("ECU یک VIN معتبر برنگرداند یا Mode 09 PID 02 را پشتیبانی نمی‌کند. این موضوع طبیعی است؛ VIN حدس زده نمی‌شود. خودرو را از فهرست انتخاب و دستی تأیید کن.");
+   return;
+  }
+  if(parsed.ambiguous){
+   obdIdentityReadState="ambiguous";
+   setObdIdentityStatus("چند VIN متفاوت از ECUها دریافت شد؛ انتخاب خودکار متوقف شد. خودرو را از روی VIN روی بدنه/مدارک بررسی و دستی تأیید کن.");
+   return;
+  }
+  currentDetectedVin=parsed.vin;obdIdentityReadState="matched";
+  const matches=data.vehicles.filter(v=>SJVehicleIdentity.normalizeVin(v.vin)===currentDetectedVin);
+  if(matches.length===1){
+   const vehicle=matches[0];obdVehicleBindingConfirmed=true;data.selectedVehicleId=vehicle.id;setObdVehicleChoice(vehicle.id);
+   if(!save())throw Error("ذخیره انتخاب خودرو ناموفق بود.");
+   setObdIdentityStatus("خودرو به‌صورت خودکار و با تطبیق VIN شناسایی شد: "+vehicle.make+" "+vehicle.model+" · VIN …"+currentDetectedVin.slice(-4)+". داده‌های این جلسه فقط به همین خودرو متصل می‌شوند.");
+  }else if(matches.length>1){
+   obdVehicleBindingConfirmed=false;obdIdentityReadState="duplicate";
+   setObdIdentityStatus("این VIN در چند پرونده ثبت شده است. برای جلوگیری از اختلاط سوابق، تشخیص خودکار متوقف شد؛ ابتدا پرونده‌های تکراری را اصلاح کن.");
+  }else{
+   obdVehicleBindingConfirmed=false;obdIdentityReadState="unregistered";
+   setObdIdentityStatus("VIN از ECU خوانده شد اما در گاراژ ثبت نشده است: …"+currentDetectedVin.slice(-4)+". خودروی صحیح را از فهرست انتخاب و دکمه «تطبیق VIN» را بزن؛ هیچ پرونده‌ای خودکار تغییر نمی‌کند.");
+   if(bind)bind.classList.remove("hidden");
+  }
+ }catch(error){
+  obdIdentityReadState="unavailable";
+  setObdIdentityStatus("خواندن VIN ناموفق بود: "+error.message+". برای خودروهایی که VIN را از OBD ارائه نمی‌کنند، انتخاب دستی و تأیید خودرو لازم است.");
+ }finally{if(button)button.disabled=!obdProtocolReady}
+}
+window.SJObdConnectionResult=function(raw){try{const r=JSON.parse(raw);obdProtocolReady=!!r.ok&&r.protocolReady===true;$("obdStatus").textContent=r.state||"بدون وضعیت";if(r.ok)$("obdStatus").textContent=(r.protocolReady?"آداپتور آماده است":"بلوتوث برقرار است؛ پروتکل تأیید نشده")+" · "+(r.device||r.address)+" · "+r.state;const start=$("startLiveData");if(start)start.disabled=!obdProtocolReady;const identify=$("readVehicleIdentity");if(identify)identify.disabled=!obdProtocolReady;if(obdProtocolReady)identifyConnectedVehicle();else{obdVehicleBindingConfirmed=false;stopLiveDataMonitor("برای شروع پایش، اتصال و راه‌اندازی ELM327 باید تأیید شود.");setObdIdentityStatus("اتصال OBD آماده نیست؛ هیچ خودرویی به این اتصال نسبت داده نمی‌شود.")}}catch(e){obdProtocolReady=false;obdVehicleBindingConfirmed=false;stopLiveDataMonitor("پاسخ اتصال قابل‌خواندن نیست: "+e.message);$("obdStatus").textContent="پاسخ اتصال نامعتبر است."}};
+$("readVehicleIdentity").onclick=()=>identifyConnectedVehicle();
+$("obdVehicle").onchange=e=>{
+ const id=e.target.value||"";const vehicle=data.vehicles.find(v=>v.id===id);
+ obdVehicleBindingConfirmed=false;
+ if(!vehicle){if($("bindDetectedVin"))$("bindDetectedVin").classList.add("hidden");return}
+ if(currentDetectedVin){
+  const other=data.vehicles.find(v=>v.id!==id&&SJVehicleIdentity.normalizeVin(v.vin)===currentDetectedVin);
+  if(other){setObdVehicleChoice("");setObdIdentityStatus("VIN در پرونده دیگری ثبت شده است؛ انتخاب فعلی رد شد.");return}
+  if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)!==currentDetectedVin){setObdVehicleChoice("");setObdIdentityStatus("VIN خودروی انتخاب‌شده با VIN دریافتی ECU متفاوت است؛ این دو خودرو را به هم متصل نمی‌کنیم.");return}
+  if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)===currentDetectedVin){
+   obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;save();
+   setObdIdentityStatus("VIN با پرونده انتخاب‌شده مطابقت دارد؛ هویت خودرو تأیید شد.");return
+  }
+  if($("bindDetectedVin"))$("bindDetectedVin").classList.remove("hidden");
+  setObdIdentityStatus("VIN تشخیص داده‌شده هنوز به این پرونده متصل نشده است. برای ثبت پیوند، دکمه تطبیق VIN را بزن.");
+  return
+ }
+ const warning=obdIdentityReadState==="ambiguous"?"چند VIN متفاوت از ECU برگشت؛ تطبیق خودکار ممکن نیست. ":"VIN از ECU در دسترس نبود. ";
+ if(!confirm(warning+"آیا تأیید می‌کنی اتصال فعلی متعلق به "+vehicle.make+" "+vehicle.model+" است؟")){setObdVehicleChoice("");return}
+ obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;
+ if(save())setObdIdentityStatus("خودرو با انتخاب دستی شما برای این جلسه تأیید شد؛ VIN از ECU تأیید نشده است.");
+};
+$("bindDetectedVin").onclick=()=>{
+ const id=$("obdVehicle").value||"",vehicle=data.vehicles.find(v=>v.id===id);
+ if(!currentDetectedVin||!vehicle){setObdIdentityStatus("ابتدا VIN را از ECU بخوان و خودروی صحیح را انتخاب کن.");return}
+ if(data.vehicles.some(v=>v.id!==id&&SJVehicleIdentity.normalizeVin(v.vin)===currentDetectedVin)){setObdIdentityStatus("این VIN قبلاً به پرونده دیگری متصل شده است.");return}
+ if(vehicle.vin&&SJVehicleIdentity.normalizeVin(vehicle.vin)!==currentDetectedVin){setObdIdentityStatus("VIN پرونده با VIN دریافتی متفاوت است؛ ثبت پیوند لغو شد.");return}
+ if(!confirm("VIN …"+currentDetectedVin.slice(-4)+" به پرونده "+vehicle.make+" "+vehicle.model+" متصل شود؟ مطمئن شو این همان خودرو است."))return;
+ vehicle.vin=currentDetectedVin;vehicle.vinSource="obd_mode09";vehicle.vinVerifiedAt=new Date().toISOString();
+ obdVehicleBindingConfirmed=true;data.selectedVehicleId=id;
+ if(save()){if($("bindDetectedVin"))$("bindDetectedVin").classList.add("hidden");setObdIdentityStatus("VIN با تأیید شما به پرونده خودرو متصل شد؛ جلسات بعدی این خودرو به‌صورت خودکار شناسایی می‌شوند.")}
+};
 $("loadObdDevices").onclick=()=>{try{const r=JSON.parse(SJBridge.pairedBluetoothDevices());const s=$("obdDevices");s.innerHTML='<option value="">انتخاب آداپتور جفت‌شده</option>';if(r.error){$("obdStatus").textContent=r.error;return}(r.devices||[]).forEach(d=>{const o=document.createElement("option");o.value=d.address;o.textContent=(d.name||"Bluetooth device")+" · "+d.address;s.appendChild(o)});$("obdStatus").textContent=(r.devices||[]).length+" دستگاه جفت‌شده پیدا شد."}catch(e){$("obdStatus").textContent=e.message}};
-$("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
-$("disconnectObd").onclick=()=>{stopLiveDataMonitor("اتصال قطع شد.");obdProtocolReady=false;SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد."};
+$("connectObd").onclick=()=>{const address=$("obdDevices").value;if(!address){$("obdStatus").textContent="ابتدا آداپتور را انتخاب کنید.";return}currentDetectedVin=null;obdIdentityReadState="not_read";obdVehicleBindingConfirmed=false;setObdVehicleChoice("");setObdIdentityStatus("اتصال جدید آغاز شد؛ VIN باید از ECU همین خودرو خوانده شود.");$("obdStatus").textContent="در حال اتصال…";SJBridge.connectObdBluetooth(address,"SJObdConnectionResult")};
+$("disconnectObd").onclick=()=>{stopLiveDataMonitor("اتصال قطع شد.");obdProtocolReady=false;obdVehicleBindingConfirmed=false;currentDetectedVin=null;obdIdentityReadState="not_read";const identify=$("readVehicleIdentity");if(identify)identify.disabled=true;setObdVehicleChoice("");SJBridge.disconnectObd();$("obdStatus").textContent="درخواست قطع اتصال انجام شد.";setObdIdentityStatus("اتصال قطع است؛ برای خودروی بعدی دوباره وصل شو تا VIN آن خودرو جداگانه بررسی شود.")};
 
 function parseDtc(response){const h=String(response||"").replace(/[^0-9A-F]/gi,"").toUpperCase();const p=h.indexOf("43");if(p<0)return [];const data=h.slice(p+2);const out=[];for(let i=0;i+3<data.length;i+=4){const a=parseInt(data.slice(i,i+2),16),b=parseInt(data.slice(i+2,i+4),16);if(!Number.isFinite(a)||!Number.isFinite(b))break;if(a===0&&b===0)continue;const family=["P","C","B","U"][(a>>6)&3];out.push(family+((a>>4)&3).toString(16).toUpperCase()+(a&15).toString(16).toUpperCase()+(b>>4).toString(16).toUpperCase()+(b&15).toString(16).toUpperCase())}return out}
 $("readFreezeFrame").onclick=async()=>{
@@ -622,6 +698,7 @@ $("readOdometer").onclick=async()=>{
  if(!window.SJBridge||!obdProtocolReady){$("odometerStatus").textContent="ابتدا نسخه Android و اتصال آماده ELM327 لازم است.";return}
  const vehicle=data.vehicles.find(v=>v.id===vehicleId);
  if(!vehicle){$("odometerStatus").textContent="ابتدا خودروی مربوط به این کیلومتر را انتخاب کن.";return}
+ if(!obdVehicleBindingConfirmed){$("odometerStatus").textContent="ابتدا هویت خودرو را با VIN یا انتخاب دستی تأیید کن.";return}
  const button=$("readOdometer");button.disabled=true;
  try{
   $("odometerStatus").textContent="در حال درخواست کیلومتر از PID استاندارد 01 A6…";
