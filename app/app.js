@@ -1039,6 +1039,7 @@ async function cloudAuth(mode){
 
 let teamSelectedOrgId="";
 let teamLoading=false;
+let teamPendingRender=false;
 function teamText(fa,en){return language==="en"?en:fa}
 function teamSetStatus(message){const el=$("teamStatus");if(el)el.textContent=message}
 function teamSetAccountStatus(message){const el=$("teamAccountStatus");if(el)el.textContent=message}
@@ -1069,7 +1070,7 @@ function teamRenderInvitations(invitations){
  }).join("");
 }
 async function renderWorkshopTeam(){
- if(teamLoading)return;
+ if(teamLoading){teamPendingRender=true;return}
  teamLoading=true;
  const adminPanel=$("teamAdminPanel"),select=$("teamOrgSelect");
  try{
@@ -1083,8 +1084,10 @@ async function renderWorkshopTeam(){
   if(!orgs.some(org=>org.id===teamSelectedOrgId))teamSelectedOrgId=orgs[0].id;
   select.innerHTML=orgs.map(org=>'<option value="'+esc(org.id)+'">'+esc(org.name)+'</option>').join("");
   select.value=teamSelectedOrgId;
-  const membership=await cloudApiRequest("/rest/v1/sj_organization_members?select=role&organization_id=eq."+encodeURIComponent(teamSelectedOrgId)+"&user_id=eq."+encodeURIComponent(userId));
+  const requestedOrgId=teamSelectedOrgId;
+  const membership=await cloudApiRequest("/rest/v1/sj_organization_members?select=role&organization_id=eq."+encodeURIComponent(requestedOrgId)+"&user_id=eq."+encodeURIComponent(userId));
   await cloudAssertCurrentAccount(userId);
+  if(teamSelectedOrgId!==requestedOrgId)return;
   const actorRole=Array.isArray(membership)&&membership[0]?membership[0].role:"";
   if(!actorRole)throw Error(teamText("عضویت فعال این حساب در تعمیرگاه تأیید نشد.","This account's active workshop membership could not be verified."));
   if(!["owner","admin"].includes(actorRole)){
@@ -1094,20 +1097,21 @@ async function renderWorkshopTeam(){
   }
   adminPanel.classList.remove("hidden");
   const [members,invitations]=await Promise.all([
-   teamRpc("sj_list_org_members",{target_organization_id:teamSelectedOrgId}),
-   teamRpc("sj_list_org_invitations",{target_organization_id:teamSelectedOrgId})
+   teamRpc("sj_list_org_members",{target_organization_id:requestedOrgId}),
+   teamRpc("sj_list_org_invitations",{target_organization_id:requestedOrgId})
   ]);
   await cloudAssertCurrentAccount(userId);
+  if(teamSelectedOrgId!==requestedOrgId)return;
   teamRenderMembers(members,actorRole);
   teamRenderInvitations(invitations);
   const roleSelect=$("teamInviteForm").elements.role;
   const adminOption=roleSelect.querySelector('option[value="admin"]');
   if(adminOption)adminOption.disabled=actorRole!=="owner";
-  teamSetStatus(teamText("تعمیرگاه فعال: ","Active workshop: ")+orgs.find(org=>org.id===teamSelectedOrgId).name+" · "+teamRoleLabel(actorRole));
+  teamSetStatus(teamText("تعمیرگاه فعال: ","Active workshop: ")+orgs.find(org=>org.id===requestedOrgId).name+" · "+teamRoleLabel(actorRole));
  }catch(error){
   teamHideAdminPanel();
   teamSetStatus(teamText("مدیریت تعمیرگاه بارگذاری نشد: ","Workshop management could not be loaded: ")+error.message);
- }finally{teamLoading=false}
+ }finally{teamLoading=false;if(teamPendingRender){teamPendingRender=false;renderWorkshopTeam()}}
 }
 $("teamOrgCreate").addEventListener("submit",async event=>{
  event.preventDefault();
