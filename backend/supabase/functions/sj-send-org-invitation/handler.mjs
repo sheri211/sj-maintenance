@@ -44,8 +44,9 @@ function normalizeEnvironment(env) {
     return null;
   }
   if (supabase.protocol !== "https:" || application.protocol !== "https:" ||
-      !anonKey || !resendKey || !sender || application.username || application.password ||
-      application.search || application.hash) return null;
+      !anonKey || !resendKey || !sender || sender.length > 254 || /[\r\n]/.test(sender) ||
+      supabase.username || supabase.password || supabase.search || supabase.hash ||
+      application.username || application.password || application.search || application.hash) return null;
   return { supabaseUrl: supabase.origin, anonKey, resendKey, sender, appUrl: application.toString() };
 }
 
@@ -82,11 +83,37 @@ function invitationMessage({ locale, inviteUrl, expiresAt }) {
 
 async function readJsonBody(request) {
   const declared = request.headers.get("content-length");
-  if (declared !== null && (!/^(0|[1-9]\d*)$/.test(declared) || Number(declared) > MAX_BODY_BYTES)) {
+  if (declared !== null && (!/^(0|[1-9]\d*)$/.test(declared) ||
+      !Number.isSafeInteger(Number(declared)) || Number(declared) > MAX_BODY_BYTES)) {
     return { error: "invalid_body_size" };
   }
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return { error: "invalid_body_size" };
+  if (!request.body) return { error: "invalid_json" };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) return { error: "invalid_body" };
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        try { await reader.cancel(); } catch { /* best-effort cancellation */ }
+        return { error: "invalid_body_size" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "invalid_body" };
+  } finally {
+    try { reader.releaseLock(); } catch { /* stream may already be released */ }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  let raw;
+  try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return { error: "invalid_json" }; }
   try {
     const value = JSON.parse(raw);
     if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "invalid_body" };
@@ -161,6 +188,7 @@ export async function handle(request, env = {}, dependencies = {}) {
   if (!auth.response.ok || !auth.payload || !auth.payload.id || !auth.payload.email) {
     return json(401, { error: "invalid_session" });
   }
+  if (!auth.payload.email_confirmed_at) return json(403, { error: "email_confirmation_required" });
 
   let created;
   try {
