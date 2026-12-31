@@ -1043,7 +1043,7 @@ let teamPendingRender=false;
 function teamText(fa,en){return language==="en"?en:fa}
 function teamSetStatus(message){const el=$("teamStatus");if(el)el.textContent=message}
 function teamSetAccountStatus(message){const el=$("teamAccountStatus");if(el)el.textContent=message}
-function teamHideAdminPanel(){const panel=$("teamAdminPanel");if(panel)panel.classList.add("hidden");["teamMembers","teamInvitations","teamIssuedToken"].forEach(id=>{const el=$(id);if(el){el.replaceChildren();if(id==="teamIssuedToken")el.classList.add("hidden")}})}
+function teamHideAdminPanel(){const panel=$("teamAdminPanel");if(panel)panel.classList.add("hidden");["teamMembers","teamInvitations","teamDeliveryStatus"].forEach(id=>{const el=$(id);if(el){el.replaceChildren();if(id==="teamDeliveryStatus")el.classList.add("hidden")}})}
 function teamRoleLabel(role){
  const labels={owner:teamText("مالک","Owner"),admin:teamText("مدیر","Admin"),technician:teamText("مکانیک","Technician"),fleet_manager:teamText("مدیر ناوگان","Fleet manager"),viewer:teamText("مشاهده‌گر","Viewer")};
  return labels[role]||role;
@@ -1131,20 +1131,22 @@ $("teamOrgSelect").addEventListener("change",event=>{teamHideAdminPanel();teamSe
 $("teamReload").addEventListener("click",()=>renderWorkshopTeam());
 $("teamInviteForm").addEventListener("submit",async event=>{
  event.preventDefault();
+ const form=event.currentTarget;
+ const submit=form.querySelector('button[type="submit"]');
+ if(submit)submit.disabled=true;
  try{
   if(!teamSelectedOrgId)throw Error(teamText("ابتدا تعمیرگاه فعال را انتخاب کنید.","Select an active workshop first."));
-  const form=event.currentTarget,values=new FormData(form),email=String(values.get("email")||"").trim().toLowerCase(),role=String(values.get("role")||"");
-  if(!email||!email.includes("@"))throw Error(teamText("ایمیل معتبر وارد کنید.","Enter a valid email address."));
-  const result=await teamRpc("sj_create_org_invitation",{target_organization_id:teamSelectedOrgId,invited_email:email,requested_role:role});
-  if(!result||typeof result.token!=="string"||!/^[a-f0-9]{64}$/.test(result.token))throw Error(teamText("سرور توکن دعوت معتبر برنگرداند.","Server returned no valid invitation token."));
-  const output=$("teamIssuedToken");
-  output.classList.remove("hidden");
-  output.innerHTML='<div class="item"><h3>'+teamText("توکن یک‌بارمصرف؛ همین حالا کپی و ارسال کن","Single-use invitation token; copy and deliver now")+'</h3><p><code id="teamTokenValue">'+esc(result.token)+'</code></p><button id="teamCopyToken" class="ghost" type="button">'+teamText("کپی توکن","Copy token")+'</button></div>';
-  $("teamCopyToken").onclick=async()=>{try{await navigator.clipboard.writeText(result.token);teamSetStatus(teamText("توکن کپی شد؛ آن را فقط از مسیر امن برای دعوت‌شده ارسال کن.","Token copied; deliver it securely to the invitee."))}catch(e){teamSetStatus(teamText("کپی خودکار ممکن نشد؛ توکن را دستی کپی کن.","Clipboard unavailable; copy the token manually."))}};
+  const values=new FormData(form),email=String(values.get("email")||"").trim().toLowerCase(),role=String(values.get("role")||"");
+  if(!email||email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw Error(teamText("ایمیل معتبر وارد کنید.","Enter a valid email address."));
+  const result=await cloudApiRequest("/functions/v1/sj-send-org-invitation",{method:"POST",body:JSON.stringify({organization_id:teamSelectedOrgId,email,role,locale:language==="fa"?"fa":"en"})});
+  if(!result||result.sent!==true||typeof result.invitation_id!=="string"||result.email!==email)throw Error(teamText("سرور رسید معتبر ارسال ایمیل برنگرداند.","Server returned no valid email delivery receipt."));
+  const output=$("teamDeliveryStatus");
+  if(output){output.textContent=teamText("دعوت‌نامه با موفقیت به ایمیل ","Invitation email accepted for ")+email;output.classList.remove("hidden")}
   form.reset();
   await renderWorkshopTeam();
-  teamSetStatus(teamText("دعوت‌نامه ساخته شد. ارسال ایمیل خودکار فعال نیست؛ توکن بالا را امن ارسال کن.","Invitation created. Email delivery is not configured; securely deliver the token above."));
- }catch(error){teamSetStatus(teamText("ساخت دعوت‌نامه ناموفق بود: ","Invitation creation failed: ")+error.message)}
+  teamSetStatus(teamText("سرویس ایمیل دعوت‌نامه را پذیرفت. تحویل به صندوق ورودی گیرنده تضمین‌شده نیست.","The email provider accepted the invitation. Inbox delivery is not guaranteed."));
+ }catch(error){teamSetStatus(teamText("ارسال دعوت‌نامه ناموفق بود: ","Invitation email could not be sent: ")+error.message)}
+ finally{if(submit)submit.disabled=false}
 });
 $("teamAcceptForm").addEventListener("submit",async event=>{
  event.preventDefault();
@@ -1244,3 +1246,17 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape")setMobileMen
 window.addEventListener("resize",()=>{if(!window.matchMedia("(max-width: 980px)").matches)setMobileMenuOpen(false)});
 setMobileMenuOpen(false);
 renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudStartAutoSync();setInterval(dbHealth,6000);
+(function consumeWorkshopInvitationLink(){
+ const params=new URLSearchParams(String(location.hash||"").replace(/^#/,""));
+ if(!params.has("invite"))return;
+ const token=String(params.get("invite")||"").trim();
+ history.replaceState(history.state,"",location.pathname+location.search);
+ showPage("workshop-team");
+ if(!/^[a-f0-9]{64}$/.test(token)){
+  teamSetStatus(teamText("پیوند دعوت معتبر نیست یا ناقص است.","The invitation link is invalid or incomplete."));
+  return;
+ }
+ const input=$("teamAcceptForm")?.elements?.token;
+ if(input)input.value=token;
+ teamSetStatus(teamText("پیوند دعوت دریافت شد. با حسابی وارد شوید که ایمیل دعوت‌نامه به آن ارسال شده است.","Invitation link loaded. Sign in with the account that received the invitation."));
+})();
