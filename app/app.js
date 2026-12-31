@@ -316,7 +316,7 @@ $("retryVehicleDb").onclick=()=>{
   SJBridge.retryVehicleDatabase();
  }catch(err){catalogStatus("ثبت درخواست مجدد ناموفق بود: "+err.message)}
 };
-$("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);renderAll();dbHealth()};
+$("language").onclick=()=>{language=language==="fa"?"en":"fa";document.documentElement.lang=language;document.documentElement.dir=language==="fa"?"rtl":"ltr";$("language").textContent=language==="fa"?"EN":"FA";document.querySelectorAll("[data-fa]").forEach(el=>el.textContent=el.dataset[language]);renderAll();dbHealth();if(document.querySelector("#workshop-team.active"))renderWorkshopTeam()};
 const CORE_BACKUP_SCHEMA="sj-maintenance-backup";
 const CORE_BACKUP_MAX_BYTES=10*1024*1024;
 function createCoreBackupText(){
