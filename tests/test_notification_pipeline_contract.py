@@ -27,7 +27,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("revoke all on public.sj_notification_deliveries from public, anon, authenticated", self.migration)
         self.assertIn("for update skip locked", self.migration.lower())
         self.assertIn("locked_until", self.migration)
-        self.assertIn("attempts >= 5", self.migration)
+        self.assertIn("attempts between 0 and 5", self.migration)
+        self.assertIn("attempts>=5", self.migration)
 
     def test_due_scanner_uses_date_or_odometer_and_cloud_backup(self):
         self.assertIn("public.sj_user_backups", self.migration)
