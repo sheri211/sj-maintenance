@@ -43,7 +43,7 @@ async function serviceRequest(path: string, init: RequestInit = {}) {
     ...init,
     headers: {
       apikey: SERVICE_KEY,
-      Authorization: "Bearer " + SERVICE_KEY,
+      ...(SERVICE_KEY.startsWith("eyJ") ? { Authorization: "Bearer " + SERVICE_KEY } : {}),
       "Content-Type": "application/json",
       ...(init.headers ?? {}),
     },
