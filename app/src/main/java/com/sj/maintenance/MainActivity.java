@@ -1104,9 +1104,9 @@ public class MainActivity extends Activity {
             executor.execute(() -> { JSONObject r = new JSONObject(); try {
                 if (!obdReady) throw new Exception("راه‌اندازی آداپتور تأیید نشده است؛ اتصال را دوباره بررسی کنید.");
                 String normalized = command == null ? "" : command.replaceAll("\\s+", "").toUpperCase(java.util.Locale.ROOT);
-                if (!normalized.matches("(?:03|010C|010D|0105|0104|010B|010F|0111|0142|01A6|0202|020C|020D|0205|0204)"))
+                if (!normalized.matches("(?:03|010C|010D|0105|0104|010B|010F|0111|0142|01A6|0902|0202|020C|020D|0205|0204)"))
                     throw new Exception("این مسیر فقط فرمان‌های خواندنی استاندارد فعلی را می‌پذیرد.");
-                writeObd(normalized); String response = readObd(3500);
+                writeObd(normalized); String response = readObd(normalized.equals("0902") ? 8000 : 3500);
                 r.put("ok",true); r.put("command",normalized); r.put("operationClass","read_only"); r.put("response",response);
             } catch(Exception e) { resultPut(r,"ok",false); resultPut(r,"error",e.getMessage()); } callback(callbackName,r); });
         }
