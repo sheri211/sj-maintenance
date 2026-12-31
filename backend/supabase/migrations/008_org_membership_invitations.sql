@@ -82,12 +82,12 @@ begin
     raise exception 'this account is already an organization member' using errcode = '23505';
   end if;
 
-  update public.sj_organization_invitations
+  update public.sj_organization_invitations as existing_invitation
      set revoked_at = now()
-   where organization_id = target_organization_id
-     and invited_email = clean_email
-     and accepted_at is null
-     and revoked_at is null;
+   where existing_invitation.organization_id = target_organization_id
+     and existing_invitation.invited_email = clean_email
+     and existing_invitation.accepted_at is null
+     and existing_invitation.revoked_at is null;
 
   raw_token := encode(gen_random_bytes(32), 'hex');
   invitation_expiry := now() + validity;
