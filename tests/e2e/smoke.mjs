@@ -198,6 +198,116 @@ assert.equal(await page.locator("#cloudConfig").isVisible(), true);
 assert.equal(await page.locator("#cloudAuth").isVisible(), true);
 step("workshop team page, pre-membership invite acceptance and signed-out access boundary");
 
+/* Mock the Supabase public API boundary to exercise the real workshop UI without owner credentials. */
+const mockOrgId = "11111111-1111-4111-8111-111111111111";
+const mockTechId = "22222222-2222-4222-8222-222222222222";
+const mockInviteId = "33333333-3333-4333-8333-333333333333";
+const mockToken = "a".repeat(64);
+let mockUser = { id: "owner-id", email: "owner@test.invalid" };
+let mockAccepted = false;
+let mockOrgs = [{ id: mockOrgId, name: "SJ Test Workshop", created_at: "2026-01-01T00:00:00Z" }];
+let mockMembers = [
+  { member_user_id: "owner-id", member_email: "owner@test.invalid", member_role: "owner", member_since: "2026-01-01T00:00:00Z" },
+  { member_user_id: mockTechId, member_email: "tech@test.invalid", member_role: "technician", member_since: "2026-01-02T00:00:00Z" }
+];
+let mockInvitations = [
+  { invitation_id: mockInviteId, invited_email: "pending@test.invalid", invited_role: "viewer", expires_at: "2030-01-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z" }
+];
+const rpcCalls = [];
+await page.route("https://team-test.supabase.co/**", async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  const path = url.pathname;
+  const body = request.postDataJSON?.() || {};
+  const json = value => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+  if (path === "/rest/v1/sj_organizations" && request.method() === "GET") {
+    return json(mockUser.id === "owner-id" || mockAccepted ? mockOrgs : []);
+  }
+  if (path === "/rest/v1/sj_organization_members" && request.method() === "GET") {
+    return json(mockUser.id === "owner-id" ? [{ role: "owner" }] : mockAccepted ? [{ role: "technician" }] : []);
+  }
+  if (path === "/rest/v1/rpc/sj_list_org_members") return json(mockMembers);
+  if (path === "/rest/v1/rpc/sj_list_org_invitations") return json(mockInvitations);
+  if (path === "/rest/v1/rpc/sj_create_organization") {
+    rpcCalls.push("create-organization");
+    const id = "44444444-4444-4444-8444-444444444444";
+    mockOrgs.unshift({ id, name: body.organization_name, created_at: "2026-01-03T00:00:00Z" });
+    return json(id);
+  }
+  if (path === "/rest/v1/rpc/sj_create_org_invitation") {
+    rpcCalls.push("create-invitation");
+    return json({ invitation_id: "55555555-5555-4555-8555-555555555555", token: mockToken, email: body.invited_email, role: body.requested_role, expires_at: "2030-01-01T00:00:00Z" });
+  }
+  if (path === "/rest/v1/rpc/sj_set_org_member_role") {
+    rpcCalls.push("set-role");
+    const member = mockMembers.find(item => item.member_user_id === body.target_user_id);
+    if (member) member.member_role = body.requested_role;
+    return json(null);
+  }
+  if (path === "/rest/v1/rpc/sj_remove_org_member") {
+    rpcCalls.push("remove-member");
+    mockMembers = mockMembers.filter(item => item.member_user_id !== body.target_user_id);
+    return json(null);
+  }
+  if (path === "/rest/v1/rpc/sj_revoke_org_invitation") {
+    rpcCalls.push("revoke-invitation");
+    mockInvitations = mockInvitations.filter(item => item.invitation_id !== body.invitation_id);
+    return json(null);
+  }
+  if (path === "/rest/v1/rpc/sj_accept_org_invitation") {
+    rpcCalls.push("accept-invitation");
+    mockAccepted = true;
+    return json(mockOrgId);
+  }
+  return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ message: "Unexpected test API request: " + request.method() + " " + path }) });
+});
+await page.evaluate(() => {
+  localStorage.setItem("sj-cloud-config-v1", JSON.stringify({ url: "https://team-test.supabase.co", key: "public-test-key", autoSync: false }));
+  sessionStorage.setItem("sj-cloud-session", JSON.stringify({
+    access_token: "mock-owner-access", refresh_token: "mock-owner-refresh",
+    expires_at: Date.now() + 3600000, user: { id: "owner-id", email: "owner@test.invalid" }
+  }));
+});
+await page.reload();
+await tab("workshop-team");
+await page.locator("#teamMembers").getByText("tech@test.invalid").waitFor();
+assert.match(await page.locator("#teamStatus").textContent(), /SJ Test Workshop/);
+await page.locator('[data-team-role="' + mockTechId + '"]').selectOption("fleet_manager");
+await page.locator('[data-team-act="role"][data-id="' + mockTechId + '"]').click();
+assert.equal(mockMembers.find(member => member.member_user_id === mockTechId).member_role, "fleet_manager");
+await page.locator('[data-team-act="remove"][data-id="' + mockTechId + '"]').click();
+assert.equal(mockMembers.some(member => member.member_user_id === mockTechId), false);
+await page.locator('[data-team-act="revoke-invite"][data-id="' + mockInviteId + '"]').click();
+assert.equal(mockInvitations.length, 0);
+await page.fill('#teamInviteForm [name="email"]', "new-tech@test.invalid");
+await page.selectOption('#teamInviteForm [name="role"]', "technician");
+await submit("#teamInviteForm");
+assert.equal(await page.locator("#teamTokenValue").textContent(), mockToken);
+await page.fill('#teamOrgCreate [name="organization_name"]', "Second SJ Workshop");
+await submit("#teamOrgCreate");
+assert.equal(await page.locator("#teamOrgSelect").inputValue(), "44444444-4444-4444-8444-444444444444");
+assert.deepEqual(rpcCalls, ["set-role", "remove-member", "revoke-invitation", "create-invitation", "create-organization"]);
+step("owner can list members, change roles, remove access, revoke and create invitations, and create organizations");
+
+mockUser = { id: "invitee-id", email: "new-tech@test.invalid" };
+mockAccepted = false;
+await page.evaluate(() => {
+  sessionStorage.setItem("sj-cloud-session", JSON.stringify({
+    access_token: "mock-invitee-access", refresh_token: "mock-invitee-refresh",
+    expires_at: Date.now() + 3600000, user: { id: "invitee-id", email: "new-tech@test.invalid" }
+  }));
+});
+await page.reload();
+await tab("workshop-team");
+assert.equal(await page.locator("#teamAcceptForm").isVisible(), true);
+assert.equal(await page.locator("#teamAdminPanel").isVisible(), false);
+await page.fill('#teamAcceptForm [name="token"]', mockToken);
+await submit("#teamAcceptForm");
+await page.waitForFunction(() => document.querySelector("#teamStatus").textContent.includes("عضویت تعمیرگاه") || document.querySelector("#teamStatus").textContent.includes("membership"));
+assert.equal(await page.locator("#teamAdminPanel").isVisible(), false, "ordinary technicians must not see the admin-only member directory");
+assert.ok(rpcCalls.includes("accept-invitation"));
+step("invited account accepts its single-use token and remains restricted to its assigned technician role");
+
 await tab("ai");
 await page.fill("#aiInput", "ماشینم جوش میاره");
 await submit("#aiForm");
