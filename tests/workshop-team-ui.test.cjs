@@ -9,7 +9,7 @@ const app = fs.readFileSync(path.join(root, "app/app.js"), "utf8");
 const migration = fs.readFileSync(path.join(root, "backend/supabase/migrations/009_org_member_directory.sql"), "utf8");
 
 test("workshop team page exposes organization, member, invitation and acceptance workflows", () => {
-  for (const id of ["workshop-team", "teamOrgCreate", "teamOrgSelect", "teamMembers", "teamInviteForm", "teamInvitations", "teamAcceptForm", "teamIssuedToken"]) {
+  for (const id of ["workshop-team", "teamOrgCreate", "teamOrgSelect", "teamMembers", "teamInviteForm", "teamInvitations", "teamAcceptForm", "teamDeliveryStatus"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /data-tab="workshop-team"/);
@@ -21,7 +21,6 @@ test("team UI calls the exact server-authoritative membership RPCs", () => {
     "sj_create_organization",
     "sj_list_org_members",
     "sj_list_org_invitations",
-    "sj_create_org_invitation",
     "sj_accept_org_invitation",
     "sj_revoke_org_invitation",
     "sj_set_org_member_role",
@@ -37,9 +36,15 @@ test("team UI calls the exact server-authoritative membership RPCs", () => {
 
 test("invitation token is validated and never written to persistent browser storage", () => {
   assert.match(app, /!\/\^\[a-f0-9\]\{64\}\$\//);
-  assert.match(app, /navigator\.clipboard\.writeText\(result\.token\)/);
+  assert.match(app, /functions\/v1\/sj-send-org-invitation/);
+  assert.match(app, /result\.sent===true/);
+  assert.doesNotMatch(app, /sj_create_org_invitation/);
+  assert.doesNotMatch(app, /navigator\.clipboard\.writeText\(result\.token\)/);
+  assert.doesNotMatch(app, /teamTokenValue/);
   assert.doesNotMatch(app, /localStorage\.setItem\([^\n]*team.*token/i);
   assert.doesNotMatch(app, /sessionStorage\.setItem\([^\n]*team.*token/i);
+  assert.match(app, /new URLSearchParams\(String\(location\.hash/);
+  assert.match(app, /history\.replaceState/);
 });
 
 test("member email directory is only exposed by an owner/admin RPC", () => {
