@@ -316,7 +316,7 @@ await page.evaluate(token => {
 await page.reload();
 assert.equal(await page.locator("#teamAcceptForm").isVisible(), true);
 assert.equal(await page.locator("#teamAdminPanel").isVisible(), false);
-await page.waitForFunction(() => document.querySelector("#teamAcceptForm [name="token"]")?.value === "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+await page.waitForFunction(token => document.querySelector('#teamAcceptForm [name="token"]')?.value === token, mockToken);
 assert.equal(await page.evaluate(() => location.hash), "", "invitation token must be removed from browser history");
 await submit("#teamAcceptForm");
 await page.waitForFunction(() => document.querySelector("#teamStatus").textContent.includes("عضویت تعمیرگاه") || document.querySelector("#teamStatus").textContent.includes("membership"));
