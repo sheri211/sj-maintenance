@@ -59,6 +59,10 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/009_org_member_directory.sql
       - name: Verify organization member directory migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/009_org_member_directory.sql
+      - name: Apply persistent organization invitation rate limits
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/010_org_invitation_rate_limits.sql
+      - name: Verify invitation rate-limit migration can be safely re-applied
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/010_org_invitation_rate_limits.sql
       - name: Verify organization membership invitation migration can be safely re-applied
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/008_org_membership_invitations.sql
       - name: Run static schema policy tests
@@ -71,5 +75,7 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_payment_event_integration.sql
       - name: Verify secure workshop invitations, admin directory, email matching and role hierarchy
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_org_membership_invitations_integration.sql
+      - name: Verify database-enforced per-sender workshop invitation quotas
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_org_invitation_rate_limits_integration.sql
       - name: Verify compare-and-swap revision trigger advances server-side
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_backup_revision_integration.sql
