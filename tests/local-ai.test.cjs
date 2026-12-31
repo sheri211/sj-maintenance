@@ -222,3 +222,35 @@ test("excludes malformed WMI and full VIN from local vehicle context", async () 
   assert.match(joined, /"ecuModule":"ECM"/);
   assert.doesNotMatch(joined, /X9F-PRIVATE-SUFFIX|FULL_VIN_MUST_NOT_LEAVE|PLATE_MUST_NOT_LEAVE/);
 });
+
+test("ignores malformed optional context entries instead of crashing the local assistant", async () => {
+  const calls = [];
+  const api = loadApi(async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/api/tags")) return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b" }] }) };
+    return { ok: true, json: async () => ({ message: { content: "Safe response" } }) };
+  });
+
+  const result = await api.chat({
+    model: "qwen3.5:4b",
+    question: "Check this vehicle",
+    vehicle: null,
+    knowledge: [null, "invalid", [], { id: "valid", title: "Valid context", source: "SJ test" }],
+    externalSources: [null, "invalid", [], { provider: "Test provider", content: { value: "unverified" } }],
+    diagnosticCodes: [null, "invalid", [], { code: "P0301", title: "Misfire" }],
+    diagnosticSessions: [null, "invalid", []],
+    history: [null, "invalid", [], { role: "user", content: "Previous question" }]
+  });
+
+  assert.equal(result.reply, "Safe response");
+  assert.equal(calls.length, 2);
+  assert.ok(result.evidence.some(item => item.id === "valid"));
+  assert.ok(result.evidence.some(item => item.id === "external-api-1"));
+  assert.ok(result.evidence.some(item => item.id === "P0301"));
+  const payload = JSON.parse(calls[1].init.body);
+  const joined = payload.messages.map(message => message.content).join("\n");
+  assert.match(joined, /Valid context/);
+  assert.match(joined, /Test provider/);
+  assert.match(joined, /P0301/);
+  assert.match(joined, /Previous question/);
+});

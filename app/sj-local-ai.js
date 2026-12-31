@@ -148,7 +148,7 @@
   function buildMessages(input) {
     const language = input.language === "en" ? "English" : "Persian";
     const vehicle = safeVehicle(input.vehicle);
-    const diagnosticCodes = (Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(item => ({
+    const diagnosticCodes = (Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).filter(item => item && typeof item === "object" && !Array.isArray(item)).slice(0, 6).map(item => ({
       code: cleanText(item.code, 12),
       title: cleanText(item.title, 240),
       system: cleanText(item.system, 100),
@@ -165,13 +165,13 @@
       verification: cleanText(item.verification || "Generic OBD-II reference; not OEM-specific or a confirmed diagnosis", 240),
       interpretation_note: "A trouble-code description is not a confirmed diagnosis."
     }));
-    const externalSources=(Array.isArray(input.externalSources)?input.externalSources:[]).slice(0,3).map((item,index)=>{
+    const externalSources=(Array.isArray(input.externalSources)?input.externalSources:[]).filter(item=>item&&typeof item==="object"&&!Array.isArray(item)).slice(0,3).map((item,index)=>{
       let content="";try{content=typeof item.content==="string"?item.content:JSON.stringify(item.content||{});}catch{content="[unreadable provider payload]";}
       const sourceUrl=String(item.source_url||"");
       return {id:"external-api-"+(index+1),provider:cleanText(item.provider,120),publisher:cleanText(item.publisher||item.provider,120),source_url:sourceUrl.startsWith("https://")?cleanText(sourceUrl,500):"",retrieved_at:cleanText(item.retrieved_at,40),market_scope:cleanText(item.market_scope||"unknown",120),license_status:cleanText(item.license_status||"not recorded",180),verification_state:"unverified-provider-data",content:cleanText(content,4000)};
     });
     const diagnosticSessions=safeDiagnosticSessions(input.diagnosticSessions);
-    const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map((item, index) => ({
+    const evidence = (Array.isArray(input.knowledge) ? input.knowledge : []).filter(item => item && typeof item === "object" && !Array.isArray(item)).slice(0, 5).map((item, index) => ({
       id: cleanText(item.id || "KB-" + (index + 1), 80),
       title: cleanText(item.title, 240),
       level: cleanText(item.level, 24),
@@ -212,7 +212,7 @@
       diagnostic_codes: diagnosticCodes,
       recorded_diagnostic_sessions: diagnosticSessions,
       diagnostic_session_note: "Historical records for the selected vehicle only. Raw serial responses are excluded. They are not live measurements or proof of a currently active fault.",
-      recent_conversation: (Array.isArray(input.history) ? input.history : []).slice(-MAX_HISTORY).map(message => ({
+      recent_conversation: (Array.isArray(input.history) ? input.history : []).filter(message => message && typeof message === "object" && !Array.isArray(message)).slice(-MAX_HISTORY).map(message => ({
         role: message.role === "assistant" ? "assistant" : "user",
         content: cleanText(message.content, 900)
       }))
@@ -263,15 +263,15 @@
       model,
       provider: "ollama-local",
       evidence: [
-        ...(Array.isArray(input.knowledge) ? input.knowledge : []).slice(0, 5).map(x => ({
+        ...(Array.isArray(input.knowledge) ? input.knowledge : []).filter(x => x && typeof x === "object" && !Array.isArray(x)).slice(0, 5).map(x => ({
           id: cleanText(x.id, 80), title: cleanText(x.title, 240),
           source: cleanText(x.source || "SJ curated general automotive guidance", 240),
           verification: cleanText(x.verification || "general guidance; not OEM-verified", 160),
           provenance: safeKnowledgeProvenance(x),
           technical_record: safeTechnicalRecord(x.technical_record)
         })),
-        ...(Array.isArray(input.externalSources)?input.externalSources:[]).slice(0,3).map((x,i)=>({id:"external-api-"+(i+1),title:cleanText(x.provider,120)+" · external API record",source:cleanText(x.publisher||x.provider,120)+" · "+cleanText(x.source_url,500),verification:"Unverified provider data; market/fitment and licensing must be independently checked"})),
-        ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).slice(0, 6).map(x => ({
+        ...(Array.isArray(input.externalSources)?input.externalSources:[]).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)).slice(0,3).map((x,i)=>({id:"external-api-"+(i+1),title:cleanText(x.provider,120)+" · external API record",source:cleanText(x.publisher||x.provider,120)+" · "+cleanText(x.source_url,500),verification:"Unverified provider data; market/fitment and licensing must be independently checked"})),
+        ...(Array.isArray(input.diagnosticCodes) ? input.diagnosticCodes : []).filter(x => x && typeof x === "object" && !Array.isArray(x)).slice(0, 6).map(x => ({
           id: cleanText(x.code, 20), title: cleanText(x.title, 240),
           source: cleanText(x.source || "OBDex generic DTC reference", 240),
           verification: cleanText(x.verification || "generic DTC reference only", 200)
