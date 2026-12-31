@@ -1066,6 +1066,84 @@ async function cloudAuth(mode){
  }catch(e){cloudSetStatus("خطا: "+e.message)}
 }
 
+
+function notificationSetStatus(message){const el=$("notificationStatus");if(el)el.textContent=message}
+function notificationApiUrl(){const cfg=cloudConfig();if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("ابتدا اتصال امن Supabase را در بخش حساب تنظیم کن.");return trimSlash(cfg.url)+"/functions/v1/sj-reminder-worker"}
+async function notificationFunctionRequest(action,payload={}){
+ const session=await cloudEnsureSession(),cfg=cloudConfig();
+ const response=await fetch(notificationApiUrl(),{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action,...payload})});
+ const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{}}catch{body={}}
+ if(!response.ok)throw Error(body.error||("HTTP "+response.status));
+ return body;
+}
+async function notificationPublicConfig(){
+ const cfg=cloudConfig(),url=notificationApiUrl()+"?action=public-config";
+ const response=await fetch(url,{headers:{apikey:cfg.key}});
+ const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{}}catch{body={}}
+ if(!response.ok)throw Error(body.error||("HTTP "+response.status));
+ return body;
+}
+function notificationBase64UrlBytes(value){
+ const normalized=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+ const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+ const binary=atob(padded),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes;
+}
+async function loadNotificationPreferences(){
+ const email=$("notificationEmailEnabled"),push=$("notificationPushEnabled");
+ if(!email||!push)return;
+ try{
+  const session=await cloudEnsureSession();
+  const rows=await cloudApiRequest("/rest/v1/sj_notification_preferences?select=email_enabled,push_enabled,timezone&user_id=eq."+encodeURIComponent(session.user.id));
+  const prefs=Array.isArray(rows)&&rows[0]?rows[0]:{};
+  email.checked=prefs.email_enabled===true;push.checked=prefs.push_enabled===true;
+  notificationSetStatus(language==="fa"?"تنظیمات اعلان از حساب ابری خوانده شد.":"Notification settings loaded from your cloud account.");
+ }catch(error){
+  email.checked=false;push.checked=false;
+  notificationSetStatus((language==="fa"?"برای تنظیم اعلان وارد حساب ابری شو: ":"Sign in to your cloud account to configure notifications: ")+error.message);
+ }
+}
+async function saveNotificationPreferences(){
+ const button=$("saveNotificationPreferences"),emailEnabled=$("notificationEmailEnabled").checked,pushEnabled=$("notificationPushEnabled").checked;
+ button.disabled=true;
+ try{
+  const session=await cloudEnsureSession();
+  const authUser=await cloudApiRequest("/auth/v1/user");
+  if(emailEnabled&&!authUser.email_confirmed_at)throw Error(language==="fa"?"برای فعال‌کردن ایمیل ابتدا نشانی ایمیل حساب را تأیید کن.":"Verify your account email before enabling email alerts.");
+  if(pushEnabled){
+   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw Error(language==="fa"?"این مرورگر از Web Push پشتیبانی نمی‌کند.":"This browser does not support Web Push.");
+   if(Notification.permission==="denied")throw Error(language==="fa"?"مجوز اعلان در تنظیمات مرورگر مسدود شده است.":"Notifications are blocked in browser settings.");
+   if(Notification.permission!=="granted"){
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted")throw Error(language==="fa"?"مجوز اعلان داده نشد.":"Notification permission was not granted.");
+   }
+   const config=await notificationPublicConfig();
+   if(!config.pushEnabled)throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; set VAPID_SUBJECT in Supabase.");
+   const registration=await navigator.serviceWorker.ready;
+   let subscription=await registration.pushManager.getSubscription();
+   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:notificationBase64UrlBytes(config.vapidPublicKey)});
+   await notificationFunctionRequest("subscribe",{subscription:subscription.toJSON()});
+  }else if("serviceWorker" in navigator){
+   const registration=await navigator.serviceWorker.ready;
+   const subscription=await registration.pushManager?.getSubscription();
+   if(subscription){
+    await notificationFunctionRequest("unsubscribe",{endpoint:subscription.endpoint});
+    await subscription.unsubscribe();
+   }
+  }
+  const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+  await cloudApiRequest("/rest/v1/sj_notification_preferences?on_conflict=user_id",{
+   method:"POST",
+   headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+   body:JSON.stringify({user_id:session.user.id,email_enabled:emailEnabled,push_enabled:pushEnabled,timezone,updated_at:new Date().toISOString()})
+  });
+  notificationSetStatus(language==="fa"?"تنظیمات ذخیره شد. ایمیل فقط پس از پیکربندی Resend و اعلان Push فقط روی مرورگرهای پشتیبانی‌شده ارسال می‌شود.":"Settings saved. Email requires Resend configuration; push works only on supported browsers.");
+ }catch(error){notificationSetStatus((language==="fa"?"ذخیره تنظیمات ناموفق بود: ":"Could not save notification settings: ")+error.message)}
+ finally{button.disabled=false}
+}
+$("saveNotificationPreferences").addEventListener("click",saveNotificationPreferences);
+
 let teamSelectedOrgId="";
 let teamLoading=false;
 let teamPendingRender=false;
@@ -1218,7 +1296,7 @@ $("teamInvitations").addEventListener("click",async event=>{
 });
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();$("notificationEmailEnabled").checked=false;$("notificationPushEnabled").checked=false;notificationSetStatus("برای مدیریت اعلان‌ها وارد حساب شوید.");cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
@@ -1274,7 +1352,7 @@ $("side").addEventListener("click",event=>{if(event.target.closest(".tab"))setMo
 document.addEventListener("keydown",event=>{if(event.key==="Escape")setMobileMenuOpen(false)});
 window.addEventListener("resize",()=>{if(!window.matchMedia("(max-width: 980px)").matches)setMobileMenuOpen(false)});
 setMobileMenuOpen(false);
-renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession)cloudStartAutoSync();setInterval(dbHealth,6000);
+renderAll();dbHealth();loadTech();cloudLoadSession();cloudApplyConfig();if(cloudSession){cloudStartAutoSync();loadNotificationPreferences()}setInterval(dbHealth,6000);
 (function consumeWorkshopInvitationLink(){
  const params=new URLSearchParams(String(location.hash||"").replace(/^#/,""));
  if(!params.has("invite"))return;
