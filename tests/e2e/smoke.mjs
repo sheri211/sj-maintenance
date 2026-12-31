@@ -227,7 +227,7 @@ await page.route("https://team-test.supabase.co/**", async route => {
   if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
   const json = value => route.fulfill({ status: 200, headers: { ...corsHeaders, "content-type": "application/json" }, body: JSON.stringify(value) });
   if (path === "/rest/v1/sj_organizations" && request.method() === "GET") {
-    return json(mockUser.id === "owner-id" || mockAccepted ? mockOrgs : []);
+    return json(mockUser.id === "owner-id" ? mockOrgs : mockAccepted ? mockOrgs.filter(org => org.id === mockOrgId) : []);
   }
   if (path === "/rest/v1/sj_organization_members" && request.method() === "GET") {
     return json(mockUser.id === "owner-id" ? [{ role: "owner" }] : mockAccepted ? [{ role: "technician" }] : []);
@@ -280,7 +280,7 @@ await page.locator("#teamMembers").getByText("tech@test.invalid").waitFor();
 assert.match(await page.locator("#teamStatus").textContent(), /SJ Test Workshop/);
 await page.locator('[data-team-role="' + mockTechId + '"]').selectOption("fleet_manager");
 await page.locator('[data-team-act="role"][data-id="' + mockTechId + '"]').click();
-await page.locator("#teamMembers").getByText("Fleet manager").waitFor();
+await page.locator("#teamMembers").getByText("مدیر ناوگان").waitFor();
 assert.equal(mockMembers.find(member => member.member_user_id === mockTechId).member_role, "fleet_manager");
 await page.locator('[data-team-act="remove"][data-id="' + mockTechId + '"]').click();
 await page.waitForFunction(() => document.querySelectorAll("#teamMembers .item").length === 1);
