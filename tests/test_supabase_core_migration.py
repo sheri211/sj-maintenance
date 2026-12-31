@@ -70,5 +70,23 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
         self.assertIn('"inspections":[]', self.sql)
 
 
+    def test_membership_invitation_migration_is_server_controlled(self):
+        migration = (ROOT / "backend" / "supabase" / "migrations" / "008_org_membership_invitations.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("enable row level security", migration)
+        self.assertIn("revoke all on public.sj_organization_invitations from anon, authenticated", migration)
+        self.assertIn("digest(raw_token, 'sha256')", migration)
+        self.assertIn("email_confirmed_at", migration)
+        self.assertIn("sj_accept_org_invitation", migration)
+        self.assertIn("sj_create_org_invitation", migration)
+        self.assertIn("sj_list_org_invitations", migration)
+        self.assertIn("sj_revoke_org_invitation", migration)
+        self.assertIn("sj_remove_org_member", migration)
+        self.assertIn("actor_role is null or actor_role not in ('owner','admin')", migration)
+        self.assertIn("target_role = 'owner'", migration)
+        self.assertIn("only the organization owner may invite an admin", migration)
+        self.assertIn("grant execute on function public.sj_accept_org_invitation(text) to authenticated", migration)
+        self.assertNotIn("grant insert, update, delete on public.sj_organization_invitations to authenticated", migration)
+
+
 if __name__ == "__main__":
     unittest.main()
