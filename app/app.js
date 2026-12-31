@@ -116,7 +116,7 @@ $("activeVehicle").onchange=e=>{
 };
 document.addEventListener("change",e=>{
  const target=e.target;
- if(!target.matches('select[name="vehicleId"],#obdVehicle,#aiVehicle'))return;
+ if(!target.matches('select[name="vehicleId"],#aiVehicle'))return;
  const id=target.value||"";
  if(id&&!data.vehicles.some(vehicle=>vehicle.id===id))return;
  if(data.selectedVehicleId!==id){data.selectedVehicleId=id;save()}
