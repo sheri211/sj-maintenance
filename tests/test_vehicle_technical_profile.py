@@ -22,8 +22,9 @@ class VehicleTechnicalProfileTests(unittest.TestCase):
     def test_vehicle_form_exposes_explicit_exact_fitment_fields(self):
         html = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
         form = html.split('<form id="vehicleForm"', 1)[1].split("</form>", 1)[0]
+        profile = form.split('<details class="wide vehicle-exact-details"', 1)[1].split("</details>", 1)[0]
         parser = FormNames()
-        parser.feed(form)
+        parser.feed(profile)
         expected = {
             "market", "modelYear", "generation", "platformCode", "engineCode",
             "transmissionCode", "ecuModule", "trim", "drivetrain", "bodyStyle", "engineDisplacementCc", "cylinderCount", "fuelType", "induction", "powerKw", "torqueNm", "transmissionType", "gearCount", "emissionsStandard", "driveLayout", "vinWmi"
