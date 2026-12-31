@@ -29,9 +29,26 @@ create table if not exists public.sj_notification_preferences (
   push_enabled boolean not null default false,
   timezone text not null default 'UTC',
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint sj_notification_preferences_timezone check (timezone in (select name from pg_timezone_names))
+  updated_at timestamptz not null default now()
 );
+create or replace function sj_private.validate_notification_timezone()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $sj$
+begin
+  if not exists (select 1 from pg_timezone_names where name = new.timezone) then
+    raise exception 'invalid IANA timezone' using errcode = '22023';
+  end if;
+  return new;
+end;
+$sj$;
+revoke all on function sj_private.validate_notification_timezone() from public, anon, authenticated;
+drop trigger if exists sj_notification_preferences_timezone_guard on public.sj_notification_preferences;
+create trigger sj_notification_preferences_timezone_guard
+before insert or update of timezone on public.sj_notification_preferences
+for each row execute function sj_private.validate_notification_timezone();
+
 alter table public.sj_notification_preferences enable row level security;
 drop policy if exists sj_notification_preferences_select_own on public.sj_notification_preferences;
 create policy sj_notification_preferences_select_own on public.sj_notification_preferences
