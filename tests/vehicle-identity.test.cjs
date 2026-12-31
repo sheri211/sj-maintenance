@@ -47,6 +47,7 @@ test("diagnostic sessions require a confirmed vehicle binding",()=>{
  assert.match(app,/async function identifyConnectedVehicle\(\)/);
  assert.match(app,/obdCall\("0902"\)/);
  assert.match(app,/SJVehicleIdentity\.parseMode09Vin/);
+ assert.match(app,/if\(!target\.matches\('select\[name="vehicleId"\],#aiVehicle'\)\)return;/);
 });
 test("vehicle records accept full VIN and reject duplicate VINs",()=>{
  const app=fs.readFileSync(path.join(root,"app/app.js"),"utf8");
