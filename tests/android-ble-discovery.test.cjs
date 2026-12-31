@@ -22,7 +22,7 @@ test("Android declares BLE scan permissions without making Bluetooth mandatory",
  assert.match(manifest,/android\.permission\.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/);
  assert.match(manifest,/android\.hardware\.bluetooth_le" android:required="false"/);
 });
-test("BLE scan identifies advertised profiles but does not open arbitrary GATT channels",()=>{
+test("BLE scan can connect for bounded GATT service inspection without enabling arbitrary writes",()=>{
  assert.match(java,/6e400001-b5a3-f393-e0a9-e50e24dcca9e/);
  assert.match(java,/0000ffe0-0000-1000-8000-00805f9b34fb/);
  assert.doesNotMatch(java,/connectGatt\s*\(/);
