@@ -76,3 +76,12 @@ Migration 003 is required because the database, not the client clock, must advan
 - A successful response from PostgREST is not alone proof of a user's multi-device sync. Test with two physical devices and the same account, then deliberately create simultaneous offline changes and verify that the conflict is reported.
 - Browser PWA storage is browser-local and is not protected by the same native storage layer as the Android/Electron/iOS shells.
 - Diagnostic sessions are stored as sampled generic ELM327 data only. The sync feature does not expand the OBD protocol or make ABS/SRS/TCM diagnostics available.
+
+
+### Workshop membership invitations (migration 008)
+
+Migration 008 adds owner/admin-controlled team invitations for workshop organizations. Invitations are single-use, expire after a bounded period, store only a SHA-256 token digest, and can be accepted only by a signed-in account whose confirmed email matches the invited address. The owner may invite admins; admins may invite technicians, fleet managers and viewers but cannot grant admin access. Pending invitations can be listed or revoked by authorized administrators. Owners cannot be removed through the ordinary member-removal function; ownership transfer requires a separate audited workflow.
+
+The migration intentionally does not send email. A trusted email-delivery integration must deliver the one-time token returned by the invitation RPC; do not log or persist the raw token. The invitation table has no direct client grants. All membership changes go through narrowly scoped security-definer RPCs and are covered by the PostgreSQL integration workflow.
+
+The migration is code-only until applied to an owner-controlled Supabase project. CI verifies PostgreSQL behavior and idempotent re-application, but does not deploy this migration to production.
