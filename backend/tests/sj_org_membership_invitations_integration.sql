@@ -107,6 +107,16 @@ select public.sj_accept_org_invitation(current_setting('sj.test_tech_token'));
 do $sj$
 begin
   begin
+    perform public.sj_list_org_members(current_setting('sj.test_org_id')::uuid);
+    raise exception 'technician was able to enumerate organization member emails';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$sj$;
+
+do $sj$
+begin
+  begin
     perform public.sj_create_org_invitation(
       current_setting('sj.test_org_id')::uuid,'another-tech@example.invalid','technician'
     );
