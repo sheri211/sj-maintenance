@@ -76,6 +76,10 @@ from public.sj_push_subscriptions
 where revoked_at is null;
 ``
 
+## Database integration test
+
+A rollback-safe Supabase integration test is available at `backend/tests/sj_notification_pipeline_integration.sql`. Run it in the Supabase SQL Editor after migration 012. It creates a temporary confirmed test user and due reminder inside a transaction, checks that the first scan queues one email and the second scan queues none, then rolls back all test rows. It does not send an email.
+
 ## Explicitly not included
 
 - Native Android FCM push: requires a separate Firebase project, Android package registration, and credentials.
