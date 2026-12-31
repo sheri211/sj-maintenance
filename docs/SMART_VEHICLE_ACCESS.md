@@ -1,0 +1,62 @@
+# Smart Vehicle Access — Implementation Contract
+
+**Status:** Platform-neutral source-selection core implemented and unit-tested. Native discovery/transport expansion remains a separate gated phase.
+**Branch:** `feature/automotive-ai-core`
+**PR:** #12 (must remain open and unmerged).
+
+## Product rule
+
+SJ Maintenance must use the richest vehicle data path that is actually available on the current vehicle, phone, region and account. It must not infer ECU access from Bluetooth pairing, Android Auto, Apple CarPlay, GPS or a stereo/head-unit connection.
+
+## Source hierarchy
+
+1. Read-only ECU data from a protocol-ready, vehicle-bound diagnostic transport.
+2. Verified OEM telematics data after the user links the account and grants consent.
+3. Explicit user-entered values for fields such as odometer baseline.
+4. Phone GPS for trip distance and phone-derived speed only; never as the vehicle odometer.
+
+A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do not expose unrestricted ECU signals. The app must not silently transmit VIN, plate, customer data or diagnostic history to a provider.
+
+## Implemented in this increment
+
+- `app/sj-vehicle-access.js`: pure, platform-neutral connection-plan and signal-source resolver.
+- Signal-specific allowlists, units, freshness windows and source priority.
+- OBD sources require an explicit protocol-ready, read-only transport.
+- OEM cloud sources require a verified provider, linked account and explicit consent.
+- GPS is explicitly excluded from odometer authority.
+- Every accepted observation requires a vehicle ID, source ID, timestamp and expected unit; cross-vehicle source binding is rejected.
+- Android/iOS/desktop/web connection plans are permission-aware and do not request permissions themselves.
+- Unit tests cover source ranking, stereo rejection, GPS boundaries, stale data, OEM consent and vehicle binding.
+
+## Not implemented by this increment
+
+- Bluetooth LE scanning/GATT transport or auto-connection.
+- Wi-Fi diagnostic adapters and discovery.
+- OEM account OAuth flows or production manufacturer APIs.
+- Android Auto / CarPlay ECU access (not exposed by those platforms).
+- Background always-on connectivity. Mobile operating systems can suspend scans and background work.
+- Universal odometer or full-module ECU access.
+
+## Next engineering gates
+
+### A. Android BLE
+Implement explicit supported adapter profiles (for example Nordic UART and HM-10 only after protocol confirmation), bounded GATT discovery, notification subscription, serialized command/response framing, disconnect cleanup, runtime permission handling and physical adapter tests. Do not select arbitrary writable characteristics or send commands to unknown services.
+
+### B. iOS and desktop
+Evaluate CoreBluetooth and desktop BLE APIs separately. Keep platform capability reporting honest; do not imply that Android transport code is portable.
+
+### C. OEM integrations
+Create one adapter per manufacturer/provider only after official API documentation, regional availability, user OAuth, data scopes, privacy review and contractual rights are verified.
+
+### D. Background and notifications
+Use OS-approved companion/foreground/background mechanisms with visible permissions and battery impact. Server-side reminder scheduling is separate from Bluetooth connectivity and must not depend on the app remaining open.
+
+## Acceptance requirements
+
+- No signal may be displayed as ECU-observed without a protocol-ready, vehicle-bound ECU source.
+- No GPS-derived value may update the vehicle odometer.
+- No source may cross vehicle IDs.
+- Every observation carries source, transport, timestamp, unit and verification class.
+- Missing/unsupported/stale values remain unavailable; never substitute fake values.
+- Read-only diagnostic scope remains enforced.
+- Native transport claims require automated tests plus physical tests on named adapter firmware and vehicle/ECU combinations.
