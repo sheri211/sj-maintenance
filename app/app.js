@@ -1137,7 +1137,7 @@ $("teamInviteForm").addEventListener("submit",async event=>{
  try{
   if(!teamSelectedOrgId)throw Error(teamText("ابتدا تعمیرگاه فعال را انتخاب کنید.","Select an active workshop first."));
   const values=new FormData(form),email=String(values.get("email")||"").trim().toLowerCase(),role=String(values.get("role")||"");
-  if(!email||email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw Error(teamText("ایمیل معتبر وارد کنید.","Enter a valid email address."));
+  if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error(teamText("ایمیل معتبر وارد کنید.","Enter a valid email address."));
   const result=await cloudApiRequest("/functions/v1/sj-send-org-invitation",{method:"POST",body:JSON.stringify({organization_id:teamSelectedOrgId,email,role,locale:language==="fa"?"fa":"en"})});
   if(!result||result.sent!==true||typeof result.invitation_id!=="string"||result.email!==email)throw Error(teamText("سرور رسید معتبر ارسال ایمیل برنگرداند.","Server returned no valid email delivery receipt."));
   const output=$("teamDeliveryStatus");
