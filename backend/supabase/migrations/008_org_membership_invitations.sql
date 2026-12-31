@@ -1,0 +1,234 @@
+-- Secure organization invitations and membership administration.
+-- Invitations store only a SHA-256 token digest; raw tokens are returned once to the
+-- authenticated owner/admin caller for delivery by a trusted email service.
+begin;
+
+create table if not exists public.sj_organization_invitations (
+  id uuid primary key default gen_random_uuid(),
+  organization_id uuid not null references public.sj_organizations(id) on delete cascade,
+  invited_email text not null,
+  role text not null,
+  token_hash bytea not null unique,
+  invited_by uuid not null references auth.users(id) on delete restrict,
+  expires_at timestamptz not null,
+  accepted_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint sj_org_invitations_email_normalized check (
+    invited_email = lower(btrim(invited_email))
+    and invited_email ~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'
+  ),
+  constraint sj_org_invitations_role check (role in ('admin','technician','fleet_manager','viewer')),
+  constraint sj_org_invitations_expiry check (expires_at > created_at),
+  constraint sj_org_invitations_terminal_state check (not (accepted_at is not null and revoked_at is not null))
+);
+
+create unique index if not exists sj_org_invitations_one_pending_email
+  on public.sj_organization_invitations(organization_id, invited_email)
+  where accepted_at is null and revoked_at is null;
+create index if not exists sj_org_invitations_expiry_idx
+  on public.sj_organization_invitations(expires_at)
+  where accepted_at is null and revoked_at is null;
+
+alter table public.sj_organization_invitations enable row level security;
+revoke all on public.sj_organization_invitations from anon, authenticated;
+grant all on public.sj_organization_invitations to service_role;
+
+create or replace function public.sj_create_org_invitation(
+  target_organization_id uuid,
+  invited_email text,
+  requested_role text,
+  validity interval default interval '7 days'
+)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, public, extensions, auth, pg_temp
+as $sj$
+declare
+  actor_id uuid := auth.uid();
+  clean_email text := lower(btrim(coalesce(invited_email,'')));
+  clean_role text := lower(btrim(coalesce(requested_role,'')));
+  raw_token text;
+begin
+  if actor_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  if not public.sj_has_org_role(target_organization_id, array['owner','admin']) then
+    raise exception 'organization administrator access required' using errcode = '42501';
+  end if;
+  if clean_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then
+    raise exception 'a valid invitation email is required' using errcode = '22023';
+  end if;
+  if clean_role not in ('admin','technician','fleet_manager','viewer') then
+    raise exception 'unsupported organization role' using errcode = '22023';
+  end if;
+  if clean_role = 'admin'
+     and not public.sj_has_org_role(target_organization_id, array['owner']) then
+    raise exception 'only the organization owner may invite an admin' using errcode = '42501';
+  end if;
+  if validity < interval '1 hour' or validity > interval '30 days' then
+    raise exception 'invitation validity must be between 1 hour and 30 days' using errcode = '22023';
+  end if;
+  if exists (
+    select 1
+    from public.sj_organization_members m
+    join auth.users u on u.id = m.user_id
+    where m.organization_id = target_organization_id
+      and lower(u.email) = clean_email
+  ) then
+    raise exception 'this account is already an organization member' using errcode = '23505';
+  end if;
+
+  update public.sj_organization_invitations
+     set revoked_at = now()
+   where organization_id = target_organization_id
+     and invited_email = clean_email
+     and accepted_at is null
+     and revoked_at is null;
+
+  raw_token := encode(gen_random_bytes(32), 'hex');
+  insert into public.sj_organization_invitations(
+    organization_id, invited_email, role, token_hash, invited_by, expires_at
+  ) values (
+    target_organization_id, clean_email, clean_role,
+    digest(raw_token, 'sha256'), actor_id, now() + validity
+  );
+  return raw_token;
+end;
+$sj$;
+
+create or replace function public.sj_accept_org_invitation(invitation_token text)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, extensions, auth, pg_temp
+as $sj$
+declare
+  actor_id uuid := auth.uid();
+  account_email text;
+  invitation public.sj_organization_invitations%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  if invitation_token is null or invitation_token !~ '^[a-f0-9]{64}$' then
+    raise exception 'invalid or expired invitation' using errcode = '22023';
+  end if;
+  select lower(btrim(email)) into account_email from auth.users where id = actor_id;
+  if account_email is null or account_email = '' then
+    raise exception 'verified account email is required' using errcode = '42501';
+  end if;
+
+  select * into invitation
+    from public.sj_organization_invitations
+   where token_hash = digest(invitation_token, 'sha256')
+   for update;
+  if not found or invitation.accepted_at is not null or invitation.revoked_at is not null
+     or invitation.expires_at <= now() then
+    raise exception 'invalid or expired invitation' using errcode = '22023';
+  end if;
+  if invitation.invited_email <> account_email then
+    raise exception 'invitation email does not match the signed-in account' using errcode = '42501';
+  end if;
+  if exists (
+    select 1 from public.sj_organization_members
+     where organization_id = invitation.organization_id and user_id = actor_id
+  ) then
+    raise exception 'account is already an organization member' using errcode = '23505';
+  end if;
+
+  insert into public.sj_organization_members(organization_id,user_id,role,added_by)
+  values(invitation.organization_id,actor_id,invitation.role,invitation.invited_by);
+  update public.sj_organization_invitations
+     set accepted_at = now()
+   where id = invitation.id;
+  return invitation.organization_id;
+end;
+$sj$;
+
+create or replace function public.sj_revoke_org_invitation(invitation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $sj$
+declare
+  actor_id uuid := auth.uid();
+  invitation public.sj_organization_invitations%rowtype;
+begin
+  if actor_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  select * into invitation from public.sj_organization_invitations
+   where id = invitation_id for update;
+  if not found or invitation.accepted_at is not null or invitation.revoked_at is not null then
+    raise exception 'pending invitation not found' using errcode = 'P0002';
+  end if;
+  if not public.sj_has_org_role(invitation.organization_id, array['owner','admin']) then
+    raise exception 'organization administrator access required' using errcode = '42501';
+  end if;
+  if invitation.role = 'admin'
+     and not public.sj_has_org_role(invitation.organization_id, array['owner']) then
+    raise exception 'only the organization owner may revoke an admin invitation' using errcode = '42501';
+  end if;
+  update public.sj_organization_invitations set revoked_at = now() where id = invitation.id;
+end;
+$sj$;
+
+create or replace function public.sj_remove_org_member(
+  target_organization_id uuid,
+  target_user_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $sj$
+declare
+  actor_id uuid := auth.uid();
+  actor_role text;
+  target_role text;
+begin
+  if actor_id is null then
+    raise exception 'authentication required' using errcode = '28000';
+  end if;
+  select role into actor_role from public.sj_organization_members
+   where organization_id = target_organization_id and user_id = actor_id;
+  if actor_role not in ('owner','admin') then
+    raise exception 'organization administrator access required' using errcode = '42501';
+  end if;
+  select role into target_role from public.sj_organization_members
+   where organization_id = target_organization_id and user_id = target_user_id
+   for update;
+  if target_role is null then
+    raise exception 'organization member not found' using errcode = 'P0002';
+  end if;
+  if target_role = 'owner' then
+    raise exception 'owner membership cannot be removed; use an audited ownership transfer' using errcode = '42501';
+  end if;
+  if actor_role = 'admin' and target_role = 'admin' then
+    raise exception 'admins cannot remove another admin' using errcode = '42501';
+  end if;
+  delete from public.sj_organization_members
+   where organization_id = target_organization_id and user_id = target_user_id;
+end;
+$sj$;
+
+revoke all on function public.sj_create_org_invitation(uuid,text,text,interval) from public, anon;
+revoke all on function public.sj_accept_org_invitation(text) from public, anon;
+revoke all on function public.sj_revoke_org_invitation(uuid) from public, anon;
+revoke all on function public.sj_remove_org_member(uuid,uuid) from public, anon;
+grant execute on function public.sj_create_org_invitation(uuid,text,text,interval) to authenticated;
+grant execute on function public.sj_accept_org_invitation(text) to authenticated;
+grant execute on function public.sj_revoke_org_invitation(uuid) to authenticated;
+grant execute on function public.sj_remove_org_member(uuid,uuid) to authenticated;
+
+comment on table public.sj_organization_invitations is
+  'Pending organization invitations; only a SHA-256 token digest is stored and clients have no direct table access.';
+comment on function public.sj_accept_org_invitation(text) is
+  'Accepts a single-use invitation only when the authenticated account email matches the invited address.';
+comment on function public.sj_remove_org_member(uuid,uuid) is
+  'Owner/admin membership removal with admin hierarchy checks; owner removal requires a separate audited transfer flow.';
+
+commit;
