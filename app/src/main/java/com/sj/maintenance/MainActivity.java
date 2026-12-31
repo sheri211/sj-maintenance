@@ -975,8 +975,8 @@ public class MainActivity extends Activity {
             bleGattTimeout = null;
         }
         String pending = bleGattCallbackName;
-        if (pending != null) finishBleGatt(pending, bleGattError("اتصال BLE توسط کاربر قطع شد."), true);
-        else if (current != null) try { current.disconnect(); current.close(); } catch (Exception ignored) {}
+        if (pending != null) finishBleGatt(pending, bleGattError("اتصال BLE توسط کاربر قطع شد."), false);
+        if (current != null) try { current.disconnect(); current.close(); } catch (Exception ignored) {}
     }
 
     private void connectObd(String address, String callbackName) {
