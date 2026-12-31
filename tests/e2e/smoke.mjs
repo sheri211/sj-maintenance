@@ -426,6 +426,16 @@ assert.ok(capabilitySession.lines.some(x=>x.eventType==="supported-pid-discovery
 assert.ok(extendedSession.lines.some(x=>x.eventType==="supported-pid-sample"&&x.pid==="06"));
 step("ECU supported-PID bitmap discovery and extended live-data capture");
 
+await page.evaluate(() => {
+ window.__obdFixtureValues["0902"]="49 02 01 57 56 57 5A 5A 5A 31 4A 5A 58 57 30 30 30 30 30 31";
+ window.SJObdConnectionResult(JSON.stringify({ok:true,protocolReady:true,state:"Reconnected to same adapter, second vehicle",device:"Mock ELM327",address:"00:00:00:00:00:00"}));
+});
+await page.waitForFunction(id => document.querySelector("#obdVehicle").value===id, secondVehicleId);
+assert.equal(await page.locator("#activeVehicle").inputValue(),secondVehicleId);
+assert.equal((await stored()).selectedVehicleId,secondVehicleId);
+assert.equal(await page.locator("#readSupportedPids").isEnabled(),false,"PID capabilities must be rescanned for the newly identified vehicle");
+step("same Bluetooth adapter re-identifies a different vehicle without carrying over the previous car");
+
 await page.click("#readDtc");
 await page.waitForFunction(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}").diagnostics.length >= 2);
 await page.click("#readFreezeFrame");
