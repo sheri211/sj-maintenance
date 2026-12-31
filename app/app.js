@@ -630,7 +630,7 @@ $("readOdometer").onclick=async()=>{
   if(!reading)throw Error("ECU پاسخ معتبر PID A6 نداد؛ این خودرو ممکن است از کیلومتر استاندارد OBD پشتیبانی نکند. کیلومتر تغییری نکرد.");
   const known=currentVehicleOdometer(vehicleId);
   if(reading.kilometres<known){
-   $("odometerStatus").textContent="مغایرت: مقدار ECU («+reading.kilometres.toLocaleString("en-US")+" km») از آخرین کیلومتر ثبت‌شده («+known.toLocaleString("en-US")+" km») کمتر است. هیچ تغییری ذخیره نشد.";
+   $("odometerStatus").textContent=`مغایرت: مقدار ECU (${reading.kilometres.toLocaleString("en-US")} km) از آخرین کیلومتر ثبت‌شده (${known.toLocaleString("en-US")} km) کمتر است. هیچ تغییری ذخیره نشد.`;
    data.diagnostics.push({id:uid(),vehicleId,startedAt:new Date().toISOString(),endedAt:new Date().toISOString(),status:"odometer_discrepancy",adapter:"ELM327",transport:"Bluetooth Classic SPP",lines:[{eventType:"odometer-rejected",capturedAt:new Date().toISOString(),kilometres:reading.kilometres,knownOdometer:known,source:reading.source,raw:reading.raw}]});
    save();return;
   }
