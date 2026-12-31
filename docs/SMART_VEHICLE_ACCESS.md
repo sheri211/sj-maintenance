@@ -1,6 +1,6 @@
 # Smart Vehicle Access — Implementation Contract
 
-**Status:** Platform-neutral source-selection core implemented and unit-tested. Native discovery/transport expansion remains a separate gated phase.
+**Status:** Platform-neutral source-selection core and Android BLE advertisement/GATT discovery implemented. Adapter-specific OBD transport and physical validation remain gated.
 **Branch:** `feature/automotive-ai-core`
 **PR:** #12 (must remain open and unmerged).
 
@@ -39,7 +39,7 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 
 ## Not implemented by this increment
 
-- BLE GATT connection, adapter-specific UART framing and OBD command transport (advertisement discovery only is implemented).
+- BLE GATT connection and bounded service/characteristic enumeration are implemented. No characteristic is written or subscribed to; adapter-specific UART framing and OBD command transport remain unimplemented.
 - Wi-Fi diagnostic adapters and discovery.
 - OEM account OAuth flows or production manufacturer APIs.
 - Android Auto / CarPlay ECU access (not exposed by those platforms).
