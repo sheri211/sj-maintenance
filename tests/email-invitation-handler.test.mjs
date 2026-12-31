@@ -31,7 +31,7 @@ function mockFetch({ emailStatus = 200, authStatus = 200, rpcStatus = 200 } = {}
   const fetcher = async (url, options = {}) => {
     calls.push({ url: String(url), options });
     if (String(url).endsWith("/auth/v1/user")) {
-      return okJson({ id: "33333333-3333-4333-8333-333333333333", email: "owner@example.com" }, authStatus);
+      return okJson({ id: "33333333-3333-4333-8333-333333333333", email: "owner@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" }, authStatus);
     }
     if (String(url).endsWith("/rest/v1/rpc/sj_create_org_invitation")) {
       return okJson({
@@ -132,6 +132,42 @@ test("rejects invalid Supabase sessions and never creates an invitation", async 
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, "invalid_session");
   assert.equal(calls.some(call => call.url.endsWith("/sj_create_org_invitation")), false);
+});
+
+test("refuses to create invitations from an unconfirmed owner account", async () => {
+  const { fetcher, calls } = mockFetch();
+  const unconfirmed = async (url, options) => {
+    if (String(url).endsWith("/auth/v1/user")) {
+      calls.push({ url: String(url), options });
+      return okJson({ id: "33333333-3333-4333-8333-333333333333", email: "owner@example.com", email_confirmed_at: null });
+    }
+    return fetcher(url, options);
+  };
+  const response = await handle(request({
+    organization_id: ORG_ID, email: "mechanic@example.com", role: "technician"
+  }), ENV, { fetcher: unconfirmed });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "email_confirmation_required");
+  assert.equal(calls.some(call => call.url.endsWith("/sj_create_org_invitation")), false);
+});
+
+test("enforces the request byte limit while streaming a body without Content-Length", async () => {
+  const { fetcher, calls } = mockFetch();
+  const requestWithLargeStream = new Request("https://function.example.test/sj-send-org-invitation", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + ACCESS_TOKEN, "Content-Type": "application/json" },
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(" ".repeat(9000)));
+        controller.close();
+      }
+    }),
+    duplex: "half"
+  });
+  const response = await handle(requestWithLargeStream, ENV, { fetcher });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "invalid_body_size");
+  assert.equal(calls.length, 0);
 });
 
 test("requires bearer authentication and allows CORS preflight without invoking services", async () => {
