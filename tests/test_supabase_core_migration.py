@@ -91,5 +91,16 @@ class SupabaseCoreMigrationTests(unittest.TestCase):
         self.assertNotIn("grant insert, update, delete on public.sj_organization_invitations to authenticated", migration)
 
 
+class SupabaseOrganizationDirectoryMigrationTests(unittest.TestCase):
+    def test_member_directory_is_admin_only_and_read_only(self):
+        migration = (ROOT / "backend" / "supabase" / "migrations" / "009_org_member_directory.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("returns table", migration)
+        self.assertIn("join auth.users", migration)
+        self.assertIn("sj_has_org_role(target_organization_id, array['owner','admin'])", migration)
+        self.assertIn("revoke all on function public.sj_list_org_members(uuid) from public, anon", migration)
+        self.assertIn("grant execute on function public.sj_list_org_members(uuid) to authenticated", migration)
+        self.assertNotIn("grant select on public.sj_organization_invitations", migration)
+
+
 if __name__ == "__main__":
     unittest.main()
