@@ -13,6 +13,10 @@ import android.content.pm.PackageManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattService;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
@@ -82,6 +86,11 @@ public class MainActivity extends Activity {
     private volatile String bleScanCallbackName;
     private volatile Runnable bleScanTimeout;
     private final Map<String, JSONObject> bleScanResults = new ConcurrentHashMap<>();
+    private volatile BluetoothGatt bleGatt;
+    private volatile String bleGattCallbackName;
+    private volatile Runnable bleGattTimeout;
+    private volatile boolean bleGattCompletionSent = false;
+    private static final long BLE_GATT_CONNECT_TIMEOUT_MS = 15000L;
     private static final int REQUEST_SAVE_JSON_BACKUP = 741;
     private static final int REQUEST_OPEN_APP_FILE = 742;
     private ValueCallback<Uri[]> pendingFileChooserCallback;
@@ -745,6 +754,7 @@ public class MainActivity extends Activity {
     private synchronized void finishBleScan(String callbackName, String error) {
         if (callbackName == null || !callbackName.equals(bleScanCallbackName) || bleScanCallback == null) return;
         stopBleScanInternal();
+        disconnectBleGatt();
         bleScanCallbackName = null;
         JSONObject response = new JSONObject();
         try {
@@ -837,6 +847,136 @@ public class MainActivity extends Activity {
             if ("0000ffe0-0000-1000-8000-00805f9b34fb".equals(uuid)) return "ffe0_uart_like_advertised";
         }
         return "unknown_ble_profile";
+    }
+
+
+    private synchronized void finishBleGatt(String callbackName, JSONObject payload, boolean closeConnection) {
+        if (callbackName == null || !callbackName.equals(bleGattCallbackName) || bleGattCompletionSent) return;
+        bleGattCompletionSent = true;
+        bleGattCallbackName = null;
+        if (bleGattTimeout != null) {
+            mainHandler.removeCallbacks(bleGattTimeout);
+            bleGattTimeout = null;
+        }
+        if (closeConnection) {
+            BluetoothGatt current = bleGatt;
+            bleGatt = null;
+            if (current != null) try { current.disconnect(); current.close(); } catch (Exception ignored) {}
+        }
+        callback(callbackName, payload);
+    }
+
+    private JSONObject bleGattError(String message) {
+        JSONObject result = new JSONObject();
+        resultPut(result, "ok", false);
+        resultPut(result, "complete", true);
+        resultPut(result, "error", message);
+        resultPut(result, "operationClass", "discovery_only");
+        return result;
+    }
+
+    private void connectBleGatt(String address, String callbackName) {
+        runOnUiThread(() -> {
+            try {
+                if (!hasBluetoothConnectPermission()) {
+                    if (Build.VERSION.SDK_INT >= 31) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 413);
+                    callback(callbackName, bleGattError("برای اتصال BLE مجوز Nearby devices لازم است؛ پس از تأیید دوباره تلاش کنید."));
+                    return;
+                }
+                if (address == null || !address.matches("(?i)[0-9a-f]{2}(:[0-9a-f]{2}){5}")) {
+                    callback(callbackName, bleGattError("شناسه دستگاه BLE معتبر نیست."));
+                    return;
+                }
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter == null || !adapter.isEnabled()) throw new Exception("Bluetooth گوشی در دسترس یا روشن نیست.");
+                BluetoothDevice device = adapter.getRemoteDevice(address);
+                BluetoothGatt previous = bleGatt;
+                bleGatt = null;
+                if (previous != null) try { previous.disconnect(); previous.close(); } catch (Exception ignored) {}
+                if (bleGattTimeout != null) mainHandler.removeCallbacks(bleGattTimeout);
+                bleGattCompletionSent = false;
+                bleGattCallbackName = callbackName;
+                BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
+                    @Override public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+                        if (status != BluetoothGatt.GATT_SUCCESS) {
+                            finishBleGatt(callbackName, bleGattError("اتصال GATT ناموفق بود؛ status=" + status), true);
+                            return;
+                        }
+                        if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+                            boolean started = false;
+                            try { started = gatt.discoverServices(); } catch (SecurityException ignored) {}
+                            if (!started) finishBleGatt(callbackName, bleGattError("شروع کشف سرویس‌های GATT ناموفق بود."), true);
+                        } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                            finishBleGatt(callbackName, bleGattError("دستگاه BLE اتصال را قطع کرد."), true);
+                        }
+                    }
+
+                    @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+                        if (status != BluetoothGatt.GATT_SUCCESS) {
+                            finishBleGatt(callbackName, bleGattError("خواندن فهرست سرویس‌های GATT ناموفق بود؛ status=" + status), true);
+                            return;
+                        }
+                        JSONObject result = new JSONObject();
+                        JSONArray services = new JSONArray();
+                        boolean uartHint = false;
+                        try {
+                            for (BluetoothGattService service : gatt.getServices()) {
+                                JSONObject serviceRow = new JSONObject();
+                                String serviceUuid = service.getUuid().toString().toLowerCase(java.util.Locale.ROOT);
+                                serviceRow.put("uuid", serviceUuid);
+                                JSONArray characteristics = new JSONArray();
+                                for (BluetoothGattCharacteristic characteristic : service.getCharacteristics()) {
+                                    int properties = characteristic.getProperties();
+                                    JSONObject characteristicRow = new JSONObject();
+                                    characteristicRow.put("uuid", characteristic.getUuid().toString().toLowerCase(java.util.Locale.ROOT));
+                                    characteristicRow.put("read", (properties & BluetoothGattCharacteristic.PROPERTY_READ) != 0);
+                                    characteristicRow.put("write", (properties & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0);
+                                    characteristicRow.put("writeWithoutResponse", (properties & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0);
+                                    characteristicRow.put("notify", (properties & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0);
+                                    characteristicRow.put("indicate", (properties & BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0);
+                                    characteristics.put(characteristicRow);
+                                }
+                                serviceRow.put("characteristics", characteristics);
+                                services.put(serviceRow);
+                                if ("6e400001-b5a3-f393-e0a9-e50e24dcca9e".equals(serviceUuid)
+                                    || "0000ffe0-0000-1000-8000-00805f9b34fb".equals(serviceUuid)) uartHint = true;
+                            }
+                            result.put("ok", true);
+                            result.put("complete", true);
+                            result.put("connected", true);
+                            result.put("transport", "bluetooth_le");
+                            result.put("operationClass", "discovery_only");
+                            result.put("protocolReady", false);
+                            result.put("uartProfileHint", uartHint);
+                            result.put("services", services);
+                            result.put("message", "سرویس‌ها و ویژگی‌های GATT فهرست شدند؛ هنوز پروتکل OBD تأیید نشده و هیچ characteristic نوشته یا subscribe نشده است.");
+                        } catch (Exception e) {
+                            result = bleGattError("ساخت گزارش سرویس‌های GATT ناموفق بود.");
+                        }
+                        finishBleGatt(callbackName, result, false);
+                    }
+                };
+                BluetoothGatt connected = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+                if (connected == null) throw new Exception("Android نتوانست اتصال GATT را آغاز کند.");
+                bleGatt = connected;
+                bleGattTimeout = () -> finishBleGatt(callbackName, bleGattError("مهلت ۱۵ ثانیه‌ای اتصال/کشف GATT تمام شد."), true);
+                mainHandler.postDelayed(bleGattTimeout, BLE_GATT_CONNECT_TIMEOUT_MS);
+            } catch (Exception e) {
+                callback(callbackName, bleGattError(e.getMessage() == null ? "اتصال BLE ناموفق بود." : e.getMessage()));
+            }
+        });
+    }
+
+    private void disconnectBleGatt() {
+        BluetoothGatt current = bleGatt;
+        bleGatt = null;
+        if (bleGattTimeout != null) {
+            mainHandler.removeCallbacks(bleGattTimeout);
+            bleGattTimeout = null;
+        }
+        String pending = bleGattCallbackName;
+        if (pending != null) finishBleGatt(pending, bleGattError("اتصال BLE توسط کاربر قطع شد."), true);
+        else if (current != null) try { current.disconnect(); current.close(); } catch (Exception ignored) {}
     }
 
     private void connectObd(String address, String callbackName) {
@@ -1234,6 +1374,8 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{\"error\":" + JSONObject.quote(e.getMessage()) + "}"; }
         }
         @JavascriptInterface public void startBleDiscovery(String callbackName) { startBleScan(callbackName); }
+        @JavascriptInterface public void connectBleGatt(String address, String callbackName) { connectBleGatt(address, callbackName); }
+        @JavascriptInterface public void disconnectBleGatt() { disconnectBleGatt(); }
         @JavascriptInterface public void stopBleDiscovery() { runOnUiThread(() -> finishBleScan(bleScanCallbackName, null)); }
         @JavascriptInterface public void connectObdBluetooth(String address, String callbackName) { connectObd(address, callbackName); }
         @JavascriptInterface public void sendObdCommand(String command, String callbackName) {
