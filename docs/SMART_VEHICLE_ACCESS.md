@@ -39,6 +39,14 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 - A user-selected, connectable BLE advertisement can open a bounded Android GATT session. SJ enumerates service UUIDs and characteristic capability flags, with a 15-second timeout and explicit disconnect control. It does not read characteristic values, subscribe to notifications or write characteristics.
 - The scan uses balanced mode and stops after 12 seconds; it does not run continuously in the background.
 
+## BLE UART profile assessment increment
+
+- `app/sj-ble-profile.js` validates the discovered GATT topology against the exact Nordic UART Service UUID and its expected TX (write/write-without-response) and RX (notify/indicate) characteristic UUIDs.
+- A complete match is reported only as `uart_transport_candidate`; the result explicitly keeps `protocolReady=false` and `canStartObdSession=false`.
+- Missing characteristics, unsupported properties, duplicate service instances, unknown UUIDs and FFE0-like vendor services fail closed.
+- The UI displays the profile assessment and explicitly states that no OBD command is sent. A UUID match does not establish ELM327 firmware, adapter identity, ECU access or vehicle compatibility.
+- Automated regression tests cover complete/incomplete/ambiguous/unknown/vendor-specific profiles and malformed or oversized reports.
+
 ## Not implemented by this increment
 
 - BLE GATT connection and bounded service/characteristic enumeration are implemented. No characteristic is written or subscribed to; adapter-specific UART framing and OBD command transport remain unimplemented.
