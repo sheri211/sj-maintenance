@@ -188,6 +188,16 @@ assert.match(await page.textContent(".invoice"), /۱٬۰۰۰/);
 await page.click('[data-inv="close"]');
 step("work order, stock, payment and invoice");
 
+await tab("workshop-team");
+assert.equal(await page.locator("#workshop-team").evaluate(node => node.classList.contains("active")), true);
+assert.equal(await page.locator("#teamAcceptForm").isVisible(), true, "invite acceptance must be available before the user belongs to an organization");
+assert.equal(await page.locator("#teamAdminPanel").isVisible(), false, "member directory must stay hidden while signed out");
+assert.match(await page.locator("#teamAccountStatus").textContent(), /وارد شوید|Sign in/);
+await tab("cloud");
+assert.equal(await page.locator("#cloudConfig").isVisible(), true);
+assert.equal(await page.locator("#cloudAuth").isVisible(), true);
+step("workshop team page, pre-membership invite acceptance and signed-out access boundary");
+
 await tab("ai");
 await page.fill("#aiInput", "ماشینم جوش میاره");
 await submit("#aiForm");
@@ -410,7 +420,7 @@ step("touch targets, labels, text size and contrast pass in both themes");
 const visualDir = path.join(process.cwd(), "out", "ui-visual-qa");
 fs.mkdirSync(visualDir, { recursive: true });
 const visualPages = await page.$$eval(".side .tab", tabs => [...new Set(tabs.map(tab => tab.dataset.tab).filter(Boolean))]);
-assert.equal(visualPages.length, 19, "visual QA must cover all 19 top-level pages");
+assert.equal(visualPages.length, 20, "visual QA must cover all 20 top-level pages");
 const visualProfiles = [
   { name: "desktop-rtl-dark", theme: "dark", language: "fa", viewport: { width: 1440, height: 1000 } },
   { name: "desktop-ltr-light", theme: "light", language: "en", viewport: { width: 1440, height: 1000 } },
