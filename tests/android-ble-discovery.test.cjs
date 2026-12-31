@@ -42,6 +42,8 @@ test("UI clearly distinguishes BLE discovery from confirmed OBD connectivity",()
  assert.match(js,/SJBridge\.startBleDiscovery/);
  assert.match(js,/SJBridge\.connectBleGatt/);
  assert.match(js,/SJBleGattResult/);
+ assert.match(js,/BLE GATT connection failed/);
+ assert.match(js,/document\.querySelectorAll/);
  assert.match(js,/SJBridge\.disconnectBleGatt/);
  assert.match(js,/OBD compatibility is not verified/);
 });
