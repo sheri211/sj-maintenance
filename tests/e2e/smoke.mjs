@@ -29,6 +29,7 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
 const page = await context.newPage();
 const problems = [];
 page.on("pageerror", e => problems.push(e.message));
+page.on("response", response => { if (response.status() >= 400) console.log("http-error", response.status(), response.url()); });
 page.on("console", m => { if (m.type() === "error") problems.push(m.text()); });
 page.on("dialog", d => d.accept());
 await page.goto(`http://localhost:${server.address().port}/`);
