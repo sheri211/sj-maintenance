@@ -1,0 +1,4 @@
+project_id = "sj-maintenance"
+
+[functions.sj-send-org-invitation]
+verify_jwt = true
