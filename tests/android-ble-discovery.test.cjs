@@ -25,13 +25,21 @@ test("Android declares BLE scan permissions without making Bluetooth mandatory",
 test("BLE scan can connect for bounded GATT service inspection without enabling arbitrary writes",()=>{
  assert.match(java,/6e400001-b5a3-f393-e0a9-e50e24dcca9e/);
  assert.match(java,/0000ffe0-0000-1000-8000-00805f9b34fb/);
- assert.doesNotMatch(java,/connectGatt\s*\(/);
+ assert.match(java,/connectGatt\(this,\s*false,\s*gattCallback,\s*BluetoothDevice\.TRANSPORT_LE\)/);
+ assert.match(java,/BLE_GATT_CONNECT_TIMEOUT_MS\s*=\s*15000L/);
+ assert.match(java,/discoverServices\(\)/);
+ assert.match(java,/operationClass", "discovery_only"/);
+ assert.match(java,/protocolReady", false/);
  assert.doesNotMatch(java,/writeCharacteristic\s*\(/);
+ assert.doesNotMatch(java,/setCharacteristicNotification\s*\(/);
 });
 test("UI clearly distinguishes BLE discovery from confirmed OBD connectivity",()=>{
  assert.match(html,/id="scanBleDevices"/);
  assert.match(html,/id="bleDiscoveryStatus"/);
  assert.match(html,/شناسایی دستگاه به معنی دسترسی ECU یا سازگاری OBD نیست/);
  assert.match(js,/SJBridge\.startBleDiscovery/);
+ assert.match(js,/SJBridge\.connectBleGatt/);
+ assert.match(js,/SJBleGattResult/);
+ assert.match(js,/SJBridge\.disconnectBleGatt/);
  assert.match(js,/OBD compatibility is not verified/);
 });
