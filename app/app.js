@@ -765,6 +765,7 @@ $("scanBleDevices").onclick=()=>{
  $("bleDiscoveryStatus").textContent=language==="fa"?"پویش ۱۲ ثانیه‌ای آغاز شد…":"Starting 12-second BLE scan…";
  try{SJBridge.startBleDiscovery("SJBleDiscoveryResult")}catch(error){$("scanBleDevices").disabled=false;$("bleDiscoveryStatus").textContent=error.message}
 };
+$("disconnectBleGatt").onclick=()=>{if(window.SJBridge&&SJBridge.disconnectBleGatt){SJBridge.disconnectBleGatt();$("bleDiscoveryStatus").textContent=language==="fa"?"درخواست قطع اتصال BLE ارسال شد.":"BLE disconnect requested."}};
 $("stopBleDevices").onclick=()=>{
  if(window.SJBridge&&SJBridge.stopBleDiscovery){SJBridge.stopBleDiscovery();$("bleDiscoveryStatus").textContent=language==="fa"?"درخواست توقف پویش ارسال شد.":"BLE scan stop requested."}
 };
