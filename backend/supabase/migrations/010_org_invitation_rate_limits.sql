@@ -41,13 +41,13 @@ begin
     raise exception 'organization administrator access required' using errcode = '42501';
   end if;
 
-  insert into public.sj_org_invitation_rate_limits(
+  insert into public.sj_org_invitation_rate_limits as current_limit(
     organization_id, scope_key, window_start, request_count, updated_at
   ) values (
     new.organization_id, 'actor:' || actor_id::text, hour_bucket, 1, now()
   )
   on conflict (organization_id, scope_key, window_start)
-  do update set request_count = public.sj_org_invitation_rate_limits.request_count + 1,
+  do update set request_count = current_limit.request_count + 1,
                 updated_at = now()
   returning request_count into actor_count;
 
@@ -55,13 +55,13 @@ begin
     raise exception 'invitation sender hourly limit exceeded' using errcode = '54000';
   end if;
 
-  insert into public.sj_org_invitation_rate_limits(
+  insert into public.sj_org_invitation_rate_limits as current_limit(
     organization_id, scope_key, window_start, request_count, updated_at
   ) values (
     new.organization_id, 'organization', hour_bucket, 1, now()
   )
   on conflict (organization_id, scope_key, window_start)
-  do update set request_count = public.sj_org_invitation_rate_limits.request_count + 1,
+  do update set request_count = current_limit.request_count + 1,
                 updated_at = now()
   returning request_count into organization_count;
 
