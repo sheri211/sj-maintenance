@@ -64,7 +64,7 @@ async function launch() {
   return { app, page, problems, state, mockedSupabaseRequests };
 }
 
-let { app, page, problems, state } = await launch();
+let { app, page, problems, state, mockedSupabaseRequests } = await launch();
 assert.equal(page.url(), "sj://app/index.html");
 assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ["undefined", "undefined"]);
 step("loads from sj:// without Node access in the page");
@@ -104,12 +104,14 @@ if (encrypted) {
 assert.deepEqual(problems, []);
 await app.close();
 
-({ app, page, problems, state } = await launch());
+({ app, page, problems, state, mockedSupabaseRequests } = await launch());
 await openTab(page, "garage");
 await page.locator("#garage").getByText("SecretModel207").first().waitFor();
 assert.equal(await page.locator("#activeVehicle").inputValue(), vehicleId, "active vehicle selection survives encrypted desktop restart");
 assert.equal(await page.locator("#aiVehicle").inputValue(), vehicleId, "AI assistant restores the active vehicle context");
 step("records and active vehicle context survive a restart");
+assert.ok(mockedSupabaseRequests.length >= 1, "notification preferences are served by the deterministic CI mock, not live Supabase");
+step("restored CI session does not call the production Supabase backend");
 if (encrypted) {
   const loadedSession = await page.evaluate(() => window.SJSessionStore.load());
   assert.equal(loadedSession.ok, true);
