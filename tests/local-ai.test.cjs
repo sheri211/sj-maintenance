@@ -254,3 +254,41 @@ test("ignores malformed optional context entries instead of crashing the local a
   assert.match(joined, /P0301/);
   assert.match(joined, /Previous question/);
 });
+
+test("ignores malformed diagnostic session and nested sample entries", async () => {
+  const calls = [];
+  const api = loadApi(async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/api/tags")) return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b" }] }) };
+    return { ok: true, json: async () => ({ message: { content: "Diagnostic context safely filtered" } }) };
+  });
+
+  const result = await api.chat({
+    model: "qwen3.5:4b",
+    question: "Review the stored diagnostic session",
+    vehicle: null,
+    knowledge: [],
+    diagnosticCodes: [],
+    diagnosticSessions: [
+      null,
+      "invalid session",
+      [],
+      {
+        status: "completed",
+        dtcCodes: ["P0301", null, "not-a-code"],
+        freezeFrame: [null, "invalid", [], { capturedAt: "2026-12-31T10:00:00Z", summary: "Stored sample" }],
+        liveSamples: [null, "invalid", [], { capturedAt: "2026-12-31T10:00:01Z", values: { rpm: 850, speed: 0 } }]
+      }
+    ],
+    history: []
+  });
+
+  assert.equal(result.reply, "Diagnostic context safely filtered");
+  assert.equal(calls.length, 2);
+  assert.ok(result.evidence.some(item => item.id === "diagnostic-session-1"));
+  const payload = JSON.parse(calls[1].init.body);
+  const joined = payload.messages.map(message => message.content).join("\\n");
+  assert.match(joined, /Stored sample/);
+  assert.match(joined, /850/);
+  assert.doesNotMatch(joined, /invalid session|not-a-code/);
+});

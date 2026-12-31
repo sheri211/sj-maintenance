@@ -132,12 +132,12 @@
     const keys=["rpm","speed","coolant","load","map","intakeAir","throttle","voltage"];
     const bounds={rpm:[0,8000],speed:[0,260],coolant:[-40,215],load:[0,100],map:[0,255],intakeAir:[-40,215],throttle:[0,100],voltage:[0,20]};
     const pattern=/^[PBCU][0-3][0-9A-F]{3}$/;
-    return (Array.isArray(sessions)?sessions:[]).slice(-3).filter(x=>x&&typeof x==="object").map(x=>({
+    return (Array.isArray(sessions)?sessions:[]).slice(-3).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)).map(x=>({
       startedAt:cleanText(x.startedAt,40),endedAt:cleanText(x.endedAt,40),
       status:["running","completed","stopped","failed","sample_limit"].includes(x.status)?x.status:"unknown",
       dtcCodes:(Array.isArray(x.dtcCodes)?x.dtcCodes:[]).filter(code=>typeof code==="string"&&pattern.test(code)).slice(0,8),
-      freezeFrame:(Array.isArray(x.freezeFrame)?x.freezeFrame:[]).slice(-1).map(f=>({capturedAt:cleanText(f.capturedAt,40),summary:cleanText(f.summary,1200)})),
-      liveSamples:(Array.isArray(x.liveSamples)?x.liveSamples:[]).slice(-5).map(sample=>{
+      freezeFrame:(Array.isArray(x.freezeFrame)?x.freezeFrame:[]).filter(f=>f&&typeof f==="object"&&!Array.isArray(f)).slice(-1).map(f=>({capturedAt:cleanText(f.capturedAt,40),summary:cleanText(f.summary,1200)})),
+      liveSamples:(Array.isArray(x.liveSamples)?x.liveSamples:[]).filter(sample=>sample&&typeof sample==="object"&&!Array.isArray(sample)).slice(-5).map(sample=>{
         const values={};
         for(const key of keys){const value=sample&&sample.values&&sample.values[key];if(typeof value==="number"&&Number.isFinite(value)&&value>=bounds[key][0]&&value<=bounds[key][1])values[key]=value;}
         return {capturedAt:cleanText(sample&&sample.capturedAt,40),values};
