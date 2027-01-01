@@ -7,7 +7,7 @@
       "id": "vehiclesdb",
       "name": "VehiclesDB open vehicle taxonomy",
       "url": "https://github.com/vehiclesdb/vehiclesdb",
-      "artifact": "https://raw.githubusercontent.com/vehiclesdb/vehiclesdb/3014ec614bb8b3dc4f2937558c9cbff5044bdd5a/dist/vehicles.min.json",
+      "artifact": "https://raw.githubusercontent.com/vehiclesdb/vehiclesdb/8348b21272bd467c6cca5208c9834cbfa98f323e/dist/vehicles.min.json",
       "license": "CC-BY-4.0",
       "license_url": "https://creativecommons.org/licenses/by/4.0/",
       "status": "approved_for_attributed_taxonomy_ingestion",
@@ -24,13 +24,13 @@
       ],
       "attribution": "Vehicle data by VehiclesDB (vehiclesdb.com)",
       "update_policy": "Pinned commit; validate the catalog schema and counts; retain required VehiclesDB and upstream attribution",
-      "commit": "3014ec614bb8b3dc4f2937558c9cbff5044bdd5a"
+      "commit": "8348b21272bd467c6cca5208c9834cbfa98f323e"
     },
     {
       "id": "obdex",
       "name": "OBDex generic OBD-II database",
       "url": "https://github.com/foerbsnavi/OBDex",
-      "artifact": "https://github.com/foerbsnavi/OBDex/tree/9ba1ffa095f3140d9e21b985b322ddea3134bb60/data",
+      "artifact": "https://github.com/foerbsnavi/OBDex/tree/143c98abd01df1710f9b55767ae9f1c4079f0a4b/data",
       "license": "CC0-1.0",
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
       "status": "approved_for_attributed_provenance_preserving_ingestion",
@@ -47,7 +47,7 @@
       ],
       "attribution": "OBDex — https://github.com/foerbsnavi/OBDex",
       "update_policy": "Pinned commit; ingest all seven enriched DTC YAML families plus Mode 01 and Mode 09 PID YAML; preserve per-record source links and reviewed date",
-      "commit": "9ba1ffa095f3140d9e21b985b322ddea3134bb60"
+      "commit": "143c98abd01df1710f9b55767ae9f1c4079f0a4b"
     },
     {
       "id": "nhtsa_vpic",

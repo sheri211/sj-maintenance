@@ -21,8 +21,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_DIR = ROOT / "app" / "src" / "main" / "assets" / "data"
-VEHICLES_COMMIT = "3014ec614bb8b3dc4f2937558c9cbff5044bdd5a"
-OBDEX_COMMIT = "9ba1ffa095f3140d9e21b985b322ddea3134bb60"
+VEHICLES_COMMIT = "8348b21272bd467c6cca5208c9834cbfa98f323e"
+OBDEX_COMMIT = "143c98abd01df1710f9b55767ae9f1c4079f0a4b"
 VEHICLES_URL = (
     "https://raw.githubusercontent.com/vehiclesdb/vehiclesdb/"
     + VEHICLES_COMMIT + "/dist/vehicles.min.json"
