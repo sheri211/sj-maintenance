@@ -1297,6 +1297,7 @@ async function cloudAuth(mode){
   teamHideAdminPanel();
   cloudSetStatus("ورود موفق: "+(s.user?.email||email));
   cloudStartAutoSync();
+  loadNotificationPreferences();
   if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();
  }catch(e){cloudSetStatus("خطا: "+e.message)}
 }
