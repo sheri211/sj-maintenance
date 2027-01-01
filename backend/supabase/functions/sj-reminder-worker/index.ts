@@ -1,5 +1,5 @@
 import webpush from "npm:web-push@3.6.7";
-import { buildReminderEmail, normalizePushSubscription, safeProviderError } from "./handler.mjs";
+import { buildReminderEmail, normalizePushSubscription, pushSubscriptionOwnerAction, safeProviderError } from "./handler.mjs";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 function defaultKey(name: string) {
@@ -107,26 +107,51 @@ async function handleSubscription(req: Request, body: any, user: any) {
     const existing = await serviceRequest(
       "/rest/v1/sj_push_subscriptions?select=user_id&endpoint=eq." + encodeURIComponent(subscription.endpoint)
     );
-    if (Array.isArray(existing) && existing[0] && existing[0].user_id !== user.id) {
-      return response({ error: "subscription_already_bound" }, 409);
+    const action = pushSubscriptionOwnerAction(existing, user.id);
+    if (action === "conflict") return response({ error: "subscription_already_bound" }, 409);
+    const payload = {
+      user_id: user.id,
+      ...subscription,
+      revoked_at: null,
+      updated_at: new Date().toISOString(),
+    };
+    if (action === "update") {
+      await serviceRequest(
+        "/rest/v1/sj_push_subscriptions?user_id=eq." + encodeURIComponent(user.id) +
+        "&endpoint=eq." + encodeURIComponent(subscription.endpoint),
+        { method: "PATCH", body: JSON.stringify(payload) },
+      );
+      return response({ ok: true, subscribed: true });
     }
-    await serviceRequest("/rest/v1/sj_push_subscriptions?on_conflict=endpoint", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({
-        user_id: user.id,
-        ...subscription,
-        revoked_at: null,
-        updated_at: new Date().toISOString(),
-      }),
-    });
+    try {
+      await serviceRequest("/rest/v1/sj_push_subscriptions", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(payload),
+      });
+    } catch (error) {
+      // A concurrent insert may win after the ownership read. Never upsert and reassign
+      // an endpoint to a different account; require the caller to retry ownership lookup.
+      if (Number((error as any)?.status) === 409) {
+        return response({ error: "subscription_conflict_retry" }, 409);
+      }
+      throw error;
+    }
     return response({ ok: true, subscribed: true });
   }
   if (body.action === "unsubscribe") {
     const endpoint = String(body.endpoint ?? "");
     let parsed: URL;
     try { parsed = new URL(endpoint); } catch { return response({ error: "invalid_endpoint" }, 400); }
-    if (parsed.protocol !== "https:" || endpoint.length > 2048) return response({ error: "invalid_endpoint" }, 400);
+    const host = parsed.hostname.toLowerCase().replace(/\\.$/, "");
+    const allowedHosts = new Set([
+      "fcm.googleapis.com", "updates.push.services.mozilla.com", "push.services.mozilla.com",
+      "web.push.apple.com", "notify.windows.com", "wns.windows.com"
+    ]);
+    if (parsed.protocol !== "https:" || parsed.port !== "" || parsed.username !== "" ||
+        parsed.password !== "" || parsed.hash !== "" || endpoint.length > 2048 || !allowedHosts.has(host)) {
+      return response({ error: "invalid_endpoint" }, 400);
+    }
     await serviceRequest(
       "/rest/v1/sj_push_subscriptions?user_id=eq." + encodeURIComponent(user.id) +
       "&endpoint=eq." + encodeURIComponent(endpoint),
