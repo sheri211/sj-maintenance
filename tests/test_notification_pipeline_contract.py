@@ -72,9 +72,12 @@ class NotificationPipelineContractTests(unittest.TestCase):
         save = self.app.split("async function saveNotificationPreferences()", 1)[1].split('$("saveNotificationPreferences").addEventListener', 1)[0]
         load = self.app.split("async function loadNotificationPreferences()", 1)[1].split("async function saveNotificationPreferences()", 1)[0]
         self.assertLess(save.index("Notification.requestPermission()"), save.index("await cloudEnsureSession()"))
+        self.assertIn("permissionRequest.catch(()=>{})", save)
         self.assertIn("notificationPushConfigReady", load)
+        self.assertIn("notificationPushConfigReady=false", load)
         self.assertIn("push.disabled=!pushConfigReady&&prefs.push_enabled!==true", load)
         self.assertIn("if(!notificationPushConfigReady)", save)
+        self.assertIn("cloudSession=null;notificationPushConfigReady=false", self.app)
         self.assertNotIn("await Notification.requestPermission()", save)
 
     def test_worker_uses_bounded_background_delivery(self):
