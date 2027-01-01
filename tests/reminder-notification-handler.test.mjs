@@ -51,8 +51,8 @@ test("push subscription ownership never permits endpoint reassignment",()=>{
 
 const workerSource = fs.readFileSync(new URL("../backend/supabase/functions/sj-reminder-worker/index.ts", import.meta.url), "utf8");
 test("scheduled worker acknowledges quickly and processes a bounded background batch",()=>{
- assert.match(workerSource,/waitUntil\\(backgroundTask\\)/);
- assert.match(workerSource,/p_limit:\\s*5/);
- assert.match(workerSource,/timeout:\\s*8000/);
- assert.match(workerSource,/accepted:\\s*true/);
+ assert.ok(workerSource.includes("waitUntil(backgroundTask)"));
+ assert.ok(workerSource.includes("p_limit: 5"));
+ assert.ok(workerSource.includes("timeout: 8000"));
+ assert.ok(workerSource.includes("accepted: true"));
 });
