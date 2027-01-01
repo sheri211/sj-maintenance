@@ -28,6 +28,11 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn('loadNotificationPreferences()}setInterval(dbHealth,6000)', js)
         self.assertIn('$("notificationEmailEnabled").checked=false', js)
         self.assertIn('$("notificationPushEnabled").checked=false', js)
+        self.assertIn('email.disabled=true;push.disabled=true;button.disabled=true', js)
+        self.assertIn('Do not replace unknown server state with unchecked boxes', js)
+        self.assertIn('push_cleanup_unsupported', js)
+        self.assertIn('$("notificationEmailEnabled").disabled=false', js)
+        self.assertIn('$("saveNotificationPreferences").disabled=false', js)
 
     def test_technical_catalogue_assets_are_loaded_and_cached(self):
         html = (APP / "index.html").read_text(encoding="utf-8")
