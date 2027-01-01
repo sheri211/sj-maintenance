@@ -1002,7 +1002,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 synchronized (this) {
-                    if (activeSessionId == bleGattSessionId && callbackName.equals(bleGattCallbackName)
+                    if (activeSessionId == bleGattSessionId
                             && (bleGatt == null || bleGatt == connected)) {
                         bleGatt = connected;
                     } else {
