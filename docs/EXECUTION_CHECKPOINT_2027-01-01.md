@@ -119,3 +119,27 @@ Project `fnvqddktjvtsxfjfukmx` was verified `ACTIVE_HEALTHY`. Migration `012_sj_
 ### Remaining operational gate
 
 Before enabling production delivery, review the worker's five-minute scheduling/request timeout and bounded batch behavior under a real provider load. Then configure the verified sender domain, VAPID contact and exact app origin, create a real test account, opt in, sync a due reminder and verify one provider-accepted email/push delivery without duplicate retries. The owner must supply a real verified sender domain and contact identity; never invent these or ask for secrets in chat.
+
+
+## Latest notification-worker follow-up — 2027-01-01
+
+**Latest feature head:** `ae8f3c00cd76685dedef1710f5a2816c80fc9d00`. PR #12 remains open and unmerged. The branch is **488 commits ahead / 37 behind** `main`, with the same 15 shared paths changed on both sides. No merge or rebase was performed.
+
+### Latest code validation
+
+- Automotive AI quality gate #568: **success**. Node regression suite: **147 tests, 144 passed, 0 failed, 3 skipped**; separate live NHTSA smoke tests: **3/3 passed**.
+- Android APK #725: **success**.
+- Platform Preview #531: common test job, Chromium E2E, UI visual QA and PWA packaging were passing/in progress; native platform packaging jobs had not all completed at the time of this note. Do not claim Preview 531 published until its publication job succeeds. [Workflow #531](https://github.com/sheri211/sj-maintenance/actions/runs/53132693130).
+
+### Worker version 5 deployed
+
+After the quality gate passed, the updated `sj-reminder-worker` was deployed to Supabase as **ACTIVE version 5** and its deployed source was re-read to verify the background-task and batch-limit code.
+
+- The scheduled request now validates the Vault token, registers delivery with `EdgeRuntime.waitUntil`, and immediately acknowledges with HTTP 202. This prevents the existing 10-second `pg_net` request timeout from being mistaken for completion of a long-running send.
+- Each background invocation claims at most five deliveries; browser push requests have an 8-second socket timeout and fan out concurrently to active subscriptions.
+- Reminder email subjects now strip control characters and are length-bounded.
+- Regression tests cover the background acknowledgement/batch limit and email subject CRLF handling.
+
+The hosted function has been deployed, but a post-deployment cron invocation of version 5 has not yet been observed in logs at the time of this checkpoint. The previous worker version's cron runs were HTTP 200 with no timeout. Verify the next invocation and the background completion log before enabling providers.
+
+**Delivery remains disabled by configuration:** the current worker reports `providersConfigured=false`; preference, delivery and push-subscription tables are empty. No real email or push has been sent. Do not enable production delivery until the verified sender and VAPID contact are configured and a real opt-in test passes.
