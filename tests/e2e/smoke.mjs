@@ -387,7 +387,7 @@ await page.click('[data-cancel="reminderForm"]');
 
 await tab("inspection");
 assert.match(await page.textContent("#inspectionList"), /ترمزها: نیازمند اقدام/);
-assert.match(await page.textContent("#inspectionList"), /لاستیک‌ها و آج: سالم/);
+assert.match(await page.textContent("#inspectionList"), /لاستیک‌ها: سالم/);
 await page.click("#addInspectionBtn");
 assert.match(await page.textContent("#inspectionForm"), /سیستم ترمز/);
 assert.equal(await page.locator('#inspectionForm [name="brakes"] option[value="repair"]').textContent(), "نیازمند اقدام");
