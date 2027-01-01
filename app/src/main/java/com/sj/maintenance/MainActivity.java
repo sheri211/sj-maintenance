@@ -850,8 +850,10 @@ public class MainActivity extends Activity {
     }
 
 
-    private synchronized boolean isCurrentBleGatt(BluetoothGatt gatt, long sessionId) {
-        return gatt != null && sessionId == bleGattSessionId && gatt == bleGatt;
+    private synchronized boolean claimCurrentBleGatt(BluetoothGatt gatt, long sessionId) {
+        if (gatt == null || sessionId != bleGattSessionId) return false;
+        if (bleGatt == null) bleGatt = gatt;
+        return bleGatt == gatt;
     }
 
     private synchronized void finishBleGatt(long sessionId, String callbackName, JSONObject payload, boolean closeConnection) {
@@ -914,7 +916,7 @@ public class MainActivity extends Activity {
 
                 BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
                     @Override public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
-                        if (!isCurrentBleGatt(gatt, activeSessionId)) {
+                        if (!claimCurrentBleGatt(gatt, activeSessionId)) {
                             try { gatt.close(); } catch (Exception ignored) {}
                             return;
                         }
@@ -1000,7 +1002,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 synchronized (this) {
-                    if (activeSessionId == bleGattSessionId && callbackName.equals(bleGattCallbackName)) {
+                    if (activeSessionId == bleGattSessionId && callbackName.equals(bleGattCallbackName)
+                            && (bleGatt == null || bleGatt == connected)) {
                         bleGatt = connected;
                     } else {
                         try { connected.close(); } catch (Exception ignored) {}
