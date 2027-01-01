@@ -143,3 +143,22 @@ After the quality gate passed, the updated `sj-reminder-worker` was deployed to 
 The hosted function has been deployed, but a post-deployment cron invocation of version 5 has not yet been observed in logs at the time of this checkpoint. The previous worker version's cron runs were HTTP 200 with no timeout. Verify the next invocation and the background completion log before enabling providers.
 
 **Delivery remains disabled by configuration:** the current worker reports `providersConfigured=false`; preference, delivery and push-subscription tables are empty. No real email or push has been sent. Do not enable production delivery until the verified sender and VAPID contact are configured and a real opt-in test passes.
+
+
+## Consent-withdrawal and multi-device Push hardening — latest update
+
+**Database migration 013 is applied** to Supabase project `fnvqddktjvtsxfjfukmx` and is present in migration history as `20270101155503 / 013_enforce_notification_opt_out`.
+
+- A database trigger now cancels queued and processing email/Push deliveries in the same transaction when the user disables a channel or deletes notification preferences.
+- A Push-subscription trigger cancels queued Push deliveries only after the user's **last active browser subscription** is revoked or deleted; revoking one of several devices does not cancel for the other active devices.
+- Claiming also filters against current consent, verified current email and active Push subscriptions. A separate sweep RPC cancels ineligible backlog even when no delivery provider has yet been configured.
+- The worker rechecks eligibility immediately before calling Resend/Web Push and skips/cancels rows that are no longer eligible.
+- `sj-reminder-worker` is deployed as **ACTIVE version 6** with the sweep and pre-dispatch recheck.
+
+### Live database evidence
+
+The updated rollback-safe integration script was executed against the actual Supabase database after migration 013. It verified: five due events are inserted once; the second scan is idempotent; pre-claim email opt-out cancels the queued event; post-claim opt-out cancels the processing event; re-consent does not revive cancelled rows; revoking one of two Push subscriptions leaves the delivery queued; revoking the last subscription cancels it; claim limits, completion idempotency, retry eligibility and terminal failure work. The transaction rolled back successfully. A follow-up query confirmed **zero test users, preferences, deliveries or Push subscriptions** remain, and the production notification tables remain empty.
+
+The hosted Worker v6 deployment has been verified ACTIVE and its deployed source includes both opt-out RPCs and the background cancellation log field. The next scheduled invocation must still be checked in function logs after this deployment. Provider credentials remain intentionally absent; no real email or Push was sent.
+
+The exact-head GitHub quality/backend/platform runs for the newest source commits are not yet all complete at the time of this checkpoint; do not infer green CI from the preceding head. PR #12 remains open/unmerged.
