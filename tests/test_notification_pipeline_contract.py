@@ -78,6 +78,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("sj_is_reminder_notification_eligible", self.worker)
         self.assertIn("sj_cancel_reminder_notification", self.worker)
         self.assertIn("cancelled: Number(payload.cancelled) || 0", self.worker)
+        self.assertIn("const cancelledBeforeDispatch = Number(await rpc(\"sj_cancel_ineligible_reminder_notifications\"", self.worker)
+        self.assertIn("let cancelled = cancelledBeforeDispatch", self.worker)
 
     def test_live_database_integration_covers_delivery_state_machine_and_rolls_back(self):
         for expected in (
@@ -112,6 +114,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("pre-claim opt-out must immediately cancel", integration)
         self.assertIn("post-claim opt-out must cancel a processing delivery", integration)
         self.assertIn("cancelled delivery must not reactivate after re-consent", integration)
+        self.assertIn("revoking one device must not cancel while another subscription remains", integration)
+        self.assertIn("revoking the last push subscription must cancel queued push delivery", integration)
         self.assertIn("rollback;", integration)
 
     def test_push_ui_and_service_worker_hooks_exist(self):
