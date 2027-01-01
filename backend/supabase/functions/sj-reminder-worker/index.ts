@@ -264,7 +264,7 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
     channels.push("push");
   }
   if (!channels.length) {
-    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, failed: 0, cancelled: cancelledBeforeDispatch, providersConfigured: false });
+    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, failed: 0, cancelled: cancelledBeforeDispatch, unresolved: 0, providersConfigured: false });
   }
 
   const claimed = await rpc("sj_claim_reminder_notifications", { p_limit: 5, p_channels: channels });
@@ -272,6 +272,7 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
   let sent = 0;
   let failed = 0;
   let cancelled = cancelledBeforeDispatch;
+  let unresolved = 0;
   for (const item of items) {
     try {
       // Consent can change after a row is claimed. Re-check immediately before
@@ -285,21 +286,23 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
       const providerId = item.channel === "email"
         ? await sendEmail(item)
         : await sendPush(item, vapid!);
-      await rpc("sj_complete_reminder_notification", {
+      const completed = await rpc("sj_complete_reminder_notification", {
         p_delivery_id: item.id,
         p_provider_message_id: providerId,
       });
+      if (completed !== true) throw new Error("delivery_completion_not_confirmed");
       sent++;
     } catch (error) {
       const code = error instanceof Error ? error.message : "delivery_failed";
-      await rpc("sj_fail_reminder_notification", {
+      const transitioned = await rpc("sj_fail_reminder_notification", {
         p_delivery_id: item.id,
         p_error_code: /^[a-z0-9_]{1,80}$/.test(code) ? code : "delivery_failed",
       });
-      failed++;
+      if (transitioned === true) failed++;
+      else unresolved++;
     }
   }
-  return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: items.length, sent, failed, cancelled });
+  return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: items.length, sent, failed, cancelled, unresolved });
 }
 
 Deno.serve(async (req: Request) => {
@@ -341,6 +344,7 @@ Deno.serve(async (req: Request) => {
             sent: Number(payload.sent) || 0,
             failed: Number(payload.failed) || 0,
             cancelled: Number(payload.cancelled) || 0,
+            unresolved: Number(payload.unresolved) || 0,
             providersConfigured: Boolean(payload.providersConfigured),
           });
         }
