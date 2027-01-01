@@ -192,3 +192,21 @@ The application-code head `a6e057cce8664d94fd85d66a53c97944d13eb092` passed:
 A documentation-only follow-up moved the PR head to `60d6451b90285a396aa01e098517ea0516fa858f`; its fresh quality gate #611 was in progress and Preview #574 pending at the time of this checkpoint. PR #12 remains open and unmerged.
 
 **External delivery remains intentionally disabled:** `providersConfigured=false`, all notification tables are empty, and no real email or Push has been sent. Do not describe notification delivery as production-ready until a verified Resend sender, VAPID contact, exact HTTPS app origin and a real opt-in test are completed.
+
+
+## Final v7 runtime and exact-head CI verification — 2027-01-01 16:07 UTC
+
+The next scheduled invocation after Worker v7 deployment was observed at **16:05:00 UTC**:
+
+- pg_net response: HTTP **202**, `timed_out=false`, body `{"ok":true,"accepted":true}`.
+- Supabase function background log at 16:05:02 UTC: `enqueued=0, claimed=0, sent=0, failed=0, cancelled=0, unresolved=0, providersConfigured=false`.
+- The Cron job is still active every five minutes. Historical Cron run status query reported 362 successful runs at the 16:04 UTC check.
+- Worker is ACTIVE version 7. The latest post-test database query still shows zero notification preferences, deliveries, push subscriptions and temporary test users.
+
+The exact current PR documentation head `802dd03a89f3ef291666703d0a7583db02ad1b2e` has Automotive AI quality gate #612 **success**. Its log confirms 154 Node tests, 151 passed, 0 failed, 3 skipped; the Python regression suite passed; the three live NHTSA smoke tests passed; notification state-machine and opt-out contract tests passed. Platform Preview #575 was still running its dataset/test stage at 16:07 UTC; no new Preview release is claimed.
+
+The latest application-code head `a6e057cce8664d94fd85d66a53c97944d13eb092` also has Backend PostgreSQL integration #257 **success** and Android APK #746 **success**. The subsequent commits through `802dd03` are documentation/checkpoint-only; no additional application source changes were made after the tested application head.
+
+PR #12 remains open and unmerged. The feature branch was 532 commits ahead and 37 behind `main` at this documentation head; no merge, rebase or history rewrite was performed.
+
+**External provider gate remains closed:** no Resend/VAPID secrets or real app HTTPS origin are configured. The Worker is healthy and the scheduler/background task are operating, but no real notification was sent. The owner must choose a verified sending domain and support contact, configure the provider secrets in Supabase, host the PWA at an HTTPS origin, and complete a real opt-in delivery test before production notification delivery can be enabled.
