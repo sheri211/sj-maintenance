@@ -1,9 +1,6 @@
 # SJ Maintenance reminder notifications
 
-> **Current verified deployment — 2027-01-01:** Migration 012 and opt-out migration 013 are applied. `sj-reminder-worker` is ACTIVE at version 6; its five-minute cron job and background execution are operational. Notification consent is checked on database claim and again immediately before provider dispatch. Consent withdrawal triggers cancel unsent queued/processing deliveries. Revoking one Push device preserves delivery while another active subscription exists; revoking the last active device cancels queued Push. The rollback-safe live database integration test passed all these transitions and left no test data. **Real email and Push remain disabled because Resend/VAPID provider secrets are not configured.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for detailed evidence.
-
-> **Verified deployment snapshot — 2027-01-01:** Migration 012 is applied; the five-minute cron job is active; `sj-reminder-worker` is ACTIVE at version 5. The scheduler has recorded successful HTTP 200 invocations, but the current worker response is `providersConfigured=false`. There are no user notification preferences, delivery rows or push subscriptions yet. A rollback-safe database test verified idempotent enqueueing and left no test rows. **No real email or push has been sent.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for exact verification details.
-
+> **Current verified deployment — 2027-01-01:** Migrations 012, 013 and 014 are applied. `sj-reminder-worker` is ACTIVE at version 7; its five-minute cron job and background execution are operational. The database cancels queued/processing deliveries on consent withdrawal and last-device Push revocation, while provider-accepted in-flight deliveries are reconciled to `sent` rather than falsely recorded as cancelled. The current consent, retry, multi-device and in-flight state-machine tests passed against the live Supabase database with rollback. **Real email and Push remain disabled because Resend/VAPID provider secrets are not configured.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for detailed evidence.
 
 ## Architecture
 
@@ -62,6 +59,10 @@ VAPID public/private keys are generated on first public-config request. The priv
 The worker accepts push endpoints only from the explicit supported provider host list (FCM, Mozilla, Apple and Windows Push Service) over HTTPS on the default port. Local/private IP targets, arbitrary HTTPS hosts, URL credentials, fragments and non-default ports are rejected before storing a subscription. This prevents an authenticated client from turning the server-side push sender into an arbitrary outbound HTTP client.
 
 A subscription endpoint is never reassigned through an upsert. Existing subscriptions can only be refreshed by the account that already owns the endpoint. A concurrent insert conflict is returned as a retryable conflict rather than overwriting another account's ownership.
+
+## In-flight provider requests
+
+An external provider request that has already been accepted cannot be recalled. Migration 014 makes this state explicit: if a user withdraws consent while a provider request is already in flight and the provider subsequently confirms acceptance, the completion RPC records the delivery as `sent`. If the provider does not accept the request, the opted-out row remains cancelled and is not retried. The worker only increments `sent` after the database confirms the completion transition; if it cannot confirm either completion or failure, it reports an `unresolved` count for operator review rather than claiming success.
 
 ## Consent withdrawal and queued deliveries
 
