@@ -33,7 +33,24 @@ export function normalizePushSubscription(value) {
   const endpoint = String(value.endpoint || "");
   let parsed;
   try { parsed = new URL(endpoint); } catch { throw new Error("invalid_endpoint"); }
-  if (parsed.protocol !== "https:" || endpoint.length > 2048) throw new Error("invalid_endpoint");
+  const host = parsed.hostname.toLowerCase().replace(/\\.$/, "");
+  const allowedHosts = new Set([
+    "fcm.googleapis.com",
+    "updates.push.services.mozilla.com",
+    "push.services.mozilla.com",
+    "web.push.apple.com",
+    "notify.windows.com",
+    "wns.windows.com"
+  ]);
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.port !== "" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.hash !== "" ||
+    endpoint.length > 2048 ||
+    !allowedHosts.has(host)
+  ) throw new Error("invalid_endpoint");
   const p256dh = String(value.keys?.p256dh || "");
   const auth = String(value.keys?.auth || "");
   if (!/^[A-Za-z0-9_-]{40,200}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,100}$/.test(auth)) {
@@ -44,6 +61,11 @@ export function normalizePushSubscription(value) {
     throw new Error("invalid_expiration");
   }
   return { endpoint, p256dh, auth_secret: auth, expiration_time: expirationTime };
+}
+
+export function pushSubscriptionOwnerAction(existingRows, userId) {
+  if (!Array.isArray(existingRows) || existingRows.length === 0) return "insert";
+  return existingRows[0]?.user_id === userId ? "update" : "conflict";
 }
 
 export function retryableHttpStatus(status) {
