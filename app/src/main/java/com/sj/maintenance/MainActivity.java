@@ -944,9 +944,9 @@ public class MainActivity extends Activity {
                     }
 
                     @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-                        if (!isCurrentBleGatt(gatt, activeSessionId)
+                        if (!claimCurrentBleGatt(gatt, activeSessionId)
                                 || !callbackName.equals(bleGattCallbackName)) {
-                            try { if (!isCurrentBleGatt(gatt, activeSessionId)) gatt.close(); } catch (Exception ignored) {}
+                            try { if (!claimCurrentBleGatt(gatt, activeSessionId)) gatt.close(); } catch (Exception ignored) {}
                             return;
                         }
                         if (status != BluetoothGatt.GATT_SUCCESS) {
