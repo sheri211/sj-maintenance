@@ -13,7 +13,7 @@ export function buildReminderEmail(item) {
     item?.payload?.date_due ? (fa ? "موعد زمانی فرا رسیده است." : "The scheduled date has been reached.") : "",
     item?.payload?.km_due ? (fa ? "آستانه کیلومتر طی شده است." : "The odometer threshold has been reached.") : ""
   ].filter(Boolean);
-  const subjectTitle = title.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 140) || (fa ? "یادآور سرویس خودرو" : "Vehicle maintenance reminder");
+  const subjectTitle = [...title].map((char) => { const code = char.charCodeAt(0); return code < 32 || code === 127 ? " " : char; }).join("").replace(/ +/g, " ").trim().slice(0, 140) || (fa ? "یادآور سرویس خودرو" : "Vehicle maintenance reminder");
   const subject = fa ? `یادآور سرویس: ${subjectTitle}` : `Maintenance reminder: ${subjectTitle}`;
   const lines = [
     fa ? "یادآور نگهداری خودرو" : "Vehicle maintenance reminder",
