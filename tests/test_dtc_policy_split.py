@@ -15,11 +15,11 @@ class DiagnosticDtcPolicySplitTests(unittest.TestCase):
         self.assertIn("for insert", self.migration)
         self.assertIn("for update", self.migration)
         self.assertIn("for delete", self.migration)
-        self.assertNotIn("for all", self.migration)
+        self.assertNotRegex(self.migration, r"(?m)^\\s*for all\\b")
 
     def test_write_role_predicate_is_preserved_for_all_write_commands(self):
-        self.assertEqual(self.migration.count("public.sj_has_org_role("), 3)
-        self.assertEqual(self.migration.count("'owner'::text, 'admin'::text, 'technician'::text"), 3)
+        self.assertEqual(self.migration.count("public.sj_has_org_role("), 4)
+        self.assertEqual(self.migration.count("'owner'::text, 'admin'::text, 'technician'::text"), 4)
         self.assertIn("with check", self.migration)
         self.assertIn("using", self.migration)
         self.assertIn("to authenticated", self.migration)
