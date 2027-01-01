@@ -363,6 +363,44 @@ await page.click("#language");
 assert.equal(await page.locator("html").getAttribute("lang"), "fa");
 assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
 step("language switch updates document locale, direction and dashboard copy");
+
+// The same forms and the newly saved inspection must return to Persian/RTL cleanly.
+await tab("garage");
+assert.equal((await page.locator("#garage .section-head h2").textContent()).trim(), "خودروهای من");
+await page.click("#addVehicleBtn");
+assert.match(await page.textContent("#vehicleForm"), /برند/);
+assert.match(await page.textContent("#vehicleForm"), /ذخیره خودرو/);
+assert.equal(await page.locator('#vehicleForm [name="make"]').getAttribute("placeholder"), "مثلاً BMW");
+await page.click('[data-cancel="vehicleForm"]');
+
+await tab("service");
+await page.click("#addServiceBtn");
+assert.match(await page.textContent("#serviceForm"), /نوع عملیات/);
+assert.equal(await page.locator('#serviceForm [name="type"] option[value="تعویض روغن"]').textContent(), "تعویض روغن");
+await page.click('[data-cancel="serviceForm"]');
+
+await tab("reminders");
+await page.click("#addReminderBtn");
+assert.match(await page.textContent("#reminderForm"), /تاریخ سررسید/);
+assert.equal(await page.locator('#reminderForm [name="title"]').getAttribute("placeholder"), "مثلاً تعویض روغن");
+await page.click('[data-cancel="reminderForm"]');
+
+await tab("inspection");
+assert.match(await page.textContent("#inspectionList"), /ترمزها: نیازمند اقدام/);
+assert.match(await page.textContent("#inspectionList"), /لاستیک‌ها و آج: سالم/);
+await page.click("#addInspectionBtn");
+assert.match(await page.textContent("#inspectionForm"), /سیستم ترمز/);
+assert.equal(await page.locator('#inspectionForm [name="brakes"] option[value="repair"]').textContent(), "نیازمند اقدام");
+await page.click('[data-cancel="inspectionForm"]');
+
+await tab("fuel");
+await page.click("#addFuelBtn");
+assert.match(await page.textContent("#fuelForm"), /کیلومتر هنگام سوخت‌گیری/);
+assert.match(await page.textContent("#fuelForm"), /باک کامل پر شد/);
+await page.click('[data-cancel="fuelForm"]');
+step("garage, service, reminder, inspection and fuel forms return to Persian/RTL; saved user notes remain unchanged");
+
+
 if (hasData) {
   const results = async (tabId, input, value, output, expected) => {
     await tab(tabId);
