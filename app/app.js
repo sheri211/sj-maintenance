@@ -1304,10 +1304,12 @@ async function cloudAuth(mode){
 
 function notificationSetStatus(message){const el=$("notificationStatus");if(el)el.textContent=message}
 function notificationApiUrl(){const cfg=cloudConfig();if(!cfg.url||!cfg.key||!trimSlash(cfg.url).startsWith("https://"))throw Error("ابتدا اتصال امن Supabase را در بخش حساب تنظیم کن.");return trimSlash(cfg.url)+"/functions/v1/sj-reminder-worker"}
-async function notificationFunctionRequest(action,payload={}){
+async function notificationFunctionRequest(action,payload={},expectedUserId=""){
  const session=await cloudEnsureSession(),cfg=cloudConfig();
+ if(expectedUserId)cloudAssertCurrentAccount(expectedUserId);
  const response=await fetch(notificationApiUrl(),{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify({action,...payload})});
  const raw=await response.text();let body={};try{body=raw?JSON.parse(raw):{}}catch{body={}}
+ if(expectedUserId)cloudAssertCurrentAccount(expectedUserId);
  if(!response.ok)throw Error(body.error||("HTTP "+response.status));
  return body;
 }
@@ -1343,39 +1345,99 @@ async function saveNotificationPreferences(){
  const button=$("saveNotificationPreferences"),emailEnabled=$("notificationEmailEnabled").checked,pushEnabled=$("notificationPushEnabled").checked;
  button.disabled=true;
  try{
-  const session=await cloudEnsureSession();
+  const session=await cloudEnsureSession(),userId=session.user.id;
+  cloudAssertCurrentAccount(userId);
   const authUser=await cloudApiRequest("/auth/v1/user");
+  cloudAssertCurrentAccount(userId);
+  if(authUser.id!==userId)throw Error(language==="fa"?"حساب کاربری در طول عملیات تغییر کرده است. دوباره وارد شوید.":"The signed-in account changed during this operation. Sign in again.");
   if(emailEnabled&&!authUser.email_confirmed_at)throw Error(language==="fa"?"برای فعال‌کردن ایمیل ابتدا نشانی ایمیل حساب را تأیید کن.":"Verify your account email before enabling email alerts.");
-  if(pushEnabled){
-   if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw Error(language==="fa"?"این مرورگر از Web Push پشتیبانی نمی‌کند.":"This browser does not support Web Push.");
-   if(Notification.permission==="denied")throw Error(language==="fa"?"مجوز اعلان در تنظیمات مرورگر مسدود شده است.":"Notifications are blocked in browser settings.");
-   if(Notification.permission!=="granted"){
-    const permission=await Notification.requestPermission();
-    if(permission!=="granted")throw Error(language==="fa"?"مجوز اعلان داده نشد.":"Notification permission was not granted.");
+
+  const preferencePath="/rest/v1/sj_notification_preferences?select=user_id,email_enabled,push_enabled,timezone&user_id=eq."+encodeURIComponent(userId);
+  const existingRows=await cloudApiRequest(preferencePath);
+  cloudAssertCurrentAccount(userId);
+  if(!Array.isArray(existingRows)||existingRows.length>1)throw Error("notification_preferences_response_invalid");
+  const previousPushEnabled=existingRows.length===1&&existingRows[0].push_enabled===true;
+
+  const outcome=await window.SJNotificationFlow.save({
+   pushEnabled,
+   previousPushEnabled,
+   preparePush:async()=>{
+    if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw Error(language==="fa"?"این مرورگر از Web Push پشتیبانی نمی‌کند.":"This browser does not support Web Push.");
+    if(Notification.permission==="denied")throw Error(language==="fa"?"مجوز اعلان در تنظیمات مرورگر مسدود شده است.":"Notifications are blocked in browser settings.");
+    if(Notification.permission!=="granted"){
+     const permission=await Notification.requestPermission();
+     if(permission!=="granted")throw Error(language==="fa"?"مجوز اعلان داده نشد.":"Notification permission was not granted.");
+    }
+    cloudAssertCurrentAccount(userId);
+    const config=await notificationPublicConfig();
+    if(!config.pushEnabled||!config.vapidPublicKey)throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; configure VAPID_SUBJECT in Supabase.");
+    const registration=await navigator.serviceWorker.ready;
+    cloudAssertCurrentAccount(userId);
+    let subscription=await registration.pushManager.getSubscription();
+    const createdHere=!subscription;
+    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:notificationBase64UrlBytes(config.vapidPublicKey)});
+    try{
+     const registered=await notificationFunctionRequest("subscribe",{subscription:subscription.toJSON()},userId);
+     if(registered.subscribed!==true)throw Error("push_subscription_not_confirmed");
+     cloudAssertCurrentAccount(userId);
+    }catch(error){
+     try{await notificationFunctionRequest("unsubscribe",{endpoint:subscription.endpoint},userId)}catch{}
+     if(createdHere){try{await subscription.unsubscribe()}catch{}}
+     throw error;
+    }
+    return {
+     rollback:async()=>{
+      let remoteError=null;
+      try{
+       const result=await notificationFunctionRequest("unsubscribe",{endpoint:subscription.endpoint},userId);
+       if(result.subscribed!==false)throw Error("push_unsubscribe_not_confirmed");
+      }catch(error){remoteError=error}
+      if(createdHere){
+       const unsubscribed=await subscription.unsubscribe();
+       if(unsubscribed===false&&!remoteError)remoteError=Error("browser_push_unsubscribe_failed");
+      }
+      if(remoteError)throw remoteError;
+     }
+    };
+   },
+   persistPreferences:async()=>{
+    cloudAssertCurrentAccount(userId);
+    const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
+    const savedRows=await cloudApiRequest("/rest/v1/sj_notification_preferences?on_conflict=user_id",{
+     method:"POST",
+     headers:{Prefer:"resolution=merge-duplicates,return=representation"},
+     body:JSON.stringify({user_id:userId,email_enabled:emailEnabled,push_enabled:pushEnabled,timezone,updated_at:new Date().toISOString()})
+    });
+    cloudAssertCurrentAccount(userId);
+    if(!Array.isArray(savedRows)||savedRows.length!==1||savedRows[0].user_id!==userId||
+       savedRows[0].email_enabled!==emailEnabled||savedRows[0].push_enabled!==pushEnabled){
+     throw Error("notification_preferences_save_not_confirmed");
+    }
+    return savedRows[0];
+   },
+   cleanupPush:async()=>{
+    cloudAssertCurrentAccount(userId);
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+    const registration=await navigator.serviceWorker.ready;
+    cloudAssertCurrentAccount(userId);
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription)return;
+    const result=await notificationFunctionRequest("unsubscribe",{endpoint:subscription.endpoint},userId);
+    if(result.subscribed!==false)throw Error("push_unsubscribe_not_confirmed");
+    const unsubscribed=await subscription.unsubscribe();
+    if(unsubscribed===false)throw Error("browser_push_unsubscribe_failed");
    }
-   const config=await notificationPublicConfig();
-   if(!config.pushEnabled)throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; set VAPID_SUBJECT in Supabase.");
-   const registration=await navigator.serviceWorker.ready;
-   let subscription=await registration.pushManager.getSubscription();
-   if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:notificationBase64UrlBytes(config.vapidPublicKey)});
-   await notificationFunctionRequest("subscribe",{subscription:subscription.toJSON()});
-  }else if("serviceWorker" in navigator){
-   const registration=await navigator.serviceWorker.ready;
-   const subscription=await registration.pushManager?.getSubscription();
-   if(subscription){
-    await notificationFunctionRequest("unsubscribe",{endpoint:subscription.endpoint});
-    await subscription.unsubscribe();
-   }
-  }
-  const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";
-  await cloudApiRequest("/rest/v1/sj_notification_preferences?on_conflict=user_id",{
-   method:"POST",
-   headers:{Prefer:"resolution=merge-duplicates,return=representation"},
-   body:JSON.stringify({user_id:session.user.id,email_enabled:emailEnabled,push_enabled:pushEnabled,timezone,updated_at:new Date().toISOString()})
   });
-  notificationSetStatus(language==="fa"?"تنظیمات ذخیره شد. ایمیل فقط پس از پیکربندی Resend و اعلان Push فقط روی مرورگرهای پشتیبانی‌شده ارسال می‌شود.":"Settings saved. Email requires Resend configuration; push works only on supported browsers.");
- }catch(error){notificationSetStatus((language==="fa"?"ذخیره تنظیمات ناموفق بود: ":"Could not save notification settings: ")+error.message)}
- finally{button.disabled=false}
+
+  if(outcome.cleanupPending){
+   notificationSetStatus(language==="fa"?"تنظیمات خاموش‌سازی در حساب ذخیره شد، اما پاک‌سازی اشتراک این دستگاه کامل نشد. اتصال اینترنت و حساب را بررسی و دوباره خاموش‌سازی را ذخیره کن.":"Settings were saved with push disabled, but this device's subscription cleanup is pending. Check connectivity and retry.");
+  }else{
+   notificationSetStatus(language==="fa"?"تنظیمات اعلان در حساب ذخیره و تأیید شد. ایمیل به پیکربندی Resend و Push به VAPID و مرورگر پشتیبانی‌شده نیاز دارد.":"Notification preferences were saved and verified. Email still requires Resend configuration; push requires VAPID and a supported browser.");
+  }
+ }catch(error){
+  const cleanupNote=error&&error.rollbackError?(language==="fa"?" (پاک‌سازی اشتراک قبلی هم کامل نشد؛ اعلان سمت سرور تا زمان ذخیره ترجیح خاموش می‌ماند.)":" (Subscription rollback also needs retry; server delivery remains disabled until the preference is saved.)"):"";
+  notificationSetStatus((language==="fa"?"ذخیره تنظیمات ناموفق بود: ":"Could not save notification settings: ")+error.message+cleanupNote);
+ }finally{button.disabled=false}
 }
 $("saveNotificationPreferences").addEventListener("click",saveNotificationPreferences);
 
