@@ -1,0 +1,88 @@
+# SJ Maintenance — Execution Checkpoint (2027-01-01)
+
+**Repository:** https://github.com/sheri211/sj-maintenance  
+**Working branch:** `feature/automotive-ai-core`  
+**Verified branch head before this checkpoint:** `7df96a6d69bedff8837b70aed366caaf098572db`  
+**PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) — open, not merged  
+**Latest preview created from that head:** [preview-508](https://github.com/sheri211/sj-maintenance/releases/tag/preview-508)
+
+This checkpoint records remote GitHub evidence observed on 2027-01-01. It does not certify production readiness, physical vehicle compatibility, licensed OEM coverage or owner-controlled signing.
+
+## 1. Exact-head CI evidence
+
+All three push workflows associated with `7df96a6d69bedff8837b70aed366caaf098572db` completed successfully:
+
+- [Automotive AI quality gate #545](https://github.com/sheri211/sj-maintenance/actions/runs/53122815622) — success.
+- [Android APK #719](https://github.com/sheri211/sj-maintenance/actions/runs/53122815579) — success.
+- [Platform preview #508](https://github.com/sheri211/sj-maintenance/actions/runs/53122815709) — success; all seven jobs succeeded: common tests, macOS desktop, iOS, Android, Windows desktop, Linux desktop and publication.
+
+The Platform Preview workflow downloaded six release artifact groups, verified their downloaded SHA-256 digests against the uploaded artifact digests, generated `SHA256SUMS.txt`, and published the GitHub pre-release `preview-508`.
+
+No exact-head CodeQL or Dependency Review success is claimed in this checkpoint. The three successful workflows above are the evidence actually retrieved for this SHA.
+
+## 2. Preview 508 distribution facts
+
+Release: https://github.com/sheri211/sj-maintenance/releases/tag/preview-508
+
+The publication workflow produced six platform artifact groups: Windows, Linux, macOS, Android, iOS and Web/PWA. It also uploaded an iOS simulator screenshot and UI visual-QA evidence as workflow artifacts.
+
+Verified limitations from the build logs:
+
+- **Android:** APK signature verification succeeded, but `STABLE_SIGNING=false`. The signer is `Android Debug`, not an owner-controlled persistent release identity. Certificate SHA-256: `3b8458389e8cbfcb6e7b5de23a27b3725c50f3e53ad6608874b83498c6819ab6`. Do not assume this APK can update an installation signed with another key.
+- **Windows:** packaging succeeded; the log explicitly says no code-signing certificate was configured and signing was skipped.
+- **macOS:** DMG packaging succeeded; notarization was skipped because notarization options/credentials could not be generated.
+- **iOS:** an IPA and simulator screenshot were produced, but the IPA remains unsigned and is not App Store/TestFlight-ready.
+- **Linux:** DEB/AppImage packaging succeeded. Package creation is not a substitute for independent installation testing on target distributions.
+- **Web:** the PWA package was produced; installable PWA deployment requires HTTPS hosting.
+
+The release is a **pre-release**, not a stable or commercially signed production release. Verify downloaded assets using the release's published `SHA256SUMS.txt`.
+
+## 3. Pull-request divergence and change control
+
+PR #12 is still open and unmerged. GitHub reports it as not mergeable.
+
+A commit comparison against `main` reports:
+
+- Feature branch ahead by **465 commits**.
+- Feature branch behind by **37 commits**.
+- The branches are **diverged**, not a simple fast-forward.
+- At least 15 paths are changed on both sides, including `AGENTS.md`, `app/app.js`, `app/index.html`, `app/styles.css`, `app/sj-data.js`, the PWA workflow, UI standards/skills and E2E tests.
+
+No merge, rebase, force-push, reset or overwrite was performed. Because shared application and workflow files changed on both sides, branch reconciliation requires a deliberate file-by-file integration plan and fresh regression tests. CI success on the feature head does not remove this integration risk.
+
+## 4. Automotive and platform capability boundaries
+
+The feature branch contains multi-vehicle identity logic, generic read-only Android OBD-II support, PID capability discovery, Smart Vehicle Access source validation, BLE discovery and bounded GATT service/characteristic inspection.
+
+Important boundaries remain:
+
+- Bluetooth head units do not automatically expose ECU odometer or diagnostic data.
+- BLE currently provides discovery/GATT topology inspection and a gated UART profile assessment; it is **not** a working BLE OBD data transport. No generic characteristic writes, notifications or ECU commands are claimed.
+- Generic ELM327/OBD-II does not establish full ABS/SRS/TCM/BCM or manufacturer-specific UDS coverage.
+- VIN and odometer availability depends on the vehicle ECU and supported diagnostic data. GPS is not treated as an odometer.
+- CI fixtures and simulator tests are not physical vehicle/adapter validation.
+
+## 5. Cloud, notifications and commercial gates
+
+Repository code includes Supabase schema/functions and notification/invitation flows, but this checkpoint does not claim that the production user journey is fully operational. The following require separate verification:
+
+- Connect the app to the owner-controlled Supabase project and verify real sign-up/login, RLS isolation and two-device sync/restore.
+- Configure Resend and the required Supabase Edge Function secrets in the deployment secret manager; send and verify a real invitation email.
+- Verify scheduled maintenance notification delivery end-to-end on real devices and email accounts.
+- Validate tenant isolation for real multi-user workshops.
+- Configure permanent Android signing, Apple distribution signing/provisioning, Windows code signing and macOS notarization if commercial distribution is intended.
+- Obtain appropriate licenses and validate exact vehicle applicability for commercial/OEM repair data.
+- Complete independent security, privacy, licensing and backup-recovery reviews.
+
+Never put passwords, private keys, signing keystores, service-role credentials or provider API keys in chat or source control.
+
+## 6. Next engineering sequence
+
+1. Reconcile the 37 main-side commits without destructive history rewriting; explicitly resolve the overlapping paths and preserve feature-only work.
+2. Run the complete test matrix again on the reconciled branch, including Chromium E2E, PWA packaging, Android, desktop platform builds, PostgreSQL integration and CodeQL.
+3. Inspect Preview 508 artifacts and the published checksum manifest; perform owner-device installation tests only after taking a backup and checking signing identity.
+4. Complete BLE transport only against a documented, verified adapter profile and physical hardware; do not guess characteristic commands.
+5. Complete real Supabase Auth/sync and notification/email deployment tests using owner-controlled secrets.
+6. Update the capability matrix and release gates only when corresponding evidence exists.
+
+**Completion status:** automated CI and Preview 508 publication are successful. Product Definition of Done remains **not complete**. PR #12 must remain unmerged until the owner authorizes merge and the branch-divergence risks are resolved.
