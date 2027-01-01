@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
     private volatile String bleGattCallbackName;
     private volatile Runnable bleGattTimeout;
     private volatile boolean bleGattCompletionSent = false;
+    private volatile long bleGattSessionId = 0L;
     private static final long BLE_GATT_CONNECT_TIMEOUT_MS = 15000L;
     private static final int REQUEST_SAVE_JSON_BACKUP = 741;
     private static final int REQUEST_OPEN_APP_FILE = 742;
@@ -850,8 +851,13 @@ public class MainActivity extends Activity {
     }
 
 
-    private synchronized void finishBleGatt(String callbackName, JSONObject payload, boolean closeConnection) {
-        if (callbackName == null || !callbackName.equals(bleGattCallbackName) || bleGattCompletionSent) return;
+    private synchronized boolean isCurrentBleGatt(BluetoothGatt gatt, long sessionId) {
+        return gatt != null && sessionId == bleGattSessionId && gatt == bleGatt;
+    }
+
+    private synchronized void finishBleGatt(long sessionId, String callbackName, JSONObject payload, boolean closeConnection) {
+        if (sessionId != bleGattSessionId || callbackName == null
+                || !callbackName.equals(bleGattCallbackName) || bleGattCompletionSent) return;
         bleGattCompletionSent = true;
         bleGattCallbackName = null;
         if (bleGattTimeout != null) {
@@ -877,6 +883,7 @@ public class MainActivity extends Activity {
 
     private void connectBleGatt(String address, String callbackName) {
         runOnUiThread(() -> {
+            long sessionId = -1L;
             try {
                 if (!hasBluetoothConnectPermission()) {
                     if (Build.VERSION.SDK_INT >= 31) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 413);
@@ -890,35 +897,60 @@ public class MainActivity extends Activity {
                 BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                 if (adapter == null || !adapter.isEnabled()) throw new Exception("Bluetooth گوشی در دسترس یا روشن نیست.");
                 BluetoothDevice device = adapter.getRemoteDevice(address);
-                BluetoothGatt previous = bleGatt;
-                bleGatt = null;
+
+                BluetoothGatt previous;
+                synchronized (this) {
+                    previous = bleGatt;
+                    bleGatt = null;
+                    sessionId = ++bleGattSessionId;
+                    bleGattCompletionSent = false;
+                    bleGattCallbackName = callbackName;
+                    if (bleGattTimeout != null) {
+                        mainHandler.removeCallbacks(bleGattTimeout);
+                        bleGattTimeout = null;
+                    }
+                }
                 if (previous != null) try { previous.disconnect(); previous.close(); } catch (Exception ignored) {}
-                if (bleGattTimeout != null) mainHandler.removeCallbacks(bleGattTimeout);
-                bleGattCompletionSent = false;
-                bleGattCallbackName = callbackName;
+                final long activeSessionId = sessionId;
+
                 BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
                     @Override public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+                        if (!isCurrentBleGatt(gatt, activeSessionId)) {
+                            try { gatt.close(); } catch (Exception ignored) {}
+                            return;
+                        }
                         if (status != BluetoothGatt.GATT_SUCCESS) {
-                            finishBleGatt(callbackName, bleGattError("اتصال GATT ناموفق بود؛ status=" + status), true);
+                            finishBleGatt(activeSessionId, callbackName,
+                                    bleGattError("اتصال GATT ناموفق بود؛ status=" + status), true);
                             return;
                         }
                         if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
                             boolean started = false;
                             try { started = gatt.discoverServices(); } catch (SecurityException ignored) {}
-                            if (!started) finishBleGatt(callbackName, bleGattError("شروع کشف سرویس‌های GATT ناموفق بود."), true);
+                            if (!started) finishBleGatt(activeSessionId, callbackName,
+                                    bleGattError("شروع کشف سرویس‌های GATT ناموفق بود."), true);
                         } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
                             if (callbackName.equals(bleGattCallbackName)) {
-                                finishBleGatt(callbackName, bleGattError("دستگاه BLE اتصال را قطع کرد."), true);
+                                finishBleGatt(activeSessionId, callbackName,
+                                        bleGattError("دستگاه BLE اتصال را قطع کرد."), true);
                             } else {
-                                if (bleGatt == gatt) bleGatt = null;
+                                synchronized (MainActivity.this) {
+                                    if (activeSessionId == bleGattSessionId && bleGatt == gatt) bleGatt = null;
+                                }
                                 try { gatt.close(); } catch (Exception ignored) {}
                             }
                         }
                     }
 
                     @Override public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+                        if (!isCurrentBleGatt(gatt, activeSessionId)
+                                || !callbackName.equals(bleGattCallbackName)) {
+                            try { if (!isCurrentBleGatt(gatt, activeSessionId)) gatt.close(); } catch (Exception ignored) {}
+                            return;
+                        }
                         if (status != BluetoothGatt.GATT_SUCCESS) {
-                            finishBleGatt(callbackName, bleGattError("خواندن فهرست سرویس‌های GATT ناموفق بود؛ status=" + status), true);
+                            finishBleGatt(activeSessionId, callbackName,
+                                    bleGattError("خواندن فهرست سرویس‌های GATT ناموفق بود؛ status=" + status), true);
                             return;
                         }
                         JSONObject result = new JSONObject();
@@ -958,29 +990,63 @@ public class MainActivity extends Activity {
                         } catch (Exception e) {
                             result = bleGattError("ساخت گزارش سرویس‌های GATT ناموفق بود.");
                         }
-                        finishBleGatt(callbackName, result, false);
+                        finishBleGatt(activeSessionId, callbackName, result, false);
                     }
                 };
+
                 BluetoothGatt connected = device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
-                if (connected == null) throw new Exception("Android نتوانست اتصال GATT را آغاز کند.");
-                bleGatt = connected;
-                bleGattTimeout = () -> finishBleGatt(callbackName, bleGattError("مهلت ۱۵ ثانیه‌ای اتصال/کشف GATT تمام شد."), true);
-                mainHandler.postDelayed(bleGattTimeout, BLE_GATT_CONNECT_TIMEOUT_MS);
+                if (connected == null) {
+                    finishBleGatt(activeSessionId, callbackName,
+                            bleGattError("Android نتوانست اتصال GATT را آغاز کند."), true);
+                    return;
+                }
+                synchronized (this) {
+                    if (activeSessionId == bleGattSessionId && callbackName.equals(bleGattCallbackName)) {
+                        bleGatt = connected;
+                    } else {
+                        try { connected.close(); } catch (Exception ignored) {}
+                        return;
+                    }
+                }
+                Runnable timeout = () -> finishBleGatt(activeSessionId, callbackName,
+                        bleGattError("مهلت ۱۵ ثانیه‌ای اتصال/کشف GATT تمام شد."), true);
+                synchronized (this) {
+                    if (activeSessionId == bleGattSessionId && callbackName.equals(bleGattCallbackName)) {
+                        bleGattTimeout = timeout;
+                        mainHandler.postDelayed(timeout, BLE_GATT_CONNECT_TIMEOUT_MS);
+                    }
+                }
             } catch (Exception e) {
-                callback(callbackName, bleGattError(e.getMessage() == null ? "اتصال BLE ناموفق بود." : e.getMessage()));
+                if (sessionId >= 0L) {
+                    finishBleGatt(sessionId, callbackName,
+                            bleGattError(e.getMessage() == null ? "اتصال BLE ناموفق بود." : e.getMessage()), true);
+                } else {
+                    callback(callbackName, bleGattError(e.getMessage() == null ? "اتصال BLE ناموفق بود." : e.getMessage()));
+                }
             }
         });
     }
 
     private void disconnectBleGatt() {
-        BluetoothGatt current = bleGatt;
-        bleGatt = null;
-        if (bleGattTimeout != null) {
-            mainHandler.removeCallbacks(bleGattTimeout);
-            bleGattTimeout = null;
+        BluetoothGatt current;
+        String pending;
+        long sessionId;
+        synchronized (this) {
+            current = bleGatt;
+            bleGatt = null;
+            pending = bleGattCallbackName;
+            sessionId = bleGattSessionId;
+            bleGattSessionId++;
+            if (bleGattTimeout != null) {
+                mainHandler.removeCallbacks(bleGattTimeout);
+                bleGattTimeout = null;
+            }
         }
-        String pending = bleGattCallbackName;
-        if (pending != null) finishBleGatt(pending, bleGattError("اتصال BLE توسط کاربر قطع شد."), false);
+        if (pending != null) {
+            JSONObject result = bleGattError("اتصال BLE توسط کاربر قطع شد.");
+            resultPut(result, "cancelled", true);
+            callback(pending, result);
+        }
         if (current != null) try { current.disconnect(); current.close(); } catch (Exception ignored) {}
     }
 
@@ -1452,6 +1518,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
     @Override protected void onDestroy() {
         stopBleScanInternal();
+        disconnectBleGatt();
         try { if(obdSocket!=null)obdSocket.close(); } catch(Exception ignored){}
         if (pendingFileChooserCallback != null) {
             pendingFileChooserCallback.onReceiveValue(null);
