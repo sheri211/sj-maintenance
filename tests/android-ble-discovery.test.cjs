@@ -37,7 +37,9 @@ test("BLE scan can connect for bounded GATT service inspection without enabling 
  assert.match(java,/sessionId\s*!=\s*bleGattSessionId/);
  assert.match(java,/isCurrentBleGatt\(gatt, activeSessionId\)/);
  assert.match(java,/resultPut\(result, "cancelled", true\)/);
+ assert.match(java,/bleGattCallbackName = null;\s*bleGattCompletionSent = true;\s*bleGattSessionId\+\+/);
  assert.match(java,/stopBleScanInternal\(\);\s*disconnectBleGatt\(\);/);
+ assert.match(java,/stopBleScanInternal\(\);\s*bleScanCallbackName = null;/);
  assert.doesNotMatch(java,/finishBleGatt\(callbackName, bleGattError/);
  assert.doesNotMatch(java,/writeCharacteristic\s*\(/);
  assert.doesNotMatch(java,/setCharacteristicNotification\s*\(/);
