@@ -1,5 +1,7 @@
 # SJ Maintenance reminder notifications
 
+> **Current verified deployment — 2027-01-01:** Migration 012 and opt-out migration 013 are applied. `sj-reminder-worker` is ACTIVE at version 6; its five-minute cron job and background execution are operational. Notification consent is checked on database claim and again immediately before provider dispatch. Consent withdrawal triggers cancel unsent queued/processing deliveries. Revoking one Push device preserves delivery while another active subscription exists; revoking the last active device cancels queued Push. The rollback-safe live database integration test passed all these transitions and left no test data. **Real email and Push remain disabled because Resend/VAPID provider secrets are not configured.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for detailed evidence.
+
 > **Verified deployment snapshot — 2027-01-01:** Migration 012 is applied; the five-minute cron job is active; `sj-reminder-worker` is ACTIVE at version 5. The scheduler has recorded successful HTTP 200 invocations, but the current worker response is `providersConfigured=false`. There are no user notification preferences, delivery rows or push subscriptions yet. A rollback-safe database test verified idempotent enqueueing and left no test rows. **No real email or push has been sent.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for exact verification details.
 
 
@@ -60,6 +62,17 @@ VAPID public/private keys are generated on first public-config request. The priv
 The worker accepts push endpoints only from the explicit supported provider host list (FCM, Mozilla, Apple and Windows Push Service) over HTTPS on the default port. Local/private IP targets, arbitrary HTTPS hosts, URL credentials, fragments and non-default ports are rejected before storing a subscription. This prevents an authenticated client from turning the server-side push sender into an arbitrary outbound HTTP client.
 
 A subscription endpoint is never reassigned through an upsert. Existing subscriptions can only be refreshed by the account that already owns the endpoint. A concurrent insert conflict is returned as a retryable conflict rather than overwriting another account's ownership.
+
+## Consent withdrawal and queued deliveries
+
+The database enforces opt-out at multiple points:
+- Updating `email_enabled` or `push_enabled` from true to false cancels that channel's queued and processing deliveries in the same database transaction. Deleting the preference row cancels both channels.
+- Revoking/deleting one browser Push subscription only cancels queued Push if no other active subscription for that account remains.
+- The scheduled worker runs a cancellation sweep even when providers are not configured, before it returns its no-provider status.
+- The queue-claim RPC rechecks the current consent state, confirmed matching email, and active Push subscription.
+- Immediately before contacting Resend or a Push provider, the worker performs one more eligibility check. A delivery already accepted by an external provider cannot be recalled; the application prevents future queued sends and records terminal cancellation for unsent work.
+
+These rules were verified against the live Supabase project using a transaction that rolls back all temporary users/subscriptions/deliveries. It covers multiple active Push devices, last-device revocation, opt-out before and after claim, re-consent without revival, retry and terminal failure.
 
 ## Browser support and limitations
 
