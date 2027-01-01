@@ -59,6 +59,19 @@ test("disabling push persists the disabled preference before cleaning up the dev
   assert.equal(result.cleanupPending, false);
 });
 
+test("saving other preferences while push is already off does not require device cleanup", async () => {
+  const calls = [];
+  const result = await loadFlow().save({
+    pushEnabled: false,
+    previousPushEnabled: false,
+    persistPreferences: async () => { calls.push("persist"); return { push_enabled: false }; },
+    cleanupPush: async () => calls.push("cleanup-device"),
+  });
+  assert.deepEqual(calls, ["persist"]);
+  assert.equal(result.saved, true);
+  assert.equal(result.cleanupPending, false);
+});
+
 test("device cleanup failure is reported separately after the disabled preference is saved", async () => {
   const result = await loadFlow().save({
     pushEnabled: false,
