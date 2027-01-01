@@ -1,5 +1,8 @@
 # SJ Maintenance reminder notifications
 
+> **Verified deployment snapshot — 2027-01-01:** Migration 012 is applied; the five-minute cron job is active; `sj-reminder-worker` is ACTIVE at version 4. The scheduler has recorded successful HTTP 200 invocations, but the current worker response is `providersConfigured=false`. There are no user notification preferences, delivery rows or push subscriptions yet. A rollback-safe database test verified idempotent enqueueing and left no test rows. **No real email or push has been sent.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for exact verification details.
+
+
 ## Architecture
 
 The current app syncs its core data as a per-user JSON backup in `public.sj_user_backups`. The notification scanner reads that same backup, so reminders created in the current UI are eligible without pretending that the separate normalized workshop tables are already synchronized.
