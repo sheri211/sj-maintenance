@@ -1,5 +1,8 @@
 # SJ Maintenance — Project Status
 
+> **Current verified checkpoint — 2027-01-01:** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md). Preview 508 was published from feature head `7df96a6d69bedff8837b70aed366caaf098572db`; Automotive AI quality gate #545, Android APK #719 and all seven Platform Preview #508 jobs passed. PR #12 remains open/unmerged. The feature branch is 465 commits ahead and 37 behind `main`, with overlapping changes in shared app/workflow/UI/test paths. Do not use the historical Preview 187 notes below as the current release status.
+
+
 **Last updated:** 2026-12-29  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Default branch:** `main`  
