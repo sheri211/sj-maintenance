@@ -239,6 +239,51 @@ assert.match(await page.textContent("#insights"), /overdue/i, "dashboard insight
 assert.match(await page.locator("#dashboard .metrics").textContent(), /Registered vehicles/);
 assert.match(await page.textContent("#recent"), /Oil change/);
 assert.match(await page.textContent("#dbState"), /Vehicle generation\/engine database|Database ready/);
+
+// The workshop is a full customer-facing workflow and must follow the selected UI language.
+await tab("workshop");
+assert.equal((await page.locator('#wsTabs [data-ws="orders"]').textContent()).trim(), "Work orders");
+assert.equal((await page.locator("#wsTabs").evaluate(el => el.previousElementSibling?.textContent.trim())).replace(/\s+/g, " "), "Workshop management");
+assert.match(await page.textContent("#wsBody"), /Open or unpaid/);
+assert.match(await page.textContent("#wsBody"), /Received/);
+
+await page.click('[data-ws="customers"]');
+assert.equal((await page.locator('#wsTabs [data-ws="customers"]').textContent()).trim(), "Customers");
+await page.click('[data-ws-act="new"]');
+assert.match(await page.textContent("#wsBody"), /Name/);
+assert.match(await page.textContent("#wsBody"), /Phone/);
+assert.match(await page.textContent("#wsBody"), /Save customer/);
+await page.click('[data-ws-act="cancel"]');
+
+await page.click('[data-ws="parts"]');
+assert.equal((await page.locator('#wsTabs [data-ws="parts"]').textContent()).trim(), "Parts inventory");
+await page.click('[data-ws-act="new"]');
+assert.match(await page.textContent("#wsBody"), /Part name/);
+assert.match(await page.textContent("#wsBody"), /Minimum stock/);
+assert.match(await page.textContent("#wsBody"), /Purchase price/);
+assert.match(await page.textContent("#wsBody"), /Save part/);
+await page.click('[data-ws-act="cancel"]');
+
+await page.click('[data-ws="reports"]');
+assert.equal((await page.locator('#wsTabs [data-ws="reports"]').textContent()).trim(), "Financial reports");
+assert.match(await page.textContent("#wsBody"), /Total sales/);
+assert.match(await page.textContent("#wsBody"), /Payments received/);
+assert.match(await page.textContent("#wsBody"), /Outstanding balance/);
+assert.match(await page.textContent("#wsBody"), /Gross profit/);
+
+await page.click('[data-ws="orders"]');
+await page.locator('#wsBody [data-ws-act="open"]').first().click();
+assert.match(await page.textContent("#wsBody"), /Description/);
+assert.match(await page.textContent("#wsBody"), /Unit price/);
+assert.match(await page.textContent("#wsBody"), /Add line/);
+assert.match(await page.textContent("#wsBody"), /Save status/);
+await page.locator('#wsBody [data-ws-act="invoice"]').first().click();
+assert.match(await page.textContent(".invoice"), /Invoice #/);
+assert.match(await page.textContent(".invoice"), /Total due:/);
+assert.match(await page.textContent(".invoice"), /Print \/ Save PDF/);
+await page.click('[data-inv="close"]');
+step("workshop navigation, customer/parts forms, financial reports, work-order details and invoice are localized in English");
+
 await page.click("#language");
 assert.equal(await page.locator("html").getAttribute("lang"), "fa");
 assert.equal(await page.locator("html").getAttribute("dir"), "rtl");

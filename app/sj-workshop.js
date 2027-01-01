@@ -1,7 +1,14 @@
 /* Workshop: customers, work orders, parts stock, invoices and money reports. */
 (()=>{
 const num=v=>Math.max(0,Number(v||0));
-const STATUS={received:["پذیرش شده","warn"],in_progress:["در حال تعمیر","warn"],waiting_parts:["منتظر قطعه","bad"],ready:["آماده تحویل","ok"],delivered:["تحویل شده",""]};
+const tx=(fa,en)=>language==="fa"?fa:en;
+const STATUS={
+ received:["پذیرش شده","Received","warn"],
+ in_progress:["در حال تعمیر","In progress","warn"],
+ waiting_parts:["منتظر قطعه","Waiting for parts","bad"],
+ ready:["آماده تحویل","Ready for pickup","ok"],
+ delivered:["تحویل شده","Delivered",""]
+};
 let view="orders",openId="",showForm=false,filter="open";
 
 const total=o=>Math.max(0,(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0)-num(o.discount));
@@ -11,40 +18,40 @@ const vehicle=id=>data.vehicles.find(v=>v.id===id);
 const vName=v=>v?[v.make,v.model,v.plate].filter(Boolean).join(" · "):"—";
 const option=(value,text,selected)=>'<option value="'+esc(value)+'"'+(value===selected?" selected":"")+'>'+esc(text)+'</option>';
 const field=(label,name,attrs="",wide=false)=>'<label'+(wide?' class="wide"':"")+'>'+label+'<input name="'+name+'" '+attrs+'></label>';
-const actions=label=>'<div class="form-actions"><button class="primary" type="submit">'+label+'</button><button class="ghost" type="button" data-ws-act="cancel">لغو</button></div>';
-const toolbar=(label)=>'<div class="form-actions" style="margin-bottom:12px"><button class="primary" type="button" data-ws-act="new">＋ '+label+'</button></div>';
+const actions=label=>'<div class="form-actions"><button class="primary" type="submit">'+label+'</button><button class="ghost" type="button" data-ws-act="cancel">'+tx("لغو","Cancel")+'</button></div>';
+const toolbar=label=>'<div class="form-actions" style="margin-bottom:12px"><button class="primary" type="button" data-ws-act="new">＋ '+label+'</button></div>';
 
 function orderForm(){
- return '<form class="panel form-grid" data-ws-form="order"><label>مشتری<select name="customerId" required>'+option("","انتخاب مشتری")+data.customers.map(c=>option(c.id,c.name)).join("")+'</select></label><label>خودرو<select name="vehicleId" required>'+option("","انتخاب خودرو")+data.vehicles.map(v=>option(v.id,vName(v))).join("")+'</select></label>'+
-  field("کیلومتر هنگام پذیرش","odometer",'type="number" min="0"')+field("مسئول تعمیر","mechanic",'maxlength="80"')+
-  '<label class="wide">ایراد اعلام‌شده و وضعیت ظاهری<textarea name="symptoms" rows="3" maxlength="2000" required></textarea></label>'+actions("ثبت پذیرش")+'</form>';
+ return '<form class="panel form-grid" data-ws-form="order"><label>'+tx("مشتری","Customer")+'<select name="customerId" required>'+option("",tx("انتخاب مشتری","Select customer"))+data.customers.map(c=>option(c.id,c.name)).join("")+'</select></label><label>'+tx("خودرو","Vehicle")+'<select name="vehicleId" required>'+option("",tx("انتخاب خودرو","Select vehicle"))+data.vehicles.map(v=>option(v.id,vName(v))).join("")+'</select></label>'+
+  field(tx("کیلومتر هنگام پذیرش","Odometer at intake"),"odometer",'type="number" min="0"')+field(tx("مسئول تعمیر","Assigned mechanic"),"mechanic",'maxlength="80"')+
+  '<label class="wide">'+tx("ایراد اعلام‌شده و وضعیت ظاهری","Reported issue and visual condition")+'<textarea name="symptoms" rows="3" maxlength="2000" required></textarea></label>'+actions(tx("ثبت پذیرش","Create work order"))+'</form>';
 }
 function ordersView(){
  const rows=data.orders.filter(o=>filter==="all"||o.status!=="delivered"||due(o)>0).slice().sort((a,b)=>num(b.number)-num(a.number));
- return toolbar("پذیرش خودرو")+(showForm?orderForm():"")+
-  '<div class="chips"><button class="chip'+(filter==="open"?" active":"")+'" data-ws-act="filter" data-id="open">باز یا تسویه‌نشده</button><button class="chip'+(filter==="all"?" active":"")+'" data-ws-act="filter" data-id="all">همه</button></div><div class="stack">'+
-  (rows.length?rows.map(orderCard).join(""):empty("دستورکاری نیست. ابتدا مشتری و خودرو را ثبت کن، سپس پذیرش بزن."))+'</div>';
+ return toolbar(tx("پذیرش خودرو","New work order"))+(showForm?orderForm():"")+
+  '<div class="chips"><button class="chip'+(filter==="open"?" active":"")+'" data-ws-act="filter" data-id="open">'+tx("باز یا تسویه‌نشده","Open or unpaid")+'</button><button class="chip'+(filter==="all"?" active":"")+'" data-ws-act="filter" data-id="all">'+tx("همه","All")+'</button></div><div class="stack">'+
+  (rows.length?rows.map(orderCard).join(""):empty(tx("دستورکاری نیست. ابتدا مشتری و خودرو را ثبت کن، سپس پذیرش بزن.","No work orders yet. Add a customer and vehicle, then create a work order.")))+'</div>';
 }
 function orderCard(o){
  const s=STATUS[o.status]||STATUS.received,c=customer(o.customerId);
- let html='<article class="item"><div class="item-head"><h3>#'+esc(o.number)+' · '+esc(c?c.name:"مشتری حذف‌شده")+'</h3><span class="badge '+s[1]+'">'+s[0]+'</span></div><p><bdi>'+esc(vName(vehicle(o.vehicleId)))+'</bdi> · <bdi>'+esc(fmtDate(o.date))+'</bdi></p><p>'+esc(o.symptoms)+'</p><p>جمع: '+money(total(o))+' · مانده: '+money(due(o))+'</p><div class="chips"><button class="ghost" data-ws-act="open" data-id="'+esc(o.id)+'">'+(openId===o.id?"بستن":"جزئیات")+'</button><button class="ghost" data-ws-act="invoice" data-id="'+esc(o.id)+'">فاکتور</button></div>';
+ let html='<article class="item"><div class="item-head"><h3>#'+esc(o.number)+' · '+esc(c?c.name:tx("مشتری حذف‌شده","Deleted customer"))+'</h3><span class="badge '+s[2]+'">'+tx(s[0],s[1])+'</span></div><p><bdi>'+esc(vName(vehicle(o.vehicleId)))+'</bdi> · <bdi>'+esc(fmtDate(o.date))+'</bdi></p><p>'+esc(o.symptoms)+'</p><p>'+tx("جمع:","Total:")+' '+money(total(o))+' · '+tx("مانده:","Balance:")+' '+money(due(o))+'</p><div class="chips"><button class="ghost" data-ws-act="open" data-id="'+esc(o.id)+'">'+(openId===o.id?tx("بستن","Close"):tx("جزئیات","Details"))+'</button><button class="ghost" data-ws-act="invoice" data-id="'+esc(o.id)+'">'+tx("فاکتور","Invoice")+'</button></div>';
  if(openId===o.id){
-  html+='<div class="table-wrap"><table><tr><th>شرح</th><th>تعداد</th><th>فی</th><th>مبلغ</th><th></th></tr>'+(o.lines||[]).map((l,i)=>'<tr><td>'+esc(l.title)+'</td><td>'+money(l.qty)+'</td><td>'+money(l.price)+'</td><td>'+money(num(l.qty)*num(l.price))+'</td><td><button class="danger" data-ws-act="del-line" data-id="'+esc(o.id)+'" data-line="'+i+'">×</button></td></tr>').join("")+'</table></div>'+
-   '<form class="form-grid" data-ws-form="line" data-id="'+esc(o.id)+'"><label class="wide">قطعه از انبار (برای اجرت خالی بگذار)<select name="partId">'+option("","اجرت / خدمت")+data.parts.map(p=>option(p.id,p.name+" (موجودی "+p.stock+")")).join("")+'</select></label>'+field("شرح (برای اجرت)","title",'maxlength="120"')+field("تعداد","qty",'type="number" min="0.1" step="0.1" value="1" required')+field("مبلغ واحد (خالی = قیمت انبار)","price",'type="number" min="0"')+'<div class="form-actions"><button class="ghost" type="submit">افزودن ردیف</button></div></form>'+
-   '<form class="form-grid" data-ws-form="money" data-id="'+esc(o.id)+'"><label>وضعیت<select name="status">'+Object.entries(STATUS).map(([k,v])=>option(k,v[0],o.status)).join("")+'</select></label>'+field("تخفیف","discount",'type="number" min="0" value="'+num(o.discount)+'"')+field("مبلغ دریافت‌شده","paid",'type="number" min="0" value="'+num(o.paid)+'"')+'<div class="form-actions"><button class="primary" type="submit">ذخیره وضعیت</button></div></form>';
+  html+='<div class="table-wrap"><table><tr><th>'+tx("شرح","Description")+'</th><th>'+tx("تعداد","Qty")+'</th><th>'+tx("فی","Unit price")+'</th><th>'+tx("مبلغ","Amount")+'</th><th></th></tr>'+(o.lines||[]).map((l,i)=>'<tr><td>'+esc(l.title)+'</td><td>'+money(l.qty)+'</td><td>'+money(l.price)+'</td><td>'+money(num(l.qty)*num(l.price))+'</td><td><button class="danger" data-ws-act="del-line" data-id="'+esc(o.id)+'" data-line="'+i+'">×</button></td></tr>').join("")+'</table></div>'+
+   '<form class="form-grid" data-ws-form="line" data-id="'+esc(o.id)+'"><label class="wide">'+tx("قطعه از انبار (برای اجرت خالی بگذار)","Inventory part (leave blank for labor/service)")+'<select name="partId">'+option("",tx("اجرت / خدمت","Labor / service"))+data.parts.map(p=>option(p.id,p.name+" ("+tx("موجودی ","stock ")+p.stock+")")).join("")+'</select></label>'+field(tx("شرح (برای اجرت)","Description (for labor/service)"),"title",'maxlength="120"')+field(tx("تعداد","Quantity"),"qty",'type="number" min="0.1" step="0.1" value="1" required')+field(tx("مبلغ واحد (خالی = قیمت انبار)","Unit price (blank = inventory price)"),"price",'type="number" min="0"')+'<div class="form-actions"><button class="ghost" type="submit">'+tx("افزودن ردیف","Add line")+'</button></div></form>'+
+   '<form class="form-grid" data-ws-form="money" data-id="'+esc(o.id)+'"><label>'+tx("وضعیت","Status")+'<select name="status">'+Object.entries(STATUS).map(([k,v])=>option(k,tx(v[0],v[1]),o.status)).join("")+'</select></label>'+field(tx("تخفیف","Discount"),"discount",'type="number" min="0" value="'+num(o.discount)+'"')+field(tx("مبلغ دریافت‌شده","Amount paid"),"paid",'type="number" min="0" value="'+num(o.paid)+'"')+'<div class="form-actions"><button class="primary" type="submit">'+tx("ذخیره وضعیت","Save status")+'</button></div></form>';
  }
  return html+'</article>';
 }
 function customersView(){
- return toolbar("مشتری جدید")+(showForm?'<form class="panel form-grid" data-ws-form="customer">'+field("نام","name",'required maxlength="80"')+field("تلفن","phone",'type="tel" maxlength="20"')+field("یادداشت","notes",'maxlength="300"',true)+actions("ذخیره مشتری")+'</form>':"")+
+ return toolbar(tx("مشتری جدید","New customer"))+(showForm?'<form class="panel form-grid" data-ws-form="customer">'+field(tx("نام","Name"),"name",'required maxlength="80"')+field(tx("تلفن","Phone"),"phone",'type="tel" maxlength="20"')+field(tx("یادداشت","Notes"),"notes",'maxlength="300"',true)+actions(tx("ذخیره مشتری","Save customer"))+'</form>':"")+
   '<div class="cards">'+(data.customers.length?data.customers.map(c=>{
    const orders=data.orders.filter(o=>o.customerId===c.id);
-   return '<article class="item"><div class="item-head"><h3>'+esc(c.name)+'</h3><button class="danger" data-ws-act="del-customer" data-id="'+esc(c.id)+'">حذف</button></div><p>'+esc(c.phone||"بدون تلفن")+'</p><p>خودرو: '+esc(data.vehicles.filter(v=>v.customerId===c.id).map(vName).join("، ")||"—")+'</p><p>مراجعه: '+money(orders.length)+' · بدهی: '+money(orders.reduce((a,o)=>a+due(o),0))+'</p>'+(c.notes?'<p>'+esc(c.notes)+'</p>':"")+'</article>';
-  }).join(""):empty("مشتری ثبت نشده است."))+'</div>';
+   return '<article class="item"><div class="item-head"><h3>'+esc(c.name)+'</h3><button class="danger" data-ws-act="del-customer" data-id="'+esc(c.id)+'">'+tx("حذف","Delete")+'</button></div><p>'+esc(c.phone||tx("بدون تلفن","No phone"))+'</p><p>'+tx("خودرو:","Vehicles:")+' '+esc(data.vehicles.filter(v=>v.customerId===c.id).map(vName).join("، ")||"—")+'</p><p>'+tx("مراجعه:","Visits:")+' '+money(orders.length)+' · '+tx("بدهی:","Outstanding:")+' '+money(orders.reduce((a,o)=>a+due(o),0))+'</p>'+(c.notes?'<p>'+esc(c.notes)+'</p>':"")+'</article>';
+  }).join(""):empty(tx("مشتری ثبت نشده است.","No customers recorded yet.")))+'</div>';
 }
 function partsView(){
- return toolbar("قطعه جدید")+(showForm?'<form class="panel form-grid" data-ws-form="part">'+field("نام قطعه","name",'required maxlength="100"')+field("کد / شماره فنی","code",'maxlength="60"')+field("موجودی","stock",'type="number" min="0" step="0.1" required')+field("حداقل موجودی","min",'type="number" min="0" step="0.1" value="1"')+field("قیمت خرید","buy",'type="number" min="0"')+field("قیمت فروش","sell",'type="number" min="0" required')+actions("ذخیره قطعه")+'</form>':"")+
-  '<div class="cards">'+(data.parts.length?data.parts.map(p=>'<article class="item"><div class="item-head"><h3>'+esc(p.name)+'</h3><button class="danger" data-ws-act="del-part" data-id="'+esc(p.id)+'">حذف</button></div><p>'+esc(p.code||"بدون کد")+' · فروش: '+money(p.sell)+'</p><p><span class="badge '+(num(p.stock)<=num(p.min)?"bad":"ok")+'">موجودی '+money(p.stock)+'</span></p><div class="chips"><button class="ghost" data-ws-act="stock" data-id="'+esc(p.id)+'" data-delta="1">＋۱</button><button class="ghost" data-ws-act="stock" data-id="'+esc(p.id)+'" data-delta="-1">−۱</button></div></article>').join(""):empty("قطعه‌ای در انبار ثبت نشده است."))+'</div>';
+ return toolbar(tx("قطعه جدید","New part"))+(showForm?'<form class="panel form-grid" data-ws-form="part">'+field(tx("نام قطعه","Part name"),"name",'required maxlength="100"')+field(tx("کد / شماره فنی","Part code / number"),"code",'maxlength="60"')+field(tx("موجودی","Stock quantity"),"stock",'type="number" min="0" step="0.1" required')+field(tx("حداقل موجودی","Minimum stock"),"min",'type="number" min="0" step="0.1" value="1"')+field(tx("قیمت خرید","Purchase price"),"buy",'type="number" min="0"')+field(tx("قیمت فروش","Sale price"),"sell",'type="number" min="0" required')+actions(tx("ذخیره قطعه","Save part"))+'</form>':"")+
+  '<div class="cards">'+(data.parts.length?data.parts.map(p=>'<article class="item"><div class="item-head"><h3>'+esc(p.name)+'</h3><button class="danger" data-ws-act="del-part" data-id="'+esc(p.id)+'">'+tx("حذف","Delete")+'</button></div><p>'+esc(p.code||tx("بدون کد","No code"))+' · '+tx("فروش:","Sale price:")+' '+money(p.sell)+'</p><p><span class="badge '+(num(p.stock)<=num(p.min)?"bad":"ok")+'">'+tx("موجودی ","Stock ")+money(p.stock)+'</span></p><div class="chips"><button class="ghost" data-ws-act="stock" data-id="'+esc(p.id)+'" data-delta="1">＋1</button><button class="ghost" data-ws-act="stock" data-id="'+esc(p.id)+'" data-delta="-1">−1</button></div></article>').join(""):empty(tx("قطعه‌ای در انبار ثبت نشده است.","No inventory items recorded yet.")))+'</div>';
 }
 function reportsView(){
  const months=new Map();
@@ -56,17 +63,28 @@ function reportsView(){
   months.set(key,m);
  }
  const sum=f=>data.orders.reduce((a,o)=>a+f(o),0);
- return '<div class="metrics"><article class="metric"><span>فروش کل</span><strong>'+money(sum(total))+'</strong></article><article class="metric"><span>دریافتی</span><strong>'+money(sum(o=>num(o.paid)))+'</strong></article><article class="metric"><span>مطالبات</span><strong>'+money(sum(due))+'</strong></article><article class="metric"><span>دستورکار باز</span><strong>'+money(data.orders.filter(o=>o.status!=="delivered").length)+'</strong></article></div><div class="panel table-wrap"><table><tr><th>ماه</th><th>تعداد</th><th>فروش</th><th>دریافتی</th><th>سود ناخالص</th></tr>'+[...months].reverse().map(([k,m])=>'<tr><td>'+esc(k)+'</td><td>'+money(m.count)+'</td><td>'+money(m.sales)+'</td><td>'+money(m.paid)+'</td><td>'+money(m.sales-m.cost)+'</td></tr>').join("")+'</table><p class="muted">سود ناخالص = فروش منهای قیمت خرید قطعات مصرفی.</p></div>';
+ return '<div class="metrics"><article class="metric"><span>'+tx("فروش کل","Total sales")+'</span><strong>'+money(sum(total))+'</strong></article><article class="metric"><span>'+tx("دریافتی","Payments received")+'</span><strong>'+money(sum(o=>num(o.paid)))+'</strong></article><article class="metric"><span>'+tx("مطالبات","Outstanding balance")+'</span><strong>'+money(sum(due))+'</strong></article><article class="metric"><span>'+tx("دستورکار باز","Open work orders")+'</span><strong>'+money(data.orders.filter(o=>o.status!=="delivered").length)+'</strong></article></div><div class="panel table-wrap"><table><tr><th>'+tx("ماه","Month")+'</th><th>'+tx("تعداد","Count")+'</th><th>'+tx("فروش","Sales")+'</th><th>'+tx("دریافتی","Payments received")+'</th><th>'+tx("سود ناخالص","Gross profit")+'</th></tr>'+[...months].reverse().map(([k,m])=>'<tr><td>'+esc(k)+'</td><td>'+money(m.count)+'</td><td>'+money(m.sales)+'</td><td>'+money(m.paid)+'</td><td>'+money(m.sales-m.cost)+'</td></tr>').join("")+'</table><p class="muted">'+tx("سود ناخالص = فروش منهای قیمت خرید قطعات مصرفی.","Gross profit = sales minus the purchase cost of used parts.")+'</p></div>';
 }
 function render(){
- document.querySelectorAll("#wsTabs [data-ws]").forEach(b=>b.classList.toggle("active",b.dataset.ws===view));
+ const tabs={
+  orders:tx("دستورکارها","Work orders"),
+  customers:tx("مشتریان","Customers"),
+  parts:tx("انبار قطعات","Parts inventory"),
+  reports:tx("گزارش مالی","Financial reports")
+ };
+ document.querySelectorAll("#wsTabs [data-ws]").forEach(b=>{
+  b.classList.toggle("active",b.dataset.ws===view);
+  b.textContent=tabs[b.dataset.ws]||b.textContent;
+ });
+ const heading=$("wsTabs").previousElementSibling?.querySelector("h2");
+ if(heading)heading.textContent=tx("مدیریت تعمیرگاه","Workshop management");
  $("wsBody").innerHTML={orders:ordersView,customers:customersView,parts:partsView,reports:reportsView}[view]();
 }
 
 function invoice(o){
  const c=customer(o.customerId)||{},v=vehicle(o.vehicleId);
  const box=document.createElement("div");box.className="invoice";
- box.innerHTML='<div class="invoice-sheet"><h2>SJ Maintenance · فاکتور #'+esc(o.number)+'</h2><p>تاریخ: '+esc(fmtDate(o.date))+'<br>مشتری: '+esc(c.name||"—")+' · '+esc(c.phone||"")+'<br>خودرو: '+esc(vName(v))+' · کیلومتر: '+money(o.odometer)+'</p><table><tr><th>شرح</th><th>تعداد</th><th>فی</th><th>مبلغ</th></tr>'+(o.lines||[]).map(l=>'<tr><td>'+esc(l.title)+'</td><td>'+money(l.qty)+'</td><td>'+money(l.price)+'</td><td>'+money(num(l.qty)*num(l.price))+'</td></tr>').join("")+'</table><p>تخفیف: '+money(o.discount)+'<br><b>قابل پرداخت: '+money(total(o))+'</b><br>دریافت‌شده: '+money(o.paid)+' · مانده: '+money(due(o))+'</p><div class="form-actions no-print"><button class="ghost" data-inv="print">چاپ / ذخیره PDF</button><button class="ghost" data-inv="close">بستن</button></div></div>';
+ box.innerHTML='<div class="invoice-sheet"><h2>SJ Maintenance · '+tx("فاکتور","Invoice")+' #'+esc(o.number)+'</h2><p>'+tx("تاریخ:","Date:")+' '+esc(fmtDate(o.date))+'<br>'+tx("مشتری:","Customer:")+' '+esc(c.name||"—")+' · '+esc(c.phone||"")+'<br>'+tx("خودرو:","Vehicle:")+' '+esc(vName(v))+' · '+tx("کیلومتر:","Odometer:")+' '+money(o.odometer)+'</p><table><tr><th>'+tx("شرح","Description")+'</th><th>'+tx("تعداد","Qty")+'</th><th>'+tx("فی","Unit price")+'</th><th>'+tx("مبلغ","Amount")+'</th></tr>'+(o.lines||[]).map(l=>'<tr><td>'+esc(l.title)+'</td><td>'+money(l.qty)+'</td><td>'+money(l.price)+'</td><td>'+money(num(l.qty)*num(l.price))+'</td></tr>').join("")+'</table><p>'+tx("تخفیف:","Discount:")+' '+money(o.discount)+'<br><b>'+tx("قابل پرداخت:","Total due:")+' '+money(total(o))+'</b><br>'+tx("دریافت‌شده:","Paid:")+' '+money(o.paid)+' · '+tx("مانده:","Balance:")+' '+money(due(o))+'</p><div class="form-actions no-print"><button class="ghost" data-inv="print">'+tx("چاپ / ذخیره PDF","Print / Save PDF")+'</button><button class="ghost" data-inv="close">'+tx("بستن","Close")+'</button></div></div>';
  box.onclick=e=>{
   const act=e.target.dataset.inv;
   if(act==="close")box.remove();
@@ -92,10 +110,10 @@ $("wsBody").addEventListener("click",e=>{
   if(line&&line.partId)adjustStock(line.partId,num(line.qty));commit();
  }
  else if(act==="stock"){adjustStock(id,Number(b.dataset.delta));commit()}
- else if(act==="del-part"&&confirm("این قطعه از انبار حذف شود؟")){data.parts=data.parts.filter(x=>x.id!==id);commit()}
+ else if(act==="del-part"&&confirm(tx("این قطعه از انبار حذف شود؟","Delete this inventory item?"))){data.parts=data.parts.filter(x=>x.id!==id);commit()}
  else if(act==="del-customer"){
-  if(data.orders.some(o=>o.customerId===id)){alert("این مشتری سابقه دستورکار دارد و برای حفظ حساب‌ها حذف نمی‌شود.");return}
-  if(confirm("مشتری حذف شود؟")){data.customers=data.customers.filter(x=>x.id!==id);data.vehicles.forEach(v=>{if(v.customerId===id)v.customerId=""});commit()}
+  if(data.orders.some(o=>o.customerId===id)){alert(tx("این مشتری سابقه دستورکار دارد و برای حفظ حساب‌ها حذف نمی‌شود.","This customer has work-order history and cannot be deleted because it is linked to financial records."));return}
+  if(confirm(tx("مشتری حذف شود؟","Delete this customer?"))){data.customers=data.customers.filter(x=>x.id!==id);data.vehicles.forEach(v=>{if(v.customerId===id)v.customerId="";});commit()}
  }
 });
 $("wsBody").addEventListener("submit",e=>{
@@ -112,9 +130,9 @@ $("wsBody").addEventListener("submit",e=>{
   if(kind==="money"){o.status=STATUS[get("status")]?get("status"):o.status;o.discount=num(get("discount"));o.paid=num(get("paid"))}
   else{
    const part=data.parts.find(p=>p.id===get("partId")),qty=num(get("qty"))||1;
-   if(part&&qty>num(part.stock)){alert("موجودی انبار کافی نیست.");return}
+   if(part&&qty>num(part.stock)){alert(tx("موجودی انبار کافی نیست.","There is not enough stock for this quantity."));return}
    const title=get("title")||(part?part.name:"");
-   if(!title){alert("شرح ردیف را بنویس.");return}
+   if(!title){alert(tx("شرح ردیف را بنویس.","Enter a description for this line item."));return}
    o.lines.push({partId:part?part.id:"",title,qty,price:get("price")!==""?num(get("price")):num(part&&part.sell),cost:num(part&&part.buy)});
    if(part)adjustStock(part.id,-qty);
   }
