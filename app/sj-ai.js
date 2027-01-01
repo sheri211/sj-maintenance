@@ -53,6 +53,17 @@ function answer(question,vehicleId){
  if(!hits.length&&codes.some(c=>/^P030/.test(c.code)))hits.push({entry:KB.entries.find(e=>e.id==="misfire"),score:9});
  const best=hits[0];
  const vehicle=data.vehicles.find(v=>v.id===vehicleId),notes=[];
+ const fitmentVehicle=vehicle?{
+  make:vehicle.make,model:vehicle.model,modelYear:Number(vehicle.year),
+  market:vehicle.market||"",generation:vehicle.generation||"",
+  platformCode:vehicle.platformCode||"",engineCode:vehicle.engineCode||vehicle.engine||"",
+  engineFamily:vehicle.engineFamily||"",transmissionCode:vehicle.transmissionCode||"",
+  ecuModule:vehicle.ecuModule||"",trim:vehicle.trim||"",
+  drivetrain:vehicle.drivetrain||"",bodyStyle:vehicle.bodyStyle||""
+ }:null;
+ const technicalEvidence=window.SJTechnicalRetrieval
+  ?window.SJTechnicalRetrieval.search(question,fitmentVehicle,3).map(hit=>window.SJTechnicalRetrieval.toKnowledge(hit)).filter(Boolean)
+  :[];
  if(vehicle&&best){
   if(["oil-change","oil-light","smoke-blue","knock","periodic"].includes(best.entry.id)){
    const oil=lastService(vehicle.id,"تعویض روغن");
@@ -61,26 +72,44 @@ function answer(question,vehicleId){
   const flagged=data.inspections.filter(i=>i.vehicleId===vehicle.id).sort((a,b)=>String(b.date).localeCompare(a.date))[0];
   if(flagged){const bad=Object.entries(flagged.checks||{}).filter(([k,s])=>s!=="good"&&s!=="not_checked"&&inspectionLabels[k]).map(([k])=>inspectionLabels[k]);if(bad.length)notes.push("در آخرین بازرسی نیازمند توجه بود: "+bad.join("، "))}
  }
- return {
-  codes,notes,
-  entry:best?best.entry:null,
+ return {codes,notes,technicalEvidence,entry:best?best.entry:null,
   confidence:!best?"":best.score>=11?"بالا":best.score>=7?"متوسط":"کم",
-  related:hits.slice(1,4).map(h=>h.entry)
- };
+  related:hits.slice(1,4).map(h=>h.entry)};
 }
 
 const list=items=>"<ul>"+items.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
+function renderTechnicalEvidence(items){
+ if(!Array.isArray(items)||!items.length)return "";
+ const heading=language==="fa"?"اسناد فنی منطبق و تأییدشده":"Matched, verified technical records";
+ const cards=items.map(item=>{
+  const p=item.provenance||{},details=item.technical_record&&item.technical_record.data||{};
+  const exact=String(p.vehicle_fitment||"").startsWith("exact-fitment:");
+  const label=exact?(language==="fa"?"تطبیق دقیق خودرو":"Exact vehicle fitment"):(language==="fa"?"مرجع عمومی؛ نه مشخصات اختصاصی خودرو":"Generic reference; not vehicle-specific");
+  const years=[p.model_year_start,p.model_year_end].filter(x=>x!==null&&x!==undefined).join("–");
+  const link=typeof p.source_url==="string"&&p.source_url.startsWith("https://")?'<a href="'+esc(p.source_url)+'" target="_blank" rel="noopener noreferrer">'+(language==="fa"?"مشاهده منبع اصلی":"Open source document")+'</a>':"";
+  return '<article class="technical-evidence"><div class="item-head"><h3>'+esc(item.title||item.id)+'</h3><span class="badge ok">'+esc(label)+'</span></div>'+
+   '<p><b>'+(language==="fa"?"ناشر / منبع: ":"Publisher / source: ")+'</b>'+esc(p.publisher||item.source||"—")+'</p>'+
+   '<p><b>'+(language==="fa"?"بازار: ":"Market: ")+'</b>'+esc(p.market_scope||"—")+' · <b>'+(language==="fa"?"سال مدل: ":"Model year: ")+'</b>'+esc(years||"—")+'</p>'+
+   '<p><b>'+(language==="fa"?"وضعیت بررسی: ":"Verification: ")+'</b>'+esc(p.verification_state||"—")+' · '+esc(p.review_method||"—")+'</p>'+
+   '<p><b>'+(language==="fa"?"بازبین: ":"Reviewer: ")+'</b>'+esc(p.reviewer||"—")+' · <b>'+(language==="fa"?"شناسه سند: ":"Document ID: ")+'</b>'+esc(p.document_id||"—")+'</p>'+
+   (link?'<p>'+link+'</p>':"")+
+   (p.content_sha256?'<p class="muted">'+(language==="fa"?"SHA-256 سند: ":"Document SHA-256: ")+'<code>'+esc(p.content_sha256)+'</code></p>':"")+
+   '<pre class="raw">'+esc(JSON.stringify(details,null,2).slice(0,5000))+'</pre></article>';
+ }).join("");
+ return '<section class="technical-evidence-list"><h4>'+heading+'</h4>'+cards+'</section>';
+}
 function renderAnswer(a){
  let html="";
  for(const c of a.codes)html+='<h3>'+esc(c.code)+(c.title?" · "+esc(c.title):"")+'</h3><p>سیستم: '+c.system+' · '+(c.generic?"کد استاندارد عمومی":"کد اختصاصی سازنده؛ معنی دقیق آن فقط از منبع همان خودرو معلوم می‌شود")+'</p>';
+ html+=renderTechnicalEvidence(a.technicalEvidence);
  if(a.entry){
   const e=a.entry,level=LEVEL[e.level];
   html+='<h3>'+esc(e.title)+'</h3><div class="alert '+level[0]+'">'+level[1]+'</div><h4>علت‌های محتمل (رایج‌ترین اول)</h4>'+list(e.causes)+'<h4>چه چیزی را بررسی کنی</h4>'+list(e.checks)+'<p>'+esc(e.advice)+'</p>';
- }else if(!a.codes.length){
+ }else if(!a.codes.length&&!(a.technicalEvidence||[]).length){
   html+='<p>در بانک دانش من مورد مطمئنی برای این پرسش پیدا نشد و حدس نمی‌زنم. لطفاً دقیق‌تر بگو: چه علامتی می‌بینی یا می‌شنوی، چه زمانی (سرد/گرم، ترمز، سرعت) و کدام چراغ روشن است؟</p>';
  }
  if(a.notes.length)html+='<h4>از پرونده خودروی تو</h4>'+list(a.notes);
- if(a.entry||a.codes.length)html+='<div class="src">منبع: '+esc(a.codes[0]?.source||KB.source)+(a.confidence?" · میزان تطابق با پرسش: "+a.confidence:"")+' · تشخیص قطعی نیست.</div>';
+ if(a.entry||a.codes.length)html+='<div class="src">منبع: '+esc(a.codes[0]?.source||KB.source)+(a.entry?(language==="fa"?" · راهنمای عمومی SJ؛ تأییدیهٔ OEM ندارد":" · General SJ guidance; not OEM-verified"):"")+(a.confidence?" · میزان تطابق با پرسش: "+a.confidence:"")+' · تشخیص قطعی نیست.</div>';
  return html;
 }
 
@@ -131,7 +160,7 @@ async function ask(question){
    const result=await askOnline(question,vehicleId);
    history.push({role:"user",content:question},{role:"assistant",content:result.reply.slice(0,2000)});
    const safety=offline.entry&&offline.entry.level==="stop"?'<div class="alert bad">'+LEVEL.stop[1]+'</div>':"";
-   wait.innerHTML=safety+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>';
+   wait.innerHTML=safety+renderTechnicalEvidence(offline.technicalEvidence)+'<div class="text">'+esc(result.reply)+'</div><div class="src">پاسخ مدل زبانی'+(result.model?" · "+esc(result.model):"")+' · ممکن است خطا داشته باشد؛ مقادیر فنی را با دفترچه خودرو تطبیق بده.</div>';
    return;
   }catch(err){wait.innerHTML='<p class="muted">پاسخ آنلاین ناموفق بود ('+esc(err.message)+'). پاسخ آفلاین:</p>'+renderAnswer(offline)}
  }else bubble("bot",renderAnswer(offline));
@@ -159,5 +188,5 @@ document.addEventListener("sj:render",fillVehicles);
 fillVehicles();
 bubble("bot","<p>سلام! من دستیار خودروی SJ هستم. علامت یا سؤالت را بنویس، یا کد خطا را وارد کن.</p>");
 chips(STARTERS);
-window.SJAI={answer,search,normalize,vehicleContext};
+window.SJAI={answer,search,normalize,vehicleContext,renderAnswer};
 })();
