@@ -284,10 +284,123 @@ assert.match(await page.textContent(".invoice"), /Print \/ Save PDF/);
 await page.click('[data-inv="close"]');
 step("workshop navigation, customer/parts forms, financial reports, work-order details and invoice are localized in English");
 
+// Garage workflows must translate labels and hints without changing stored service-type values.
+await tab("garage");
+assert.equal((await page.locator("#garage .section-head h2").textContent()).trim(), "My Vehicles");
+await page.click("#addVehicleBtn");
+const vehicleFormCopy = await page.textContent("#vehicleForm");
+for (const label of ["Make", "Model", "Model year", "Engine code", "Registration / ID", "Current odometer", "Workshop customer (optional)", "Save Vehicle", "Cancel"]) {
+  assert.ok(vehicleFormCopy.includes(label), "vehicle form is missing English label: " + label);
+}
+assert.equal(await page.inputValue('#vehicleForm [name="make"]'), "");
+assert.equal(await page.locator('#vehicleForm [name="make"]').getAttribute("placeholder"), "e.g. BMW");
+await page.click('[data-cancel="vehicleForm"]');
+step("vehicle registration form and placeholders are localized in English");
+
+await tab("service");
+assert.equal((await page.locator("#service .section-head h2").textContent()).trim(), "Service & Repair History");
+await page.click("#addServiceBtn");
+const serviceFormCopy = await page.textContent("#serviceForm");
+for (const label of ["Vehicle", "Date", "Service type", "Odometer", "Cost (your chosen currency)", "Work performed", "Save Record", "Cancel"]) {
+  assert.ok(serviceFormCopy.includes(label), "service form is missing English label: " + label);
+}
+assert.deepEqual(await page.locator('#serviceForm [name="type"] option').allTextContents(), [
+  "Oil change", "Scheduled maintenance", "Repair", "Technical inspection", "Parts replacement", "Other"
+]);
+assert.equal(await page.locator('#serviceForm [name="type"] option[value="تعویض روغن"]').count(), 1,
+  "service type storage key must remain stable when its visible label is translated");
+await page.click('[data-cancel="serviceForm"]');
+step("service form and operation types are localized without changing stored type keys");
+
+await tab("reminders");
+assert.equal((await page.locator("#reminders .section-head h2").textContent()).trim(), "Reminders");
+await page.click("#addReminderBtn");
+const reminderFormCopy = await page.textContent("#reminderForm");
+for (const label of ["Vehicle", "Title", "Due date", "Due odometer", "Save Reminder", "Cancel"]) {
+  assert.ok(reminderFormCopy.includes(label), "reminder form is missing English label: " + label);
+}
+assert.equal(await page.locator('#reminderForm [name="title"]').getAttribute("placeholder"), "e.g. Oil change");
+await page.click('[data-cancel="reminderForm"]');
+step("reminder form and example text are localized in English");
+
+await tab("inspection");
+assert.equal((await page.locator("#inspection .section-head h2").textContent()).trim(), "Vehicle Condition Inspection");
+await page.click("#addInspectionBtn");
+const inspectionFormCopy = await page.textContent("#inspectionForm");
+for (const label of ["Vehicle", "Inspection date", "Vehicle odometer", "Braking system", "Tires & tread", "Lights & signals", "Fluids & oils", "Leaks", "Battery & connections", "Steering & suspension", "Safety equipment & visibility", "Inspection notes", "Save Inspection", "Cancel"]) {
+  assert.ok(inspectionFormCopy.includes(label), "inspection form is missing English label: " + label);
+}
+assert.deepEqual(await page.locator('#inspectionForm [name="brakes"] option').allTextContents(), [
+  "Not checked", "Good", "Monitor", "Action required"
+]);
+assert.match(await page.locator("#inspection > p.muted").textContent(), /does not certify component health/);
+await page.selectOption('#inspectionForm [name="vehicleId"]', vehicleId);
+await page.fill('#inspectionForm [name="date"]', "2026-03-22");
+await page.fill('#inspectionForm [name="odometer"]', "42000");
+await page.selectOption('#inspectionForm [name="brakes"]', "repair");
+await page.selectOption('#inspectionForm [name="tires"]', "good");
+await page.fill('#inspectionForm [name="notes"]', "Brake pad wear observed");
+await submit("#inspectionForm");
+assert.match(await page.textContent("#inspectionList"), /Brakes: Action required/);
+assert.match(await page.textContent("#inspectionList"), /Tires and tread: Good/);
+assert.match(await page.textContent("#inspectionList"), /Brake pad wear observed/);
+step("inspection form, safety notice, saved statuses and inspection history are localized in English");
+
+await tab("fuel");
+assert.equal((await page.locator("#fuel .section-head h2").textContent()).trim(), "Fuel & Consumption");
+await page.click("#addFuelBtn");
+const fuelFormCopy = await page.textContent("#fuelForm");
+for (const label of ["Vehicle", "Date", "Odometer at refuelling", "Litres", "Cost", "Full tank (used for consumption calculation)", "Save", "Cancel"]) {
+  assert.ok(fuelFormCopy.includes(label), "fuel form is missing English label: " + label);
+}
+assert.equal(await page.locator('#fuelForm [name="full"]').isChecked(), true);
+await page.click('[data-cancel="fuelForm"]');
+step("fuel log form and full-tank calculation hint are localized in English");
+
+
+
 await page.click("#language");
 assert.equal(await page.locator("html").getAttribute("lang"), "fa");
 assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
 step("language switch updates document locale, direction and dashboard copy");
+
+// The same forms and the newly saved inspection must return to Persian/RTL cleanly.
+await tab("garage");
+assert.equal((await page.locator("#garage .section-head h2").textContent()).trim(), "خودروهای من");
+await page.click("#addVehicleBtn");
+assert.match(await page.textContent("#vehicleForm"), /برند/);
+assert.match(await page.textContent("#vehicleForm"), /ذخیره خودرو/);
+assert.equal(await page.locator('#vehicleForm [name="make"]').getAttribute("placeholder"), "مثلاً BMW");
+await page.click('[data-cancel="vehicleForm"]');
+
+await tab("service");
+await page.click("#addServiceBtn");
+assert.match(await page.textContent("#serviceForm"), /نوع عملیات/);
+assert.equal(await page.locator('#serviceForm [name="type"] option[value="تعویض روغن"]').textContent(), "تعویض روغن");
+await page.click('[data-cancel="serviceForm"]');
+
+await tab("reminders");
+await page.click("#addReminderBtn");
+assert.match(await page.textContent("#reminderForm"), /تاریخ سررسید/);
+assert.equal(await page.locator('#reminderForm [name="title"]').getAttribute("placeholder"), "مثلاً تعویض روغن");
+await page.click('[data-cancel="reminderForm"]');
+
+await tab("inspection");
+assert.match(await page.textContent("#inspectionList"), /ترمزها: نیازمند اقدام/);
+assert.match(await page.textContent("#inspectionList"), /لاستیک‌ها: سالم/);
+await page.click("#addInspectionBtn");
+assert.match(await page.textContent("#inspectionForm"), /سیستم ترمز/);
+assert.equal(await page.locator('#inspectionForm [name="brakes"] option[value="repair"]').textContent(), "نیازمند اقدام");
+await page.click('[data-cancel="inspectionForm"]');
+
+await tab("fuel");
+await page.click("#addFuelBtn");
+assert.match(await page.textContent("#fuelForm"), /کیلومتر هنگام سوخت‌گیری/);
+assert.match(await page.textContent("#fuelForm"), /باک کامل پر شد/);
+await page.click('[data-cancel="fuelForm"]');
+step("garage, service, reminder, inspection and fuel forms return to Persian/RTL; saved user notes remain unchanged");
+
+
 if (hasData) {
   const results = async (tabId, input, value, output, expected) => {
     await tab(tabId);
@@ -397,6 +510,7 @@ assert.equal(afterVehicleDelete.vehicles.length, 0);
 assert.equal(afterVehicleDelete.services.length, 0);
 assert.equal(afterVehicleDelete.reminders.length, 0);
 assert.equal(afterVehicleDelete.fuel.length, 0);
+assert.equal(afterVehicleDelete.inspections.length, 0, "vehicle deletion removes linked inspection records");
 assert.equal(afterVehicleDelete.orders.length, 1, "workshop financial history must be preserved");
 assert.ok(afterVehicleDelete.diagnostics.length >= 3, "diagnostic history must be preserved");
 step("vehicle deletion removes linked maintenance records but preserves workshop and diagnostic history");
