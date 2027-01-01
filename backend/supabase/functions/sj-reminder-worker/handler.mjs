@@ -33,7 +33,7 @@ export function normalizePushSubscription(value) {
   const endpoint = String(value.endpoint || "");
   let parsed;
   try { parsed = new URL(endpoint); } catch { throw new Error("invalid_endpoint"); }
-  const host = parsed.hostname.toLowerCase().replace(/\\.$/, "");
+  const host = parsed.hostname.toLowerCase();
   const allowedHosts = new Set([
     "fcm.googleapis.com",
     "updates.push.services.mozilla.com",
