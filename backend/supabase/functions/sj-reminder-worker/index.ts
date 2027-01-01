@@ -143,7 +143,7 @@ async function handleSubscription(req: Request, body: any, user: any) {
     const endpoint = String(body.endpoint ?? "");
     let parsed: URL;
     try { parsed = new URL(endpoint); } catch { return response({ error: "invalid_endpoint" }, 400); }
-    const host = parsed.hostname.toLowerCase().replace(/\\.$/, "");
+    const host = parsed.hostname.toLowerCase();
     const allowedHosts = new Set([
       "fcm.googleapis.com", "updates.push.services.mozilla.com", "push.services.mozilla.com",
       "web.push.apple.com", "notify.windows.com", "wns.windows.com"
