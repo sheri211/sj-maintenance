@@ -9,6 +9,7 @@ class NotificationPipelineContractTests(unittest.TestCase):
     def setUpClass(cls):
         cls.migration = (ROOT / "backend/supabase/migrations/012_sj_maintenance_notifications.sql").read_text(encoding="utf-8")
         cls.opt_out_migration = (ROOT / "backend/supabase/migrations/013_enforce_notification_opt_out.sql").read_text(encoding="utf-8")
+        cls.in_flight_migration = (ROOT / "backend/supabase/migrations/014_reconcile_inflight_notification_completion.sql").read_text(encoding="utf-8")
         cls.worker = (ROOT / "backend/supabase/functions/sj-reminder-worker/index.ts").read_text(encoding="utf-8")
         cls.handler = (ROOT / "backend/supabase/functions/sj-reminder-worker/handler.mjs").read_text(encoding="utf-8")
         cls.config = (ROOT / "backend/supabase/config.toml").read_text(encoding="utf-8")
@@ -108,6 +109,17 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("status in ('queued','processing')", migration)
         self.assertIn("revoke all on function", migration)
         self.assertIn("to service_role", migration)
+
+    def test_inflight_provider_acceptance_is_recorded_as_sent(self):
+        migration = self.in_flight_migration.lower()
+        self.assertIn("status='processing'", migration)
+        self.assertIn("status='cancelled'", migration)
+        self.assertIn("last_error_code in ('user_opted_out','push_subscription_revoked')", migration)
+        self.assertIn("status='sent'", migration)
+        self.assertIn("grant execute on function public.sj_complete_reminder_notification", migration)
+        integration = self.integration.lower()
+        self.assertIn("provider-accepted in-flight delivery must reconcile to sent", integration)
+        self.assertIn("provider-test-accepted-after-opt-out", integration)
 
     def test_opt_out_integration_covers_before_claim_and_after_claim(self):
         integration = self.integration.lower()
