@@ -14,6 +14,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
         cls.app = (ROOT / "app/app.js").read_text(encoding="utf-8")
         cls.html = (ROOT / "app/index.html").read_text(encoding="utf-8")
         cls.sw = (ROOT / "app/sw.js").read_text(encoding="utf-8")
+        cls.preference_flow = (ROOT / "app/sj-notification-flow.js").read_text(encoding="utf-8")
+        cls.integration = (ROOT / "backend/tests/sj_notification_pipeline_integration.sql").read_text(encoding="utf-8")
 
     def test_preferences_are_opt_in_and_user_scoped(self):
         self.assertIn("email_enabled boolean not null default false", self.migration)
@@ -56,6 +58,35 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn('https://fnvqddktjvtsxfjfukmx.supabase.co', self.app)
         self.assertIn('sb_publishable_', self.app)
         self.assertNotIn('SUPABASE_SERVICE_ROLE_KEY', self.app)
+
+    def test_preference_flow_rolls_back_or_disables_in_safe_order(self):
+        self.assertIn("window.SJNotificationFlow.save", self.app)
+        self.assertIn("loadNotificationPreferences();", self.app)
+        self.assertIn("notification_preferences_save_not_confirmed", self.app)
+        self.assertIn("prepared.rollback()", self.preference_flow)
+        self.assertIn("push_enabled is false", self.preference_flow.lower())
+
+    def test_worker_uses_bounded_background_delivery(self):
+        self.assertIn("EdgeRuntime", self.worker)
+        self.assertIn("waitUntil(backgroundTask)", self.worker)
+        self.assertIn("p_limit: 5", self.worker)
+        self.assertIn("timeout: 8000", self.worker)
+        self.assertIn("accepted: true", self.worker)
+        self.assertIn("sj_reminder_worker_background_completed", self.worker)
+
+    def test_live_database_integration_covers_delivery_state_machine_and_rolls_back(self):
+        for expected in (
+            "sj_enqueue_due_reminder_notifications",
+            "sj_claim_reminder_notifications",
+            "sj_complete_reminder_notification",
+            "sj_fail_reminder_notification",
+            "status='sent'",
+            "status='failed'",
+            "rollback;"
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected.lower(), self.integration.lower())
+        self.assertIn("no email or", self.integration.lower())
 
     def test_push_ui_and_service_worker_hooks_exist(self):
         self.assertIn('id="notificationPreferences"', self.html)
