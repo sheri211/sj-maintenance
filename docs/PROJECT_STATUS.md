@@ -1,21 +1,21 @@
 # SJ Maintenance — Project Status
 
-> **Current verified checkpoint — 2027-01-01:** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md). Preview 508 was published from feature head `7df96a6d69bedff8837b70aed366caaf098572db`; Automotive AI quality gate #545, Android APK #719 and all seven Platform Preview #508 jobs passed. PR #12 remains open/unmerged. The feature branch is 465 commits ahead and 37 behind `main`, with overlapping changes in shared app/workflow/UI/test paths. Do not use the historical Preview 187 notes below as the current release status.
+> **Current verified checkpoint — 2027-01-02:** See [Execution Checkpoint 2027-01-02](EXECUTION_CHECKPOINT_2027-01-02.md). Preview 598 was published from feature head `a95d16c4619483a93bbfc6a456d12989a826485f`; Automotive AI quality gate #635, Android APK #759, Backend PostgreSQL #270 and all seven Platform Preview #598 jobs passed. Live Supabase migrations 015/016 are applied; 23/23 SJ tables retain RLS and Performance Advisor reports zero warnings. PR #12 remains open/unmerged; the branch is 555 commits ahead and 37 behind `main`. Signing, provider credentials and production gates remain outstanding.
 
 
-**Last updated:** 2026-12-29  
+**Last updated:** 2027-01-02  
 **Repository:** https://github.com/sheri211/sj-maintenance  
 **Default branch:** `main`  
 **Verified main commit:** `399698edd802b68b60deb69f361759083e87bb6c`  
 **Working branch:** `feature/automotive-ai-core`  
-**Latest published preview:** [Preview 187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187), built from application source `b22b316af860d341a94385adffb28bf74c5cbb44`  
+**Latest published preview:** [Preview 598](https://github.com/sheri211/sj-maintenance/releases/tag/preview-598), built from `a95d16c4619483a93bbfc6a456d12989a826485f`  
 **Latest feature-branch documentation head:** `ae77dd100479a5e6641d64927a61db5cbe4b3bc7`  
 **Promotion PR:** [#12 — open, not merged](https://github.com/sheri211/sj-maintenance/pull/12)  
-**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187)
+**Latest downloadable build:** [SJ Maintenance 1.5.0 Preview 598](https://github.com/sheri211/sj-maintenance/releases/tag/preview-598)
 
 > Preview 157 is a published multi-platform **pre-release**. It is not a stable, commercially signed, OEM-certified or production-approved release. The feature branch remains separate from `main`; no merge has been performed.
 
-## Latest feature-branch build — Preview 187
+## Historical feature-branch build — Preview 187 (superseded by Preview 598)
 
 - Release source: `30d3df5f8fddf54599aa84d868d83d748f5dd3ec`.
 - [Preview 187 release assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187).
@@ -38,6 +38,19 @@
 - No production penetration test, legal/license sign-off or complete automotive diagnostic certification is claimed.
 
 The current working source is ahead of `main`; it must not be represented as already merged or stable.
+
+## Current verified build — Preview 598 (2027-01-02)
+
+- Source: `a95d16c4619483a93bbfc6a456d12989a826485f`.
+- [Preview 598 assets](https://github.com/sheri211/sj-maintenance/releases/tag/preview-598).
+- [Automotive AI quality gate #635](https://github.com/sheri211/sj-maintenance/actions/runs/53165332926): success — 212 Python tests; 154 Node tests (151 passed, 0 failed, 3 skipped); live NHTSA 3/3.
+- [Android APK #759](https://github.com/sheri211/sj-maintenance/actions/runs/53165333077): success, Debug certificate (not owner-signed).
+- [Platform Preview #598](https://github.com/sheri211/sj-maintenance/actions/runs/53165332901): all seven jobs passed and release published.
+- [Backend PostgreSQL integration #270](https://github.com/sheri211/sj-maintenance/actions/runs/53165245830): success for migrations 015/016 and tenant/invitation/entitlement regression suite.
+- Live Supabase: 23/23 SJ tables have RLS; direct per-row `auth.uid()` calls in public policies = 0; Performance Advisor warnings = 0; 11 authenticated SECURITY DEFINER warnings remain under documented review.
+- Exact divergence from `main`: 555 ahead / 37 behind. PR #12 remains open/unmerged.
+- Platform signing remains incomplete: Android Debug, Windows unsigned, macOS ad-hoc/not notarized, iOS unsigned; Linux encrypted-storage E2E is skipped without an OS keyring.
+- Owner-side credentials and setup: [Owner Setup Required](OWNER_SETUP_REQUIRED.md).
 
 ## Downloadable artifacts
 
