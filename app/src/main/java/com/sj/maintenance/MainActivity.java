@@ -755,7 +755,6 @@ public class MainActivity extends Activity {
     private synchronized void finishBleScan(String callbackName, String error) {
         if (callbackName == null || !callbackName.equals(bleScanCallbackName) || bleScanCallback == null) return;
         stopBleScanInternal();
-        disconnectBleGatt();
         bleScanCallbackName = null;
         JSONObject response = new JSONObject();
         try {
@@ -1035,6 +1034,8 @@ public class MainActivity extends Activity {
             current = bleGatt;
             bleGatt = null;
             pending = bleGattCallbackName;
+            bleGattCallbackName = null;
+            bleGattCompletionSent = true;
             bleGattSessionId++;
             if (bleGattTimeout != null) {
                 mainHandler.removeCallbacks(bleGattTimeout);
