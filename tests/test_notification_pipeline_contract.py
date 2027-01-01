@@ -75,6 +75,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("timeout: 8000", self.worker)
         self.assertIn("accepted: true", self.worker)
         self.assertIn("sj_reminder_worker_background_completed", self.worker)
+        self.assertIn("delivery_completion_not_confirmed", self.worker)
+        self.assertIn("unresolved: Number(payload.unresolved) || 0", self.worker)
         self.assertIn("sj_cancel_ineligible_reminder_notifications", self.worker)
         self.assertIn("sj_is_reminder_notification_eligible", self.worker)
         self.assertIn("sj_cancel_reminder_notification", self.worker)
