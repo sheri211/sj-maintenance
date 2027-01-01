@@ -22,6 +22,13 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn('rel="manifest" href="manifest.webmanifest"', html)
         self.assertIn('navigator.serviceWorker.register("./sw.js")', js)
 
+    def test_notification_preferences_reload_after_sign_in(self):
+        js = (APP / "app.js").read_text(encoding="utf-8")
+        self.assertIn('cloudStartAutoSync();\n  loadNotificationPreferences();', js)
+        self.assertIn('loadNotificationPreferences()}setInterval(dbHealth,6000)', js)
+        self.assertIn('$("notificationEmailEnabled").checked=false', js)
+        self.assertIn('$("notificationPushEnabled").checked=false', js)
+
     def test_technical_catalogue_assets_are_loaded_and_cached(self):
         html = (APP / "index.html").read_text(encoding="utf-8")
         sw = (APP / "sw.js").read_text(encoding="utf-8")
