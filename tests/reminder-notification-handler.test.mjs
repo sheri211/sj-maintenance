@@ -24,6 +24,7 @@ test("rejects malformed or insecure push subscriptions",()=>{
  assert.throws(()=>normalizePushSubscription({endpoint:"https://127.0.0.1/internal",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
  assert.throws(()=>normalizePushSubscription({endpoint:"https://attacker.example/push",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
  assert.throws(()=>normalizePushSubscription({endpoint:"https://fcm.googleapis.com:8443/send",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
+ assert.equal(normalizePushSubscription({endpoint:"https://wns2.notify.windows.com/push/abc",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}).endpoint,"https://wns2.notify.windows.com/push/abc");
 });
 test("classifies provider retry conditions without exposing provider response bodies",()=>{
  assert.equal(retryableHttpStatus(429),true);
