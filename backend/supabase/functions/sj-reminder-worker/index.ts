@@ -260,15 +260,24 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
     channels.push("push");
   }
   if (!channels.length) {
-    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, providersConfigured: false });
+    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, failed: 0, cancelled: 0, providersConfigured: false });
   }
 
   const claimed = await rpc("sj_claim_reminder_notifications", { p_limit: 5, p_channels: channels });
   const items = Array.isArray(claimed) ? claimed : [];
   let sent = 0;
   let failed = 0;
+  let cancelled = 0;
   for (const item of items) {
     try {
+      // Consent can change after a row is claimed. Re-check immediately before
+      // contacting the external provider; the claim function also filters stale rows.
+      const eligible = await rpc("sj_is_reminder_notification_eligible", { p_delivery_id: item.id });
+      if (eligible !== true) {
+        await rpc("sj_cancel_reminder_notification", { p_delivery_id: item.id });
+        cancelled++;
+        continue;
+      }
       const providerId = item.channel === "email"
         ? await sendEmail(item)
         : await sendPush(item, vapid!);
@@ -286,7 +295,7 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
       failed++;
     }
   }
-  return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: items.length, sent, failed });
+  return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: items.length, sent, failed, cancelled });
 }
 
 Deno.serve(async (req: Request) => {
@@ -327,6 +336,7 @@ Deno.serve(async (req: Request) => {
             claimed: Number(payload.claimed) || 0,
             sent: Number(payload.sent) || 0,
             failed: Number(payload.failed) || 0,
+            cancelled: Number(payload.cancelled) || 0,
             providersConfigured: Boolean(payload.providersConfigured),
           });
         }
