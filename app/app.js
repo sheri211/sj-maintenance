@@ -1361,7 +1361,7 @@ async function saveNotificationPreferences(){
  // Waiting for auth/database requests first can lose the browser's transient user activation.
  let permissionRequest=null;
  if(pushEnabled&&notificationPushConfigReady&&"Notification" in window&&Notification.permission==="default"){
-  try{permissionRequest=Notification.requestPermission()}catch(error){permissionRequest=Promise.reject(error)}
+  try{permissionRequest=Notification.requestPermission();permissionRequest.catch(()=>{})}catch(error){permissionRequest=Promise.reject(error);permissionRequest.catch(()=>{})}
  }
  button.disabled=true;
  try{
@@ -1395,8 +1395,10 @@ async function saveNotificationPreferences(){
     const config=await notificationPublicConfig();
     if(!config.pushEnabled||!config.vapidPublicKey){
      notificationPushConfigReady=false;
+     push.disabled=true;
      throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; configure VAPID_SUBJECT in Supabase.");
     }
+    notificationPushConfigReady=true;
     const registration=await navigator.serviceWorker.ready;
     cloudAssertCurrentAccount(userId);
     let subscription=await registration.pushManager.getSubscription();
@@ -1619,7 +1621,7 @@ $("teamInvitations").addEventListener("click",async event=>{
 });
 $("cloudSignIn").onclick=()=>cloudAuth("signin");
 $("cloudSignUp").onclick=()=>cloudAuth("signup");
-$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();$("notificationEmailEnabled").checked=false;$("notificationPushEnabled").checked=false;$("notificationEmailEnabled").disabled=false;$("notificationPushEnabled").disabled=false;$("saveNotificationPreferences").disabled=false;notificationSetStatus("برای مدیریت اعلان‌ها وارد حساب شوید.");cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
+$("cloudLogout").onclick=()=>{if(window.SJBridge){if(!SJBridge.secureSessionSave("")){cloudSetStatus("خروج امن کامل نشد؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد. دوباره تلاش کن.");return}}else if(window.SJSessionStore){if(!SJSessionStore.save("")){cloudSetStatus("حذف امن نشست این دستگاه ناموفق بود؛ نشست قبلی هنوز ممکن است قابل بازیابی باشد.");return}}else sessionStorage.removeItem("sj-cloud-session");cloudStopAutoSync();cloudSession=null;notificationPushConfigReady=false;if(document.querySelector("#workshop-team.active"))renderWorkshopTeam();$("notificationEmailEnabled").checked=false;$("notificationPushEnabled").checked=false;$("notificationEmailEnabled").disabled=false;$("notificationPushEnabled").disabled=false;$("saveNotificationPreferences").disabled=false;notificationSetStatus("برای مدیریت اعلان‌ها وارد حساب شوید.");cloudSetStatus("از حساب خارج شدید؛ اطلاعات محلی این دستگاه حذف نشد.")};
 $("cloudSyncNow").onclick=()=>cloudRunSync("manual");
 $("cloudUpload").onclick=async()=>{
  try{
