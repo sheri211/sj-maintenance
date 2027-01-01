@@ -252,6 +252,10 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
   }
 
   const enqueued = await rpc("sj_enqueue_due_reminder_notifications");
+  // Sweep opt-outs even while delivery providers are not yet configured.
+  const cancelledBeforeDispatch = Number(await rpc("sj_cancel_ineligible_reminder_notifications", {
+    p_channels: ["email", "push"],
+  })) || 0;
   const channels: string[] = [];
   if (RESEND_API_KEY && EMAIL_FROM && !/[\r\n]/.test(EMAIL_FROM)) channels.push("email");
   let vapid: { publicKey: string; privateKey: string } | null = null;
@@ -260,14 +264,14 @@ async function runScheduledWorker(req: Request, cronTokenVerified = false) {
     channels.push("push");
   }
   if (!channels.length) {
-    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, failed: 0, cancelled: 0, providersConfigured: false });
+    return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, failed: 0, cancelled: cancelledBeforeDispatch, providersConfigured: false });
   }
 
   const claimed = await rpc("sj_claim_reminder_notifications", { p_limit: 5, p_channels: channels });
   const items = Array.isArray(claimed) ? claimed : [];
   let sent = 0;
   let failed = 0;
-  let cancelled = 0;
+  let cancelled = cancelledBeforeDispatch;
   for (const item of items) {
     try {
       // Consent can change after a row is claimed. Re-check immediately before
