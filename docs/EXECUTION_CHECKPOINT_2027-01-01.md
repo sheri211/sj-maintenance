@@ -162,3 +162,33 @@ The updated rollback-safe integration script was executed against the actual Sup
 The hosted Worker v6 deployment has been verified ACTIVE and its deployed source includes both opt-out RPCs and the background cancellation log field. The next scheduled invocation must still be checked in function logs after this deployment. Provider credentials remain intentionally absent; no real email or Push was sent.
 
 The exact-head GitHub quality/backend/platform runs for the newest source commits are not yet all complete at the time of this checkpoint; do not infer green CI from the preceding head. PR #12 remains open/unmerged.
+
+
+## In-flight consent reconciliation and Worker v7 — latest verified update
+
+**Applied database migrations:** `013_enforce_notification_opt_out` (`20270101155503`) and `014_reconcile_inflight_notification_completion` (`20270101160058`). Both are present in the live Supabase migration history.
+
+Migration 014 changes the completion RPC so that a provider-accepted request can be recorded as `sent` even when a preference-change trigger marked its processing row `cancelled` while the external request was already in flight. This does **not** re-enable future notifications: the opt-out triggers still cancel queued/processing work, and a failed request after opt-out is not re-queued. The worker now reports `unresolved` when it cannot confirm either a completion or a failure transition; it no longer increments `sent` without a confirmed database completion.
+
+The live rollback-safe integration script was re-run after migration 014. It now covers:
+- three due email reminders (date-only, odometer-only and combined) with duplicate-scan suppression;
+- opt-out before claim, opt-out after claim and no revival after re-consent;
+- two active Push subscriptions where revoking one preserves the queued event and revoking the last cancels it;
+- provider acceptance racing with opt-out, which must reconcile to `sent`;
+- claim limits, completion idempotency, retry scheduling and terminal failure.
+
+The transaction returned without SQL error. A post-test query confirmed zero test Auth users, zero notification preference rows, zero delivery rows and zero Push subscriptions remain.
+
+**Hosted worker:** `sj-reminder-worker` is ACTIVE **version 7**. Its deployed source was re-read and includes the opt-out sweep, immediate eligibility check, in-flight completion handling, and `unresolved` reporting. The Cron job remains active every five minutes. The last observed 16:00 UTC invocation returned HTTP 202 without timeout and logged `enqueued=0, claimed=0, sent=0, failed=0, cancelled=0, providersConfigured=false`; that call occurred before version 7 was deployed, so verify the next invocation for the new `unresolved` log field.
+
+### Exact-head automated checks
+
+The application-code head `a6e057cce8664d94fd85d66a53c97944d13eb092` passed:
+- Automotive AI quality gate #610: **success** — 154 Node tests, 151 passed, 0 failed, 3 skipped; live NHTSA smoke checks 3/3 passed; Python regression and asset preparation passed.
+- Backend PostgreSQL integration #257: **success**.
+- Android APK #746: **success**.
+- Platform Preview #573: **pending** at the time of this update.
+
+A documentation-only follow-up moved the PR head to `60d6451b90285a396aa01e098517ea0516fa858f`; its fresh quality gate #611 was in progress and Preview #574 pending at the time of this checkpoint. PR #12 remains open and unmerged.
+
+**External delivery remains intentionally disabled:** `providersConfigured=false`, all notification tables are empty, and no real email or Push has been sent. Do not describe notification delivery as production-ready until a verified Resend sender, VAPID contact, exact HTTPS app origin and a real opt-in test are completed.
