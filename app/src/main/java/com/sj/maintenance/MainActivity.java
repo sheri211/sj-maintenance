@@ -1035,7 +1035,6 @@ public class MainActivity extends Activity {
             current = bleGatt;
             bleGatt = null;
             pending = bleGattCallbackName;
-            sessionId = bleGattSessionId;
             bleGattSessionId++;
             if (bleGattTimeout != null) {
                 mainHandler.removeCallbacks(bleGattTimeout);
