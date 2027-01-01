@@ -1029,7 +1029,6 @@ public class MainActivity extends Activity {
     private void disconnectBleGatt() {
         BluetoothGatt current;
         String pending;
-        long sessionId;
         synchronized (this) {
             current = bleGatt;
             bleGatt = null;
