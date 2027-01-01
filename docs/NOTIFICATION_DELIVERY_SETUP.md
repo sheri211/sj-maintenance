@@ -41,6 +41,12 @@ Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROL
 
 VAPID public/private keys are generated on first public-config request. The private key is stored in `sj_notification_secrets`, a table with RLS enabled and no access for `anon` or `authenticated`; only `service_role` can access it. The public key is returned to the browser for Push API subscription.
 
+## Push endpoint and account-ownership protections
+
+The worker accepts push endpoints only from the explicit supported provider host list (FCM, Mozilla, Apple and Windows Push Service) over HTTPS on the default port. Local/private IP targets, arbitrary HTTPS hosts, URL credentials, fragments and non-default ports are rejected before storing a subscription. This prevents an authenticated client from turning the server-side push sender into an arbitrary outbound HTTP client.
+
+A subscription endpoint is never reassigned through an upsert. Existing subscriptions can only be refreshed by the account that already owns the endpoint. A concurrent insert conflict is returned as a retryable conflict rather than overwriting another account's ownership.
+
 ## Browser support and limitations
 
 Web Push works only in browsers/platforms that support the Push API and service workers, require HTTPS (except localhost), and grant notification permission. iOS/iPadOS Web Push requires an installed Home Screen web app on supported OS versions. A WebView-based Android APK is not automatically a Web Push client; native APK push requires a separate Firebase Cloud Messaging integration and owner-controlled Firebase credentials.
