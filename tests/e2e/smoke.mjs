@@ -510,6 +510,7 @@ assert.equal(afterVehicleDelete.vehicles.length, 0);
 assert.equal(afterVehicleDelete.services.length, 0);
 assert.equal(afterVehicleDelete.reminders.length, 0);
 assert.equal(afterVehicleDelete.fuel.length, 0);
+assert.equal(afterVehicleDelete.inspections.length, 0, "vehicle deletion removes linked inspection records");
 assert.equal(afterVehicleDelete.orders.length, 1, "workshop financial history must be preserved");
 assert.ok(afterVehicleDelete.diagnostics.length >= 3, "diagnostic history must be preserved");
 step("vehicle deletion removes linked maintenance records but preserves workshop and diagnostic history");
