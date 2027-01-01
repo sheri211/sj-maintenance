@@ -1,6 +1,6 @@
-# دانلود SJ Maintenance 1.5.0 — Preview 157
+# دانلود SJ Maintenance 1.5.0 — Preview 508
 
-**صفحه انتشار این ساخت:** [SJ Maintenance 1.5.0 Preview 157](https://github.com/sheri211/sj-maintenance/releases/tag/preview-157)
+**صفحه انتشار این ساخت:** [SJ Maintenance 1.5.0 Preview 508](https://github.com/sheri211/sj-maintenance/releases/tag/preview-508)
 
 پس از انتشار موفق workflow، در صفحه Release و بخش **Assets** فایل‌های موجود برای هر پلتفرم را دریافت کن. فقط فایل‌هایی که واقعاً در Assets نمایش داده می‌شوند قابل دانلودند.
 
