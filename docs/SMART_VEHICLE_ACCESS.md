@@ -47,6 +47,15 @@ A generic Bluetooth head unit is not an ECU source. Android Auto and CarPlay do 
 - The UI displays the profile assessment and explicitly states that no OBD command is sent. A UUID match does not establish ELM327 firmware, adapter identity, ECU access or vehicle compatibility.
 - Automated regression tests cover complete/incomplete/ambiguous/unknown/vendor-specific profiles and malformed or oversized reports.
 
+## BLE GATT lifecycle hardening increment
+
+- Each GATT connection attempt receives a monotonically increasing session ID. Callbacks and the 15-second timeout are accepted only for the current session.
+- A callback from a replaced/closed GATT object cannot complete a newer request, close the newer connection, or publish a stale service report.
+- Replacing a connection invalidates the previous session before closing its GATT object.
+- Explicit disconnect invalidates the active session before closing the socket and reports a cancellation result to the UI exactly once.
+- Activity destruction now closes the active BLE GATT connection in addition to stopping BLE scans.
+- Regression checks assert session-generation guards, stale-callback rejection, explicit cancellation and Activity cleanup. Android CI remains the authoritative Java compilation check.
+
 ## Not implemented by this increment
 
 - BLE GATT connection and bounded service/characteristic enumeration are implemented. No characteristic is written or subscribed to; adapter-specific UART framing and OBD command transport remain unimplemented.
