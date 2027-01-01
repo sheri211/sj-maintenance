@@ -79,6 +79,7 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("if(!notificationPushConfigReady)", save)
         self.assertIn("cloudSession=null;notificationPushConfigReady=false", self.app)
         self.assertNotIn("await Notification.requestPermission()", save)
+        self.assertIn("1.5.0-bilingual-15", self.sw)
 
     def test_worker_uses_bounded_background_delivery(self):
         self.assertIn("EdgeRuntime", self.worker)
