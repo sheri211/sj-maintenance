@@ -1329,17 +1329,22 @@ function notificationBase64UrlBytes(value){
  return bytes;
 }
 async function loadNotificationPreferences(){
- const email=$("notificationEmailEnabled"),push=$("notificationPushEnabled");
- if(!email||!push)return;
+ const email=$("notificationEmailEnabled"),push=$("notificationPushEnabled"),button=$("saveNotificationPreferences");
+ if(!email||!push||!button)return;
+ email.disabled=true;push.disabled=true;button.disabled=true;
  try{
-  const session=await cloudEnsureSession();
-  const rows=await cloudApiRequest("/rest/v1/sj_notification_preferences?select=email_enabled,push_enabled,timezone&user_id=eq."+encodeURIComponent(session.user.id));
-  const prefs=Array.isArray(rows)&&rows[0]?rows[0]:{};
+  const session=await cloudEnsureSession(),userId=session.user.id;
+  const rows=await cloudApiRequest("/rest/v1/sj_notification_preferences?select=email_enabled,push_enabled,timezone&user_id=eq."+encodeURIComponent(userId));
+  cloudAssertCurrentAccount(userId);
+  if(!Array.isArray(rows)||rows.length>1)throw Error("notification_preferences_response_invalid");
+  const prefs=rows[0]||{};
   email.checked=prefs.email_enabled===true;push.checked=prefs.push_enabled===true;
   notificationSetStatus(language==="fa"?"تنظیمات اعلان از حساب ابری خوانده شد.":"Notification settings loaded from your cloud account.");
+  email.disabled=false;push.disabled=false;button.disabled=false;
  }catch(error){
-  email.checked=false;push.checked=false;
-  notificationSetStatus((language==="fa"?"برای تنظیم اعلان وارد حساب ابری شو: ":"Sign in to your cloud account to configure notifications: ")+error.message);
+  // Do not replace unknown server state with unchecked boxes. Block edits until
+  // the account's preference row can be read reliably.
+  notificationSetStatus((language==="fa"?"خواندن تنظیمات اعلان ناموفق بود؛ اتصال را بررسی و دوباره وارد شوید: ":"Could not load notification preferences. Check connectivity and sign in again: ")+error.message);
  }
 }
 async function saveNotificationPreferences(){
@@ -1418,7 +1423,7 @@ async function saveNotificationPreferences(){
    },
    cleanupPush:async()=>{
     cloudAssertCurrentAccount(userId);
-    if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+    if(!("serviceWorker" in navigator)||!("PushManager" in window))throw Error("push_cleanup_unsupported");
     const registration=await navigator.serviceWorker.ready;
     cloudAssertCurrentAccount(userId);
     const subscription=await registration.pushManager.getSubscription();
