@@ -12,6 +12,8 @@ declare
   pre_optout_vehicle uuid := gen_random_uuid();
   post_optout_user uuid := gen_random_uuid();
   post_optout_vehicle uuid := gen_random_uuid();
+  inflight_user uuid := gen_random_uuid();
+  inflight_vehicle uuid := gen_random_uuid();
   push_user uuid := gen_random_uuid();
   push_vehicle uuid := gen_random_uuid();
   push_subscription_one uuid := gen_random_uuid();
@@ -21,6 +23,8 @@ declare
   reminder_both_id text := gen_random_uuid()::text;
   pre_optout_reminder_id text := gen_random_uuid()::text;
   post_optout_reminder_id text := gen_random_uuid()::text;
+  inflight_reminder_id text := gen_random_uuid()::text;
+  inflight_delivery_id uuid;
   push_reminder_id text := gen_random_uuid()::text;
   push_delivery_id uuid;
   first_count integer;
@@ -43,6 +47,8 @@ begin
       'notification-pre-optout-test-' || replace(pre_optout_user::text,'-','') || '@example.invalid',now(),now(),now()),
     (post_optout_user,'authenticated','authenticated',
       'notification-post-optout-test-' || replace(post_optout_user::text,'-','') || '@example.invalid',now(),now(),now()),
+    (inflight_user,'authenticated','authenticated',
+      'notification-inflight-test-' || replace(inflight_user::text,'-','') || '@example.invalid',now(),now(),now()),
     (push_user,'authenticated','authenticated',
       'notification-push-revocation-test-' || replace(push_user::text,'-','') || '@example.invalid',now(),now(),now());
 
@@ -51,6 +57,7 @@ begin
     (test_user,true,false,'Europe/Berlin'),
     (pre_optout_user,true,false,'Europe/Berlin'),
     (post_optout_user,true,false,'Europe/Berlin'),
+    (inflight_user,true,false,'Europe/Berlin'),
     (push_user,false,true,'Europe/Berlin');
 
   insert into public.sj_user_backups(user_id,payload,updated_at)
@@ -95,6 +102,17 @@ begin
     )),
     'inspections','[]'::jsonb,'fuel','[]'::jsonb
   ),now()),
+  (inflight_user,jsonb_build_object(
+    'vehicles',jsonb_build_array(jsonb_build_object(
+      'id',inflight_vehicle::text,'make','Test','model','In-flight opt-out','odometer','5000'
+    )),
+    'services','[]'::jsonb,
+    'reminders',jsonb_build_array(jsonb_build_object(
+      'id',inflight_reminder_id,'vehicleId',inflight_vehicle::text,'title','In-flight service',
+      'dueDate','2020-01-01','dueKm','9000','intervalDays',180,'intervalKm',10000,'done',false
+    )),
+    'inspections','[]'::jsonb,'fuel','[]'::jsonb
+  ),now()),
   (push_user,jsonb_build_object(
     'vehicles',jsonb_build_array(jsonb_build_object(
       'id',push_vehicle::text,'make','Test','model','Push multi-device','odometer','5000'
@@ -114,8 +132,8 @@ begin
 
   first_count := public.sj_enqueue_due_reminder_notifications();
   second_count := public.sj_enqueue_due_reminder_notifications();
-  if first_count <> 6 then
-    raise exception 'expected six first-time deliveries (five email, one push), received %', first_count;
+  if first_count <> 7 then
+    raise exception 'expected seven first-time deliveries (six email, one push), received %', first_count;
   end if;
   if second_count <> 0 then
     raise exception 'expected second scan to enqueue zero duplicates, received %', second_count;
@@ -169,12 +187,13 @@ begin
     raise exception 'pre-claim opt-out reason must be recorded';
   end if;
 
-  -- Four eligible deliveries remain: three primary and one to test opt-out after claim.
+  -- Five eligible email deliveries remain: three primary, one pre-dispatch opt-out,
+  -- and one in-flight completion case.
   select count(*) into first_claim_count
-  from public.sj_claim_reminder_notifications(2,array['email']);
+  from public.sj_claim_reminder_notifications(3,array['email']);
   select count(*) into second_claim_count
-  from public.sj_claim_reminder_notifications(2,array['email']);
-  if first_claim_count <> 2 or second_claim_count <> 2 then
+  from public.sj_claim_reminder_notifications(3,array['email']);
+  if first_claim_count <> 3 or second_claim_count <> 2 then
     raise exception 'claim limit not respected: first %, second %', first_claim_count, second_claim_count;
   end if;
 
@@ -184,6 +203,31 @@ begin
   end if;
   if (select status from public.sj_notification_deliveries where id=post_optout_delivery_id) <> 'processing' then
     raise exception 'post-claim opt-out fixture should be processing';
+  end if;
+
+  select id into inflight_delivery_id
+  from public.sj_notification_deliveries
+  where user_id=inflight_user and channel='email';
+  if (select status from public.sj_notification_deliveries where id=inflight_delivery_id) <> 'processing' then
+    raise exception 'in-flight fixture should be processing';
+  end if;
+
+  -- The final consent check passed before provider dispatch. If opt-out races an
+  -- already accepted provider request, completion must record the true outcome.
+  if public.sj_is_reminder_notification_eligible(inflight_delivery_id) is not true then
+    raise exception 'in-flight fixture should be eligible before dispatch';
+  end if;
+  update public.sj_notification_preferences
+  set email_enabled=false,updated_at=now()
+  where user_id=inflight_user;
+  if (select status from public.sj_notification_deliveries where id=inflight_delivery_id) <> 'cancelled' then
+    raise exception 'opt-out trigger should cancel the in-flight row before provider confirmation';
+  end if;
+  if public.sj_complete_reminder_notification(inflight_delivery_id,'provider-test-accepted-after-opt-out') is not true then
+    raise exception 'provider-accepted in-flight delivery must reconcile to sent';
+  end if;
+  if (select status from public.sj_notification_deliveries where id=inflight_delivery_id) <> 'sent' then
+    raise exception 'provider acceptance must be recorded as sent despite the racing opt-out';
   end if;
 
   -- Opt out after claim but before dispatch: the trigger cancels the processing row.
