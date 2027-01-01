@@ -10,11 +10,11 @@ begin
     from pg_policies
    where schemaname = 'public'
      and (
-       (coalesce(qual, '') ~* 'auth\\.uid\\(\\)'
-        and coalesce(qual, '') !~* 'select[[:space:]]+auth\\.uid\\(\\)')
+       (coalesce(qual, '') ~* 'auth\.uid\(\)'
+        and coalesce(qual, '') !~* 'select[[:space:]]+auth\.uid\(\)')
        or
-       (coalesce(with_check, '') ~* 'auth\\.uid\\(\\)'
-        and coalesce(with_check, '') !~* 'select[[:space:]]+auth\\.uid\\(\\)')
+       (coalesce(with_check, '') ~* 'auth\.uid\(\)'
+        and coalesce(with_check, '') !~* 'select[[:space:]]+auth\.uid\(\)')
      );
 
   if remaining_count <> 0 then
