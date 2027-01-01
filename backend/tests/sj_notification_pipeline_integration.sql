@@ -94,8 +94,8 @@ begin
       'dueDate','2020-01-01','dueKm','9000','intervalDays',180,'intervalKm',10000,'done',false
     )),
     'inspections','[]'::jsonb,'fuel','[]'::jsonb
-  ),now());
-  ,(push_user,jsonb_build_object(
+  ),now()),
+  (push_user,jsonb_build_object(
     'vehicles',jsonb_build_array(jsonb_build_object(
       'id',push_vehicle::text,'make','Test','model','Push multi-device','odometer','5000'
     )),
