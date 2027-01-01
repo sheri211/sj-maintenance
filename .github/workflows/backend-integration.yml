@@ -74,6 +74,14 @@ jobs:
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/015_optimize_auth_rls_policy_initplans.sql
       - name: Verify RLS auth.uid() initplan optimization after reapply
         run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_rls_initplan_migration_integration.sql
+      - name: Apply command-scoped diagnostic DTC policies
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/016_split_diagnostic_dtc_policies.sql
+      - name: Verify diagnostic DTC policy scopes
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_dtc_policy_split_integration.sql
+      - name: Reapply command-scoped diagnostic DTC policies safely
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/supabase/migrations/016_split_diagnostic_dtc_policies.sql
+      - name: Verify diagnostic DTC policy scopes after reapply
+        run: sudo -u postgres psql --dbname=sj_test --set ON_ERROR_STOP=1 --file=backend/tests/sj_dtc_policy_split_integration.sql
       - name: Run static schema policy tests
         run: python -m unittest discover -s tests -p test_supabase_core_migration.py -v
       - name: Verify scheduled notification delivery security and opt-in contracts
