@@ -18,6 +18,16 @@ Every five minutes, Supabase Cron invokes `sj-reminder-worker` through `pg_net`.
 The worker claims deliveries with `FOR UPDATE SKIP LOCKED`, uses a 10-minute lease, and retries failures with bounded exponential backoff. Five failed attempts move a delivery to `failed`. Resend requests use a delivery-specific idempotency key.
 The scheduled Edge Function authenticates the Vault cron token, then returns an HTTP 202 acknowledgement and continues delivery through Supabase `EdgeRuntime.waitUntil`. It claims at most five deliveries per invocation. Push requests use an 8-second socket timeout and are sent concurrently to the user's active browser subscriptions. This keeps the cron HTTP request short and bounds each background batch below the Free-plan 150-second wall-clock ceiling for normal provider response times; the function still records failures for retry. The worker must be monitored for timeouts and queue backlog after real provider credentials are enabled.
 
+## Client-side preference transaction and recovery
+
+After a successful cloud sign-in, the app reloads the current account's notification preferences. Signing out clears the visible toggles; it does not silently disable server-side preferences for that account.
+
+When enabling Push, the app validates browser support and permission, registers the endpoint for the signed-in account, then writes the preference row and verifies the returned row matches the requested values. If the preference write fails during first-time activation, the app attempts to revoke the just-prepared endpoint and remove a newly created browser subscription. An already-enabled Push subscription is not revoked when the user only changes another preference and that save fails.
+
+When disabling Push, the app persists `push_enabled=false` first and only then revokes the endpoint and removes the local browser subscription. If device cleanup fails, the UI reports that cleanup is pending; server-side reminder scanning still sees Push disabled and will not queue new Push deliveries.
+
+The coordinator has independent regression tests for first-time rollback, preservation of existing enabled subscriptions, disable ordering and cleanup failure. PWA packaging and service-worker cache checks cover the coordinator asset.
+
 ## User preferences
 
 The user must:
