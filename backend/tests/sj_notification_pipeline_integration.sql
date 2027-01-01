@@ -12,11 +12,17 @@ declare
   pre_optout_vehicle uuid := gen_random_uuid();
   post_optout_user uuid := gen_random_uuid();
   post_optout_vehicle uuid := gen_random_uuid();
+  push_user uuid := gen_random_uuid();
+  push_vehicle uuid := gen_random_uuid();
+  push_subscription_one uuid := gen_random_uuid();
+  push_subscription_two uuid := gen_random_uuid();
   reminder_date_id text := gen_random_uuid()::text;
   reminder_km_id text := gen_random_uuid()::text;
   reminder_both_id text := gen_random_uuid()::text;
   pre_optout_reminder_id text := gen_random_uuid()::text;
   post_optout_reminder_id text := gen_random_uuid()::text;
+  push_reminder_id text := gen_random_uuid()::text;
+  push_delivery_id uuid;
   first_count integer;
   second_count integer;
   queued_count integer;
@@ -36,13 +42,16 @@ begin
     (pre_optout_user,'authenticated','authenticated',
       'notification-pre-optout-test-' || replace(pre_optout_user::text,'-','') || '@example.invalid',now(),now(),now()),
     (post_optout_user,'authenticated','authenticated',
-      'notification-post-optout-test-' || replace(post_optout_user::text,'-','') || '@example.invalid',now(),now(),now());
+      'notification-post-optout-test-' || replace(post_optout_user::text,'-','') || '@example.invalid',now(),now(),now()),
+    (push_user,'authenticated','authenticated',
+      'notification-push-revocation-test-' || replace(push_user::text,'-','') || '@example.invalid',now(),now(),now());
 
   insert into public.sj_notification_preferences(user_id,email_enabled,push_enabled,timezone)
   values
     (test_user,true,false,'Europe/Berlin'),
     (pre_optout_user,true,false,'Europe/Berlin'),
-    (post_optout_user,true,false,'Europe/Berlin');
+    (post_optout_user,true,false,'Europe/Berlin'),
+    (push_user,false,true,'Europe/Berlin');
 
   insert into public.sj_user_backups(user_id,payload,updated_at)
   values
@@ -86,11 +95,27 @@ begin
     )),
     'inspections','[]'::jsonb,'fuel','[]'::jsonb
   ),now());
+  ,(push_user,jsonb_build_object(
+    'vehicles',jsonb_build_array(jsonb_build_object(
+      'id',push_vehicle::text,'make','Test','model','Push multi-device','odometer','5000'
+    )),
+    'services','[]'::jsonb,
+    'reminders',jsonb_build_array(jsonb_build_object(
+      'id',push_reminder_id,'vehicleId',push_vehicle::text,'title','Push service',
+      'dueDate','2020-01-01','dueKm','9000','intervalDays',180,'intervalKm',10000,'done',false
+    )),
+    'inspections','[]'::jsonb,'fuel','[]'::jsonb
+  ),now());
+
+  insert into public.sj_push_subscriptions(id,user_id,endpoint,p256dh,auth_secret)
+  values
+    (push_subscription_one,push_user,'https://fcm.googleapis.com/fcm/send/notification-test-1',repeat('A',65),repeat('B',22)),
+    (push_subscription_two,push_user,'https://fcm.googleapis.com/fcm/send/notification-test-2',repeat('C',65),repeat('D',22));
 
   first_count := public.sj_enqueue_due_reminder_notifications();
   second_count := public.sj_enqueue_due_reminder_notifications();
-  if first_count <> 5 then
-    raise exception 'expected five first-time deliveries, received %', first_count;
+  if first_count <> 6 then
+    raise exception 'expected six first-time deliveries (five email, one push), received %', first_count;
   end if;
   if second_count <> 0 then
     raise exception 'expected second scan to enqueue zero duplicates, received %', second_count;
@@ -109,6 +134,29 @@ begin
   select id into post_optout_delivery_id
   from public.sj_notification_deliveries
   where user_id=post_optout_user and channel='email';
+
+  select id into push_delivery_id
+  from public.sj_notification_deliveries
+  where user_id=push_user and channel='push';
+  if push_delivery_id is null then
+    raise exception 'expected a queued push delivery for the multi-device user';
+  end if;
+
+  -- Revoking one of two devices must not cancel account-level push delivery.
+  update public.sj_push_subscriptions
+  set revoked_at=now()
+  where id=push_subscription_one;
+  if (select status from public.sj_notification_deliveries where id=push_delivery_id) <> 'queued' then
+    raise exception 'revoking one device must not cancel while another subscription remains';
+  end if;
+
+  -- Revoking the last active device must cancel the queued push delivery.
+  update public.sj_push_subscriptions
+  set revoked_at=now()
+  where id=push_subscription_two;
+  if (select status from public.sj_notification_deliveries where id=push_delivery_id) <> 'cancelled' then
+    raise exception 'revoking the last push subscription must cancel queued push delivery';
+  end if;
 
   -- Opt out before claim: the preferences trigger must cancel in the same transaction.
   update public.sj_notification_preferences
