@@ -1,6 +1,6 @@
 # SJ Maintenance — Capability Matrix
 
-> **Current release checkpoint — 2027-01-01:** [Preview 508](https://github.com/sheri211/sj-maintenance/releases/tag/preview-508) is the latest verified pre-release for feature head `7df96a6d69bedff8837b70aed366caaf098572db`. Automotive AI quality gate #545, Android APK #719 and all seven Platform Preview #508 jobs passed. Android uses a temporary Debug signing identity; Windows is unsigned, macOS notarization was skipped and iOS IPA is unsigned. PR #12 remains open/unmerged and the branch is divergent from `main` (465 ahead / 37 behind). Detailed evidence and limitations: [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md). Historical Preview 187 references below are superseded for current release status.
+> **Current release checkpoint — 2027-01-02:** [Preview 598](https://github.com/sheri211/sj-maintenance/releases/tag/preview-598) is the latest verified pre-release for feature head `a95d16c4619483a93bbfc6a456d12989a826485f`. Automotive AI quality gate #635, Android APK #759, Backend PostgreSQL #270 and all seven Platform Preview #598 jobs passed. Live RLS performance warnings are zero; 11 authenticated SECURITY DEFINER warnings remain documented and under review. Android uses Debug signing; Windows is unsigned; macOS is ad-hoc/not notarized; iOS IPA is unsigned. Linux encrypted-storage E2E is skipped without an OS keyring. PR #12 remains open/unmerged; branch divergence is 555 ahead / 37 behind. See [Execution Checkpoint 2027-01-02](EXECUTION_CHECKPOINT_2027-01-02.md) and [Owner Setup Required](OWNER_SETUP_REQUIRED.md).
 
 
 This file is the source of truth for what the current repository actually does. Update it only with code references and test evidence.
@@ -14,7 +14,7 @@ This file is the source of truth for what the current repository actually does. 
 - **Released:** passed product release gates and is shipped as a supported capability.
 - **Planned / Not implemented:** target only.
 
-## Current release baseline — Preview 187
+## Historical release baseline — Preview 187 (superseded by Preview 598)
 
 **Branch:** `feature/automotive-ai-core` · **PR:** [#12](https://github.com/sheri211/sj-maintenance/pull/12) (open, not merged) · **Latest release:** [preview-187](https://github.com/sheri211/sj-maintenance/releases/tag/preview-187) · **Latest audited feature head:** `b4149dac1f1d53687efd8c7db1ef5a6fb9904d1a`. Preview 187 packages source commit `b22b316af860d341a94385adffb28bf74c5cbb44`; later commits update project documentation only.
 
