@@ -29,13 +29,16 @@ class PwaAssetsTests(unittest.TestCase):
         self.assertIn('src="sj-technical-retrieval.js"', html)
         self.assertIn('src="sj-diagnostic-triage.js"', html)
         self.assertIn('src="sj-reminders.js"', html)
+        self.assertIn('src="sj-notification-flow.js"', html)
         self.assertIn('"./sj-technical-catalog.js"', sw)
         self.assertIn('"./sj-technical-retrieval.js"', sw)
         self.assertIn('"./sj-diagnostic-triage.js"', sw)
         self.assertIn('"./sj-reminders.js"', sw)
+        self.assertIn('"./sj-notification-flow.js"', sw)
         from scripts.prepare_web_assets import FILES
         self.assertIn("sj-diagnostic-triage.js", FILES)
         self.assertIn("sj-reminders.js", FILES)
+        self.assertIn("sj-notification-flow.js", FILES)
 
     def test_ownership_costs_module_is_loaded_cached_and_packaged(self):
         html = (APP / "index.html").read_text(encoding="utf-8")
