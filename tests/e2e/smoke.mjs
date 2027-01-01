@@ -46,7 +46,12 @@ assert.equal(motionDuration, "0s", "reduced-motion preference disables page anim
 step("reduced-motion preference disables non-essential animation");
 await page.screenshot({ path: path.join(evidenceDir, "dashboard-desktop-1280.png"), fullPage: true });
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("sj-maintenance-v1") || "{}"));
-const tab = id => page.click(`.side .tab[data-tab="${id}"]`);
+const tab = async id => {
+  const button = page.locator(`.side .tab[data-tab="${id}"]`);
+  const isVisibleGroup = await button.evaluate(el => !el.closest("details") || el.closest("details").open);
+  if (!isVisibleGroup) await page.locator(`.side details:has(.tab[data-tab="${id}"]) > summary`).click();
+  await button.click();
+};
 const submit = form => page.click(`${form} button[type=submit]`);
 
 await tab("garage");
@@ -69,6 +74,13 @@ await page.fill("#serviceForm [name=odometer]", "41000");
 await submit("#serviceForm");
 assert.equal((await stored()).services[0].date, "2026-03-21", "1 Farvardin 1405 is 21 March 2026");
 step("Jalali date is stored as the matching ISO date");
+
+await tab("technical");
+await page.fill("#technicalSearch", "wheel torque");
+await page.click("#technicalSearchSubmit");
+assert.match(await page.locator("#technicalSearchStatus").textContent(), /هیچ رکورد فنی تأییدشده|No verified technical record/i);
+assert.equal(await page.locator("#technicalSearchResults .technical-evidence").count(), 0);
+step("technical search abstains when no verified redistributable OEM catalog records are present");
 
 await tab("reminders");
 await page.click("#addReminderBtn");
