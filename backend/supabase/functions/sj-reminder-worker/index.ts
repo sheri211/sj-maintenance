@@ -202,7 +202,7 @@ async function sendPush(delivery: any, vapid: { publicKey: string; privateKey: s
   if (!Array.isArray(subscriptions) || subscriptions.length === 0) throw new Error("no_active_push_subscription");
   let sent = 0;
   let lastError = "push_delivery_failed";
-  for (const item of subscriptions) {
+  await Promise.all(subscriptions.map(async (item: any) => {
     try {
       await webpush.sendNotification({
         endpoint: item.endpoint,
@@ -215,33 +215,41 @@ async function sendPush(delivery: any, vapid: { publicKey: string; privateKey: s
         url: "/#reminders",
         tag: "sj-reminder-" + delivery.id,
         deliveryId: delivery.id,
-      }), { TTL: 3600 });
+      }), { TTL: 3600, timeout: 8000 });
       sent++;
-      await serviceRequest(
-        "/rest/v1/sj_push_subscriptions?id=eq." + encodeURIComponent(item.id),
-        { method: "PATCH", body: JSON.stringify({ last_success_at: new Date().toISOString() }) },
-      );
+      // Provider acceptance is authoritative; a metadata update failure must not
+      // cause the whole notification to be retried and delivered twice.
+      try {
+        await serviceRequest(
+          "/rest/v1/sj_push_subscriptions?id=eq." + encodeURIComponent(item.id),
+          { method: "PATCH", body: JSON.stringify({ last_success_at: new Date().toISOString() }) },
+        );
+      } catch { /* delivery already accepted by the push provider */ }
     } catch (error) {
       const status = Number((error as any)?.statusCode ?? 0);
       if (status === 404 || status === 410) {
-        await serviceRequest(
-          "/rest/v1/sj_push_subscriptions?id=eq." + encodeURIComponent(item.id),
-          { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) },
-        );
+        try {
+          await serviceRequest(
+            "/rest/v1/sj_push_subscriptions?id=eq." + encodeURIComponent(item.id),
+            { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) },
+          );
+        } catch { /* keep the delivery failure retryable */ }
       } else {
         lastError = status === 429 ? "push_rate_limited" : "push_provider_unavailable";
       }
     }
-  }
+  }));
   if (!sent) throw new Error(lastError);
   return "webpush:" + sent;
 }
 
-async function runScheduledWorker(req: Request) {
-  const token = req.headers.get("x-sj-cron-token") ?? "";
-  if (!token) return response({ error: "unauthorized" }, 401);
-  const authorized = await rpc("sj_verify_reminder_cron_token", { candidate: token });
-  if (authorized !== true) return response({ error: "unauthorized" }, 401);
+async function runScheduledWorker(req: Request, cronTokenVerified = false) {
+  if (!cronTokenVerified) {
+    const token = req.headers.get("x-sj-cron-token") ?? "";
+    if (!token) return response({ error: "unauthorized" }, 401);
+    const authorized = await rpc("sj_verify_reminder_cron_token", { candidate: token });
+    if (authorized !== true) return response({ error: "unauthorized" }, 401);
+  }
 
   const enqueued = await rpc("sj_enqueue_due_reminder_notifications");
   const channels: string[] = [];
@@ -255,7 +263,7 @@ async function runScheduledWorker(req: Request) {
     return response({ ok: true, enqueued: Number(enqueued) || 0, claimed: 0, sent: 0, providersConfigured: false });
   }
 
-  const claimed = await rpc("sj_claim_reminder_notifications", { p_limit: 25, p_channels: channels });
+  const claimed = await rpc("sj_claim_reminder_notifications", { p_limit: 5, p_channels: channels });
   const items = Array.isArray(claimed) ? claimed : [];
   let sent = 0;
   let failed = 0;
@@ -299,7 +307,35 @@ Deno.serve(async (req: Request) => {
     let body: any;
     try { body = JSON.parse(raw || "{}"); } catch { return response({ error: "invalid_json" }, 400); }
 
-    if (req.headers.has("x-sj-cron-token")) return await runScheduledWorker(req);
+    if (req.headers.has("x-sj-cron-token")) {
+      const token = req.headers.get("x-sj-cron-token") ?? "";
+      if (!token) return response({ error: "unauthorized" }, 401);
+      const authorized = await rpc("sj_verify_reminder_cron_token", { candidate: token });
+      if (authorized !== true) return response({ error: "unauthorized" }, 401);
+      const runtime = (globalThis as any).EdgeRuntime;
+      if (typeof runtime?.waitUntil !== "function") {
+        return response({ error: "background_tasks_unavailable" }, 503);
+      }
+      const backgroundTask = runScheduledWorker(req, true).then(async (result) => {
+        let payload: any = {};
+        try { payload = await result.clone().json(); } catch { payload = {}; }
+        if (!result.ok) {
+          console.error("sj_reminder_worker_background_failed", { status: result.status, error: payload.error ?? "worker_failed" });
+        } else {
+          console.log("sj_reminder_worker_background_completed", {
+            enqueued: Number(payload.enqueued) || 0,
+            claimed: Number(payload.claimed) || 0,
+            sent: Number(payload.sent) || 0,
+            failed: Number(payload.failed) || 0,
+            providersConfigured: Boolean(payload.providersConfigured),
+          });
+        }
+      }).catch(() => {
+        console.error("sj_reminder_worker_background_failed");
+      });
+      runtime.waitUntil(backgroundTask);
+      return response({ ok: true, accepted: true }, 202);
+    }
 
     const user = await authenticateUser(req);
     if (!user) return response({ error: "unauthorized" }, 401);
