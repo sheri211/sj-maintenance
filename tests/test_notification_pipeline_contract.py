@@ -68,6 +68,15 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("prepared.rollback()", self.preference_flow)
         self.assertIn("push_enabled is false", self.preference_flow.lower())
 
+    def test_web_push_permission_request_starts_before_async_account_work(self):
+        save = self.app.split("async function saveNotificationPreferences()", 1)[1].split('$("saveNotificationPreferences").addEventListener', 1)[0]
+        load = self.app.split("async function loadNotificationPreferences()", 1)[1].split("async function saveNotificationPreferences()", 1)[0]
+        self.assertLess(save.index("Notification.requestPermission()"), save.index("await cloudEnsureSession()"))
+        self.assertIn("notificationPushConfigReady", load)
+        self.assertIn("push.disabled=!pushConfigReady&&prefs.push_enabled!==true", load)
+        self.assertIn("if(!notificationPushConfigReady)", save)
+        self.assertNotIn("await Notification.requestPermission()", save)
+
     def test_worker_uses_bounded_background_delivery(self):
         self.assertIn("EdgeRuntime", self.worker)
         self.assertIn("waitUntil(backgroundTask)", self.worker)
