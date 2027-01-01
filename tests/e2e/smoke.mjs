@@ -280,7 +280,7 @@ assert.match(await page.textContent("#wsBody"), /Save status/);
 await page.locator('#wsBody [data-ws-act="invoice"]').first().click();
 assert.match(await page.textContent(".invoice"), /Invoice #/);
 assert.match(await page.textContent(".invoice"), /Total due:/);
-assert.match(await page.textContent(".invoice"), /Print \\/ Save PDF/);
+assert.match(await page.textContent(".invoice"), /Print \/ Save PDF/);
 await page.click('[data-inv="close"]');
 step("workshop navigation, customer/parts forms, financial reports, work-order details and invoice are localized in English");
 
