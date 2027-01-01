@@ -8,6 +8,7 @@ class NotificationPipelineContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.migration = (ROOT / "backend/supabase/migrations/012_sj_maintenance_notifications.sql").read_text(encoding="utf-8")
+        cls.opt_out_migration = (ROOT / "backend/supabase/migrations/013_enforce_notification_opt_out.sql").read_text(encoding="utf-8")
         cls.worker = (ROOT / "backend/supabase/functions/sj-reminder-worker/index.ts").read_text(encoding="utf-8")
         cls.handler = (ROOT / "backend/supabase/functions/sj-reminder-worker/handler.mjs").read_text(encoding="utf-8")
         cls.config = (ROOT / "backend/supabase/config.toml").read_text(encoding="utf-8")
@@ -73,6 +74,10 @@ class NotificationPipelineContractTests(unittest.TestCase):
         self.assertIn("timeout: 8000", self.worker)
         self.assertIn("accepted: true", self.worker)
         self.assertIn("sj_reminder_worker_background_completed", self.worker)
+        self.assertIn("sj_cancel_ineligible_reminder_notifications", self.worker)
+        self.assertIn("sj_is_reminder_notification_eligible", self.worker)
+        self.assertIn("sj_cancel_reminder_notification", self.worker)
+        self.assertIn("cancelled: Number(payload.cancelled) || 0", self.worker)
 
     def test_live_database_integration_covers_delivery_state_machine_and_rolls_back(self):
         for expected in (
@@ -87,6 +92,27 @@ class NotificationPipelineContractTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected.lower(), self.integration.lower())
         self.assertIn("no email or", self.integration.lower())
+
+    def test_opt_out_migration_cancels_queued_and_processing_deliveries(self):
+        migration = self.opt_out_migration.lower()
+        self.assertIn("'cancelled'", migration)
+        self.assertIn("sj_is_reminder_notification_eligible", migration)
+        self.assertIn("sj_cancel_reminder_notification", migration)
+        self.assertIn("sj_cancel_ineligible_reminder_notifications", migration)
+        self.assertIn("cancel_reminders_on_preference_change", migration)
+        self.assertIn("sj_cancel_reminders_on_preference_change", migration)
+        self.assertIn("cancel_reminders_without_push_subscription", migration)
+        self.assertIn("sj_cancel_reminders_on_push_revocation", migration)
+        self.assertIn("status in ('queued','processing')", migration)
+        self.assertIn("revoke all on function", migration)
+        self.assertIn("to service_role", migration)
+
+    def test_opt_out_integration_covers_before_claim_and_after_claim(self):
+        integration = self.integration.lower()
+        self.assertIn("pre-claim opt-out must immediately cancel", integration)
+        self.assertIn("post-claim opt-out must cancel a processing delivery", integration)
+        self.assertIn("cancelled delivery must not reactivate after re-consent", integration)
+        self.assertIn("rollback;", integration)
 
     def test_push_ui_and_service_worker_hooks_exist(self):
         self.assertIn('id="notificationPreferences"', self.html)
