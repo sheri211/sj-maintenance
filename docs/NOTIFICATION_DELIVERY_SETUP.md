@@ -1,6 +1,6 @@
 # SJ Maintenance reminder notifications
 
-> **Verified deployment snapshot — 2027-01-01:** Migration 012 is applied; the five-minute cron job is active; `sj-reminder-worker` is ACTIVE at version 4. The scheduler has recorded successful HTTP 200 invocations, but the current worker response is `providersConfigured=false`. There are no user notification preferences, delivery rows or push subscriptions yet. A rollback-safe database test verified idempotent enqueueing and left no test rows. **No real email or push has been sent.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for exact verification details.
+> **Verified deployment snapshot — 2027-01-01:** Migration 012 is applied; the five-minute cron job is active; `sj-reminder-worker` is ACTIVE at version 5. The scheduler has recorded successful HTTP 200 invocations, but the current worker response is `providersConfigured=false`. There are no user notification preferences, delivery rows or push subscriptions yet. A rollback-safe database test verified idempotent enqueueing and left no test rows. **No real email or push has been sent.** See [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md) for exact verification details.
 
 
 ## Architecture
