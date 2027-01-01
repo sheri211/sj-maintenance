@@ -16,6 +16,7 @@ Every five minutes, Supabase Cron invokes `sj-reminder-worker` through `pg_net`.
 - never queues push unless the user opted in and has an active subscription.
 
 The worker claims deliveries with `FOR UPDATE SKIP LOCKED`, uses a 10-minute lease, and retries failures with bounded exponential backoff. Five failed attempts move a delivery to `failed`. Resend requests use a delivery-specific idempotency key.
+The scheduled Edge Function authenticates the Vault cron token, then returns an HTTP 202 acknowledgement and continues delivery through Supabase `EdgeRuntime.waitUntil`. It claims at most five deliveries per invocation. Push requests use an 8-second socket timeout and are sent concurrently to the user's active browser subscriptions. This keeps the cron HTTP request short and bounds each background batch below the Free-plan 150-second wall-clock ceiling for normal provider response times; the function still records failures for retry. The worker must be monitored for timeouts and queue backlog after real provider credentials are enabled.
 
 ## User preferences
 
