@@ -40,7 +40,7 @@
 
     // Disabling is committed in the database first. A failed device cleanup
     // must never reactivate server-side delivery because push_enabled is false.
-    if (!pushEnabled) {
+    if (!pushEnabled && previousPushEnabled) {
       try {
         await cleanupPush();
       } catch (cleanupError) {
