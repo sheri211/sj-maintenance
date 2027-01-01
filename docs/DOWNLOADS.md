@@ -1,6 +1,9 @@
-# دانلود SJ Maintenance 1.5.0 — Preview 508
+# دانلود SJ Maintenance 1.5.0 — Preview 598
 
-**صفحه انتشار این ساخت:** [SJ Maintenance 1.5.0 Preview 508](https://github.com/sheri211/sj-maintenance/releases/tag/preview-508)
+**Commit انتشار:** `a95d16c4619483a93bbfc6a456d12989a826485f`  
+**CI:** Automotive AI #635، Android APK #759، Backend PostgreSQL #270 و Platform Preview #598 همگی موفق‌اند. جزئیات دقیق و محدودیت‌های امضا در [Execution Checkpoint 2027-01-02](EXECUTION_CHECKPOINT_2027-01-02.md) آمده است.
+
+**صفحه انتشار این ساخت:** [SJ Maintenance 1.5.0 Preview 598](https://github.com/sheri211/sj-maintenance/releases/tag/preview-598)
 
 پس از انتشار موفق workflow، در صفحه Release و بخش **Assets** فایل‌های موجود برای هر پلتفرم را دریافت کن. فقط فایل‌هایی که واقعاً در Assets نمایش داده می‌شوند قابل دانلودند.
 
