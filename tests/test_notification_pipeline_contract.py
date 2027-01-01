@@ -73,8 +73,9 @@ class NotificationPipelineContractTests(unittest.TestCase):
         load = self.app.split("async function loadNotificationPreferences()", 1)[1].split("async function saveNotificationPreferences()", 1)[0]
         self.assertLess(save.index("Notification.requestPermission()"), save.index("await cloudEnsureSession()"))
         self.assertIn("permissionRequest.catch(()=>{})", save)
-        self.assertIn("notificationPushConfigReady", load)
-        self.assertIn("notificationPushConfigReady=false", load)
+        self.assertIn("let pushConfigReady=false", load)
+        self.assertIn("notificationPushConfigReady=pushConfigReady", load)
+        self.assertIn("let notificationPushConfigReady=false", self.app)
         self.assertIn("push.disabled=!pushConfigReady&&prefs.push_enabled!==true", load)
         self.assertIn("if(!notificationPushConfigReady)", save)
         self.assertIn("cloudSession=null;notificationPushConfigReady=false", self.app)
