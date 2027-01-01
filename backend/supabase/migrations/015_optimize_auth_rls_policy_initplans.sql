@@ -18,13 +18,13 @@ begin
      where schemaname = 'public'
        and (
          (
-           coalesce(qual, '') ~* 'auth\\.uid\\(\\)'
-           and coalesce(qual, '') !~* 'select[[:space:]]+auth\\.uid\\(\\)'
+           coalesce(qual, '') ~* 'auth\.uid\(\)'
+           and coalesce(qual, '') !~* 'select[[:space:]]+auth\.uid\(\)'
          )
          or
          (
-           coalesce(with_check, '') ~* 'auth\\.uid\\(\\)'
-           and coalesce(with_check, '') !~* 'select[[:space:]]+auth\\.uid\\(\\)'
+           coalesce(with_check, '') ~* 'auth\.uid\(\)'
+           and coalesce(with_check, '') !~* 'select[[:space:]]+auth\.uid\(\)'
          )
        )
      order by tablename, policyname
@@ -40,12 +40,12 @@ begin
 
     using_expression := case
       when policy_row.qual is null then null
-      else regexp_replace(policy_row.qual, 'auth\\.uid\\(\\)', '(select auth.uid())', 'gi')
+      else regexp_replace(policy_row.qual, 'auth\.uid\(\)', '(select auth.uid())', 'gi')
     end;
 
     check_expression := case
       when policy_row.with_check is null then null
-      else regexp_replace(policy_row.with_check, 'auth\\.uid\\(\\)', '(select auth.uid())', 'gi')
+      else regexp_replace(policy_row.with_check, 'auth\.uid\(\)', '(select auth.uid())', 'gi')
     end;
 
     execute format('drop policy %I on %I.%I',
