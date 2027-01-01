@@ -1328,6 +1328,7 @@ function notificationBase64UrlBytes(value){
  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
  return bytes;
 }
+let notificationPushConfigReady=false;
 async function loadNotificationPreferences(){
  const email=$("notificationEmailEnabled"),push=$("notificationPushEnabled"),button=$("saveNotificationPreferences");
  if(!email||!push||!button)return;
@@ -1338,9 +1339,16 @@ async function loadNotificationPreferences(){
   cloudAssertCurrentAccount(userId);
   if(!Array.isArray(rows)||rows.length>1)throw Error("notification_preferences_response_invalid");
   const prefs=rows[0]||{};
+  let pushConfigReady=false;
+  try{
+   const config=await notificationPublicConfig();
+   pushConfigReady=config.pushEnabled===true&&typeof config.vapidPublicKey==="string"&&config.vapidPublicKey.length>0;
+  }catch{/* Email preferences remain usable when Web Push is not configured. */}
+  cloudAssertCurrentAccount(userId);
+  notificationPushConfigReady=pushConfigReady;
   email.checked=prefs.email_enabled===true;push.checked=prefs.push_enabled===true;
   notificationSetStatus(language==="fa"?"تنظیمات اعلان از حساب ابری خوانده شد.":"Notification settings loaded from your cloud account.");
-  email.disabled=false;push.disabled=false;button.disabled=false;
+  email.disabled=false;push.disabled=!pushConfigReady&&prefs.push_enabled!==true;button.disabled=false;
  }catch(error){
   // Do not replace unknown server state with unchecked boxes. Block edits until
   // the account's preference row can be read reliably.
@@ -1349,6 +1357,12 @@ async function loadNotificationPreferences(){
 }
 async function saveNotificationPreferences(){
  const button=$("saveNotificationPreferences"),emailEnabled=$("notificationEmailEnabled").checked,pushEnabled=$("notificationPushEnabled").checked;
+ // Start the browser permission request synchronously in the click handler.
+ // Waiting for auth/database requests first can lose the browser's transient user activation.
+ let permissionRequest=null;
+ if(pushEnabled&&notificationPushConfigReady&&"Notification" in window&&Notification.permission==="default"){
+  try{permissionRequest=Notification.requestPermission()}catch(error){permissionRequest=Promise.reject(error)}
+ }
  button.disabled=true;
  try{
   const session=await cloudEnsureSession(),userId=session.user.id;
@@ -1369,14 +1383,20 @@ async function saveNotificationPreferences(){
    previousPushEnabled,
    preparePush:async()=>{
     if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))throw Error(language==="fa"?"این مرورگر از Web Push پشتیبانی نمی‌کند.":"This browser does not support Web Push.");
+    if(!notificationPushConfigReady)throw Error(language==="fa"?"سرویس Push آماده نیست؛ ابتدا VAPID_SUBJECT را در Supabase پیکربندی کن.":"Push is not ready; configure VAPID_SUBJECT in Supabase first.");
     if(Notification.permission==="denied")throw Error(language==="fa"?"مجوز اعلان در تنظیمات مرورگر مسدود شده است.":"Notifications are blocked in browser settings.");
-    if(Notification.permission!=="granted"){
-     const permission=await Notification.requestPermission();
+    if(permissionRequest){
+     const permission=await permissionRequest;
      if(permission!=="granted")throw Error(language==="fa"?"مجوز اعلان داده نشد.":"Notification permission was not granted.");
+    }else if(Notification.permission!=="granted"){
+     throw Error(language==="fa"?"مجوز اعلان آماده نیست؛ دوباره دکمه ذخیره را بزن.":"Notification permission is not ready; click Save again.");
     }
     cloudAssertCurrentAccount(userId);
     const config=await notificationPublicConfig();
-    if(!config.pushEnabled||!config.vapidPublicKey)throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; configure VAPID_SUBJECT in Supabase.");
+    if(!config.pushEnabled||!config.vapidPublicKey){
+     notificationPushConfigReady=false;
+     throw Error(language==="fa"?"سرویس Push هنوز سمت سرور پیکربندی نشده است؛ VAPID_SUBJECT باید در Supabase تنظیم شود.":"Push is not configured server-side yet; configure VAPID_SUBJECT in Supabase.");
+    }
     const registration=await navigator.serviceWorker.ready;
     cloudAssertCurrentAccount(userId);
     let subscription=await registration.pushManager.getSubscription();
