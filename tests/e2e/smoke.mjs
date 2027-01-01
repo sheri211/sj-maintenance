@@ -229,6 +229,7 @@ await page.route("https://team-test.supabase.co/**", async route => {
   if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders });
   const json = value => route.fulfill({ status: 200, headers: { ...corsHeaders, "content-type": "application/json" }, body: JSON.stringify(value) });
   if (path === "/rest/v1/sj_notification_preferences" && request.method() === "GET") return json([]);
+  if (path === "/functions/v1/sj-reminder-worker" && request.method() === "GET" && url.searchParams.get("action") === "public-config") return json({ pushEnabled: false, vapidPublicKey: "" });
   if (path === "/rest/v1/sj_organizations" && request.method() === "GET") {
     return json(mockUser.id === "owner-id" ? mockOrgs : mockAccepted ? mockOrgs.filter(org => org.id === mockOrgId) : []);
   }
