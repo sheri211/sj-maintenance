@@ -86,3 +86,36 @@ Never put passwords, private keys, signing keystores, service-role credentials o
 6. Update the capability matrix and release gates only when corresponding evidence exists.
 
 **Completion status:** automated CI and Preview 508 publication are successful. Product Definition of Done remains **not complete**. PR #12 must remain unmerged until the owner authorizes merge and the branch-divergence risks are resolved.
+
+
+## Follow-up verification after the checkpoint — notification pipeline hardening
+
+**Latest feature head at this follow-up:** `69ec87ed4f83e0af9c8f484d491a094a5f0c12aa`. PR #12 remains open/unmerged. Current comparison is **478 commits ahead / 37 behind** `main`; the same 15 shared paths remain changed on both sides. No merge or history rewrite was performed.
+
+### New CI evidence for the notification hardening
+
+- Automotive AI quality gate #558: **success**. The Node suite ran 145 tests: 142 passed, 0 failed, 3 skipped. The reminder tests specifically passed the allowed-provider endpoint checks, rejection of arbitrary/private endpoints and subscription-owner conflict checks. The separate live NHTSA smoke tests passed 3/3.
+- Android APK #721: **success**.
+- Platform Preview #521: the common test job passed; platform packaging jobs were still running at the time of this follow-up. Preview 508 remains the latest published release until Preview 521 publication completes.
+
+### Supabase production-project verification
+
+Project `fnvqddktjvtsxfjfukmx` was verified `ACTIVE_HEALTHY`. Migration `012_sj_maintenance_notifications` is present. `sj-reminder-worker` is **ACTIVE, version 4**, with `verify_jwt=false` because the function performs its own Supabase-user or Vault cron-token authentication. The app's embedded URL and publishable key match this project and its active publishable key.
+
+- The `sj-maintenance-reminder-worker` cron job is active at every five minutes.
+- The cron history contained 307 successful runs at verification time. Recent pg_net responses were HTTP 200, not timed out.
+- The worker response was `providersConfigured=false`, with zero enqueued, claimed and sent notifications.
+- There are currently zero notification-preference rows, zero delivery rows and zero push-subscription rows.
+- A rollback-safe live database integration test inserted a temporary confirmed user and due reminder, verified first scan = one email queue row and second scan = zero duplicates, then rolled back. A follow-up query confirmed zero temporary test users and zero notification rows remain.
+
+**No real email or push notification has been sent.** `RESEND_API_KEY` and `SJ_EMAIL_FROM` are not active as a pair, and `VAPID_SUBJECT` is not active; this is why the worker reports no configured providers. Do not tell users that email/push delivery is ready until secrets are configured and a real opt-in test is verified.
+
+### Security hardening deployed
+
+- Push subscription URLs now accept only known browser push-provider hosts over HTTPS/default port; arbitrary HTTPS hosts and private/local targets are rejected.
+- Subscription ownership is no longer changed with an upsert. Existing endpoints can only be refreshed by their current account; concurrent unique-key conflicts fail closed.
+- The Node regression tests passed and the updated worker was deployed to Supabase as version 4.
+
+### Remaining operational gate
+
+Before enabling production delivery, review the worker's five-minute scheduling/request timeout and bounded batch behavior under a real provider load. Then configure the verified sender domain, VAPID contact and exact app origin, create a real test account, opt in, sync a due reminder and verify one provider-accepted email/push delivery without duplicate retries. The owner must supply a real verified sender domain and contact identity; never invent these or ask for secrets in chat.
