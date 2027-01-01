@@ -4,6 +4,12 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'data/**'
+      - 'scripts/validate_technical_catalog.py'
+      - 'tests/test_navigation_information_architecture.py'
+      - 'tests/test_ai_evidence_integration.py'
+      - 'tests/test_technical_catalog_bundle.py'
+      - 'tests/technical-retrieval.test.cjs'
       - 'tests/test_pwa_assets.py'
       - 'tests/e2e/smoke.mjs'
       - 'scripts/prepare_web_assets.py'
@@ -11,6 +17,12 @@ on:
   pull_request:
     paths:
       - 'app/**'
+      - 'data/**'
+      - 'scripts/validate_technical_catalog.py'
+      - 'tests/test_navigation_information_architecture.py'
+      - 'tests/test_ai_evidence_integration.py'
+      - 'tests/test_technical_catalog_bundle.py'
+      - 'tests/technical-retrieval.test.cjs'
       - 'tests/test_pwa_assets.py'
       - 'scripts/prepare_web_assets.py'
       - '.github/workflows/web-pwa-build.yml'
@@ -33,8 +45,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate JavaScript
-        run: node --check app/app.js
+      - name: Validate JavaScript and technical-record provenance
+        run: |
+          set -euo pipefail
+          for file in app/*.js; do node --check "$file"; done
+          python scripts/validate_technical_catalog.py
+          node --test tests/technical-retrieval.test.cjs
+          python -m unittest discover -s tests -p 'test_navigation_information_architecture.py' -v
+          python -m unittest discover -s tests -p 'test_ai_evidence_integration.py' -v
+          python -m unittest discover -s tests -p 'test_technical_catalog_bundle.py' -v
       - name: Validate PWA manifest and offline shell
         run: python -m unittest discover -s tests -p test_pwa_assets.py -v
       - name: Assemble web install package
