@@ -93,7 +93,7 @@ class NotificationPipelineContractTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected.lower(), self.integration.lower())
-        self.assertIn("no email or", self.integration.lower())
+        self.assertIn("no provider is called", self.integration.lower())
 
     def test_opt_out_migration_cancels_queued_and_processing_deliveries(self):
         migration = self.opt_out_migration.lower()
