@@ -31,7 +31,7 @@ test("team UI calls the exact server-authoritative membership RPCs", () => {
   assert.match(app, /teamSelectedOrgId/);
   assert.match(app, /function teamHideAdminPanel\(\)/);
   assert.match(app, /el\.replaceChildren\(\)/);
-  assert.match(app, /cloudSession=null;if\(document\.querySelector\("#workshop-team\.active"\)\)renderWorkshopTeam\(\)/);
+  assert.match(app, /cloudSession=null;(?:notificationPushConfigReady=false;)?if\(document\.querySelector\("#workshop-team\.active"\)\)renderWorkshopTeam\(\)/);
 });
 
 test("invitation token is validated and never written to persistent browser storage", () => {
