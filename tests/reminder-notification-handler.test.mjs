@@ -9,8 +9,10 @@ test("builds an English maintenance email with escaped untrusted content",()=>{
  assert.match(email.text,/90,000|90000/);
 });
 test("sanitizes control characters and bounds the email subject",()=>{
- const email=buildReminderEmail({payload:{locale:"en",title:"Oil service\\r\\nBcc: attacker@example.test " + "X".repeat(200)}});
- assert.doesNotMatch(email.subject,/[`\\r\\n`]/);
+ const injectedTitle="Oil service"+String.fromCharCode(13,10)+"Bcc: attacker@example.test "+"X".repeat(200);
+ const email=buildReminderEmail({payload:{locale:"en",title:injectedTitle}});
+ assert.equal(email.subject.includes(String.fromCharCode(13)),false);
+ assert.equal(email.subject.includes(String.fromCharCode(10)),false);
  assert.ok(email.subject.length <= 165);
 });
 test("builds Persian email copy when the account locale is Persian",()=>{
