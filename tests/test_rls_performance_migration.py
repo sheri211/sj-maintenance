@@ -37,7 +37,6 @@ class RlsInitplanMigrationTests(unittest.TestCase):
         self.assertIn("expected_policy_count <> 20", sql)
         self.assertIn("array['authenticated']::name[]", sql)
         self.assertIn("actual.permissive = 'permissive'", sql)
-        self.assertIn("sj_vehicles_update_operator", sql) if False else None
         self.assertIn("sj_devices_delete_own", sql)
         self.assertIn("sj_vehicles_insert_operator", sql)
 
