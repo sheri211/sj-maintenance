@@ -35,17 +35,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate JavaScript syntax
+      - name: Validate JavaScript and technical retrieval
         run: |
-          node --check app/app.js
-          node --check app/sj-cloud-sync.js
-          node --test tests/cloud-sync.test.cjs
+          set -euo pipefail
+          for file in app/*.js; do node --check "$file"; done
+          node --test tests/cloud-sync.test.cjs tests/technical-retrieval.test.cjs
       - name: Prepare pinned open vehicle and diagnostic datasets
         run: |
           python -m pip install --disable-pip-version-check PyYAML==6.0.3
           python scripts/validate_source_registry.py
           python scripts/validate_oem_coverage.py
           python scripts/validate_dtc_source_policy.py
+          python scripts/validate_technical_catalog.py
           python scripts/build_open_data_bundle.py
           python scripts/build_epa_bundle.py --allow-unavailable
           python -m unittest discover -s tests -v
