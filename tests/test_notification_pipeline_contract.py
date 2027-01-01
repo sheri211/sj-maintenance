@@ -80,8 +80,8 @@ class NotificationPipelineContractTests(unittest.TestCase):
             "sj_claim_reminder_notifications",
             "sj_complete_reminder_notification",
             "sj_fail_reminder_notification",
-            "status='sent'",
-            "status='failed'",
+            "where id=complete_id) <> 'sent'",
+            "where id=retry_id) <> 'failed'",
             "rollback;"
         ):
             with self.subTest(expected=expected):
