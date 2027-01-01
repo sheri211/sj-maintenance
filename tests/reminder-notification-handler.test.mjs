@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { buildReminderEmail, normalizePushSubscription, pushSubscriptionOwnerAction, retryableHttpStatus, safeProviderError } from "../backend/supabase/functions/sj-reminder-worker/handler.mjs";
 
 test("builds an English maintenance email with escaped untrusted content",()=>{
@@ -46,4 +47,12 @@ test("push subscription ownership never permits endpoint reassignment",()=>{
  assert.equal(pushSubscriptionOwnerAction([{user_id:"user-a"}], "user-a"),"update");
  assert.equal(pushSubscriptionOwnerAction([{user_id:"user-a"}], "user-b"),"conflict");
  assert.equal(pushSubscriptionOwnerAction(null, "user-a"),"insert");
+});
+
+const workerSource = fs.readFileSync(new URL("../backend/supabase/functions/sj-reminder-worker/index.ts", import.meta.url), "utf8");
+test("scheduled worker acknowledges quickly and processes a bounded background batch",()=>{
+ assert.match(workerSource,/waitUntil\\(backgroundTask\\)/);
+ assert.match(workerSource,/p_limit:\\s*5/);
+ assert.match(workerSource,/timeout:\\s*8000/);
+ assert.match(workerSource,/accepted:\\s*true/);
 });
