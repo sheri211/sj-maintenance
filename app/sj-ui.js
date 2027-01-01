@@ -10,12 +10,19 @@ function applyTheme(theme){
 applyTheme(store(THEME_KEY)||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
 $("themeBtn").onclick=()=>{const next=root.dataset.theme==="light"?"dark":"light";applyTheme(next);store(THEME_KEY,next)};
 
-function drawer(open){$("side").classList.toggle("open",open);$("scrim").classList.toggle("open",open)}
-$("menuBtn").onclick=$("moreBtn").onclick=()=>drawer(true);
+function drawer(open){
+ $("side").classList.toggle("open",open);
+ $("scrim").classList.toggle("open",open);
+ $("menuBtn").setAttribute("aria-expanded",String(open));
+}
+$("menuBtn").onclick=()=>drawer(!$("side").classList.contains("open"));
 $("scrim").onclick=()=>drawer(false);
 function currentTitle(){
  const id=document.querySelector(".page.active")?.id;
- const label=document.querySelector('.side .tab[data-tab="'+id+'"] span');
+ const tab=document.querySelector('.side .tab[data-tab="'+id+'"]');
+ const label=tab?.querySelector("span");
+ const group=tab?.closest("details");
+ if(group)group.open=true;
  $("pageTitle").textContent=label?label.textContent:"SJ Maintenance";
 }
 document.querySelectorAll(".tab").forEach(tab=>tab.addEventListener("click",()=>{drawer(false);currentTitle();scrollTo({top:0})}));
