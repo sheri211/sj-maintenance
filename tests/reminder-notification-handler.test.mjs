@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReminderEmail, normalizePushSubscription, retryableHttpStatus, safeProviderError } from "../backend/supabase/functions/sj-reminder-worker/handler.mjs";
+import { buildReminderEmail, normalizePushSubscription, pushSubscriptionOwnerAction, retryableHttpStatus, safeProviderError } from "../backend/supabase/functions/sj-reminder-worker/handler.mjs";
 
 test("builds an English maintenance email with escaped untrusted content",()=>{
  const email=buildReminderEmail({payload:{locale:"en",title:"Oil <service>",vehicle:"BMW 320i",due_date:"2027-01-02",due_odometer_km:90000,current_odometer_km:90000,date_due:true,km_due:true}});
@@ -14,13 +14,16 @@ test("builds Persian email copy when the account locale is Persian",()=>{
  assert.match(email.html,/lang="fa"/);
 });
 test("accepts only HTTPS push subscriptions with bounded valid keys",()=>{
- const sub=normalizePushSubscription({endpoint:"https://push.example.test/send/abc",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)},expirationTime:null});
- assert.equal(sub.endpoint,"https://push.example.test/send/abc");
+ const sub=normalizePushSubscription({endpoint:"https://fcm.googleapis.com/fcm/send/abc",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)},expirationTime:null});
+ assert.equal(sub.endpoint,"https://fcm.googleapis.com/fcm/send/abc");
  assert.equal(sub.auth_secret,"B".repeat(22));
 });
 test("rejects malformed or insecure push subscriptions",()=>{
  assert.throws(()=>normalizePushSubscription({endpoint:"http://push.example.test",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
- assert.throws(()=>normalizePushSubscription({endpoint:"https://push.example.test",keys:{p256dh:"short",auth:"B".repeat(22)}}));
+ assert.throws(()=>normalizePushSubscription({endpoint:"https://fcm.googleapis.com",keys:{p256dh:"short",auth:"B".repeat(22)}}));
+ assert.throws(()=>normalizePushSubscription({endpoint:"https://127.0.0.1/internal",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
+ assert.throws(()=>normalizePushSubscription({endpoint:"https://attacker.example/push",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
+ assert.throws(()=>normalizePushSubscription({endpoint:"https://fcm.googleapis.com:8443/send",keys:{p256dh:"A".repeat(65),auth:"B".repeat(22)}}));
 });
 test("classifies provider retry conditions without exposing provider response bodies",()=>{
  assert.equal(retryableHttpStatus(429),true);
@@ -28,4 +31,11 @@ test("classifies provider retry conditions without exposing provider response bo
  assert.equal(retryableHttpStatus(400),false);
  assert.equal(safeProviderError(401),"provider_auth");
  assert.equal(safeProviderError(503),"provider_unavailable");
+});
+
+test("push subscription ownership never permits endpoint reassignment",()=>{
+ assert.equal(pushSubscriptionOwnerAction([], "user-a"),"insert");
+ assert.equal(pushSubscriptionOwnerAction([{user_id:"user-a"}], "user-a"),"update");
+ assert.equal(pushSubscriptionOwnerAction([{user_id:"user-a"}], "user-b"),"conflict");
+ assert.equal(pushSubscriptionOwnerAction(null, "user-a"),"insert");
 });
