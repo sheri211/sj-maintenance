@@ -1,5 +1,8 @@
 # SJ Maintenance — Capability Matrix
 
+> **Current release checkpoint — 2027-01-01:** [Preview 508](https://github.com/sheri211/sj-maintenance/releases/tag/preview-508) is the latest verified pre-release for feature head `7df96a6d69bedff8837b70aed366caaf098572db`. Automotive AI quality gate #545, Android APK #719 and all seven Platform Preview #508 jobs passed. Android uses a temporary Debug signing identity; Windows is unsigned, macOS notarization was skipped and iOS IPA is unsigned. PR #12 remains open/unmerged and the branch is divergent from `main` (465 ahead / 37 behind). Detailed evidence and limitations: [Execution Checkpoint 2027-01-01](EXECUTION_CHECKPOINT_2027-01-01.md). Historical Preview 187 references below are superseded for current release status.
+
+
 This file is the source of truth for what the current repository actually does. Update it only with code references and test evidence.
 
 ## Status definitions
