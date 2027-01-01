@@ -49,7 +49,7 @@ export function normalizePushSubscription(value) {
     parsed.password !== "" ||
     parsed.hash !== "" ||
     endpoint.length > 2048 ||
-    !allowedHosts.has(host)
+    !(allowedHosts.has(host) || host.endsWith(".notify.windows.com"))
   ) throw new Error("invalid_endpoint");
   const p256dh = String(value.keys?.p256dh || "");
   const auth = String(value.keys?.auth || "");
