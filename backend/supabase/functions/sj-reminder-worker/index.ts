@@ -149,7 +149,7 @@ async function handleSubscription(req: Request, body: any, user: any) {
       "web.push.apple.com", "notify.windows.com", "wns.windows.com"
     ]);
     if (parsed.protocol !== "https:" || parsed.port !== "" || parsed.username !== "" ||
-        parsed.password !== "" || parsed.hash !== "" || endpoint.length > 2048 || !allowedHosts.has(host)) {
+        parsed.password !== "" || parsed.hash !== "" || endpoint.length > 2048 || !(allowedHosts.has(host) || host.endsWith(".notify.windows.com"))) {
       return response({ error: "invalid_endpoint" }, 400);
     }
     await serviceRequest(
